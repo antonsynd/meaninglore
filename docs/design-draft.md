@@ -143,7 +143,7 @@ I suggest counting “might fit” as a candidate, so the sentence is refused un
 
 - Can “the animal” refer back to “a dog”? Today “the N” needs the same noun.
 - Should sorts with no declared link count as separate? In the prototype all sorts are separate, because it has no subsorts.
-- The prototype’s parser doesn’t check what a verb applies to. It accepts “The server must answer every deploy”, so that check has to come first.
+- The prototype’s parser doesn’t check what a verb applies to. It accepts “The server must answer every deploy”, so that check has to come first. It does check that a time phrase goes with something that has a time, that only a state such as maintenance can have things happen during it, and that “the request of the answer” names what an answer is about.
 
 ## Grammar and meaning
 
@@ -479,7 +479,7 @@ A thing gets a label after its noun: “any request X such that X …”. An act
 
 The first rule also removes an inconsistency. In the same position, the first grammar gave “outside every maintenance” to the request and “during any maintenance” to the answer. The rule also catches a case the earlier test missed: “When a deploy fails, the server must not answer any request within 10 s after the failure.”
 
-Each refusal offers one rewrite per reading, and every rewrite is itself accepted:
+Each refusal names every reading and offers a rewrite for it, and every rewrite is itself accepted. A few readings have no accepted wording yet, and the refusal says so:
 
 ```
 “during any maintenance” can describe the request or the answer.

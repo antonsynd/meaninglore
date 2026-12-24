@@ -14,6 +14,8 @@ LEX['verbs'].update({
 EVN.update(v[2] for v in LEX['verbs'].values())
 PLUR.update(officers='officer',secrets='secret',guards='guard',towns='town',characters='character',rulers='ruler',revelations='revelation',mentions='mention')
 UN.update(scene=1,scenes=1)   # "scene" is a unit of time here; "chapter" stands for the thing that explains a change
+LEX['roles'].update(secret={},change={},expense={},visit={'by':('character',),'of':('town',)},revelation={'by':('character',),'of':('secret',)},
+ mention={'by':('character',),'of':('revelation',)},explanation={'by':('chapter',),'of':('change',)},watch={'by':('guard',),'of':('gate',)},death={'of':('character',)})
 LEX['control'].update(secret='env',death='env',change='env',visit='sys',revelation='sys',mention='sys')
 def run(s,W=None):
     try: f=compile_(s)
@@ -76,7 +78,6 @@ if __name__=='__main__':
       "Every town had exactly 1 ruler."]: print(s,'\n   ',run(s))
     # ---- solver
     check.PRESENT.add('character')
-    check.ROLE.update(secret={},revelation={'by':'character','of':'secret'})
     say('software: N retries in 10 s, G s apart. 1 = one failure is a trap')
     out={}
     for n in range(1,5):

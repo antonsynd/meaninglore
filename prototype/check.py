@@ -2,12 +2,24 @@
 from lang import *
 import z3
 CONTROL=LEX['control']
-ROLE={   # event sort -> {role: target sort}
-'answer':{'by':'server','of':'request'},'retry':{'by':'client','of':'request'},'failure':{'of':'request'},
- 'request':{'sender':'client'},'approval':{'by':'admin','of':'deploy'},'log':{'by':'server','of':'request'},'deploy':{},'maintenance':{}}
+ROLE=LEX['roles']   # event sort -> {role: the sorts that can fill it}
+def roles_in(rules): # the declared roles, widened by what the rules say, so "answer every deploy" lets an answer be of a deploy
+    R={so:{r:list(tg) for r,tg in rs.items()} for so,rs in ROLE.items()}
+    def go(t,env):
+        if t[0]=='eq':
+            for a,b in((t[1],t[2]),(t[2],t[1])):
+                n=sortof(b,env)
+                if a[0]=='fun' and n:
+                    tg=R.setdefault(sortof(a[2],env),{}).setdefault(a[1],[])
+                    if n not in tg: tg.append(n)
+        if t[0]=='q': env={**env,t[2]:t[3]}
+        for c in t:
+            if isinstance(c,tuple) and c and isinstance(c[0],str) and not(t[0]=='q' and c is t[1]): go(c,env)
+    for f in rules: go(f,{})
+    return R
 PRESENT={'server','client','admin'}   # sorts whose things always exist
 class World:
-    def __init__(s,sizes,tag):
+    def __init__(s,sizes,tag,roles=ROLE):
         s.k=sizes;s.tag=tag;s.vars={'env':[],'sys':[]};s.wf={'env':[],'sys':[]};s.obj={}
         for so,k in sizes.items():
             side=CONTROL.get(so,'env');s.obj[so]=[]
@@ -19,21 +31,25 @@ class World:
                     o['t']=z3.Int('%s_%s%d_t'%(tag,so,i));s.vars[side].append(o['t']);s.wf[side].append(o['t']>=0)
                     if LEX['nouns'].get(so)=='state':
                         o['end']=z3.Int('%s_%s%d_end'%(tag,so,i));s.vars[side].append(o['end']);s.wf[side].append(o['end']>=o['t'])
-                    for r,tg in ROLE.get(so,{}).items():
-                        v=z3.Int('%s_%s%d_%s'%(tag,so,i,r));o[r]=(tg,v);s.vars[side].append(v)
-                        s.wf[side].append(z3.And(v>=0,v<max(sizes.get(tg,0),1)))
-                        if tg in sizes: s.wf[side].append(z3.Implies(o['p'],z3.Or([z3.And(v==j,s.obj[tg][j]['p']) for j in range(sizes[tg])])))
-                        if r=='of' and tg in sizes and LEX['nouns'].get(tg)=='event': # an event about X is not earlier than X
-                            for j in range(sizes[tg]): s.wf[side].append(z3.Implies(z3.And(o['p'],v==j),o['t']>=s.obj[tg][j]['t']))
                 s.obj[so].append(o)
+        for so,k in sizes.items():   # every slot exists by now, so sizes can come in any order
+            side=CONTROL.get(so,'env')
+            for i,o in enumerate(s.obj[so]):
+                for r,tgs in roles.get(so,{}).items():
+                    to=[x for tg in tgs for x in s.obj.get(tg,[])]   # what can fill the role; the variable picks one
+                    v=z3.Int('%s_%s%d_%s'%(tag,so,i,r));o[r]=(to,v);s.vars[side].append(v)
+                    s.wf[side].append(z3.And(v>=0,v<max(len(to),1)))
+                    if to: s.wf[side].append(z3.Implies(o['p'],z3.Or([z3.And(v==j,x['p']) for j,x in enumerate(to)])))
+                    for j,x in enumerate(to):
+                        if r=='of' and 't' in x: s.wf[side].append(z3.Implies(z3.And(o['p'],v==j),o['t']>=x['t'])) # an event about X is not earlier than X
     def term(s,t,g): # -> list of (guard, object)
         if t[0]=='v': return [(True,g[t[1]])]
         if t[0]=='name': return [(True,s.obj[t[1]][0])]
         if t[0]=='fun':
             out=[]
             for c,o in s.term(t[2],g):
-                tg,v=o[t[1]]
-                for j,x in enumerate(s.obj[tg]): out.append((z3.And(c,v==j),x))
+                to,v=o[t[1]]
+                for j,x in enumerate(to): out.append((z3.And(c,v==j),x))
             return out
     def ev(s,t,g={}):
         k=t[0]
@@ -68,14 +84,14 @@ def show(m,w,side):
                 out.append(s)
     return out
 def analyse(rules,sizes):
-    F=[compile_(r) for r in rules]
+    F=[compile_(r) for r in rules];R=roles_in(F)
     # 1. plain satisfiability
-    w=World(sizes,'a');s=z3.Solver();s.add(w.wf['env']+w.wf['sys']+[w.ev(f) for f in F]);sat=str(s.check())
+    w=World(sizes,'a',R);s=z3.Solver();s.add(w.wf['env']+w.wf['sys']+[w.ev(f) for f in F]);sat=str(s.check())
     # 2. is there an environment history no system behaviour can meet?
     def trap(fs):
-        w=World(sizes,'b');s=z3.Solver();s.set('timeout',120000)
+        w=World(sizes,'b',R);s=z3.Solver();s.set('timeout',120000)
         good=z3.And(w.wf['sys']+[w.ev(f) for f in fs])
-        s.add(w.wf['env']);s.add(z3.ForAll(w.vars['sys'],z3.Not(good)))
+        s.add(w.wf['env']);s.add(z3.ForAll(w.vars['sys'],z3.Not(good)) if w.vars['sys'] else z3.Not(good))
         r=str(s.check());return r,(show(s.model(),w,'env') if r=='sat' else None)
     r,m=trap(F);core=None
     if r=='sat':

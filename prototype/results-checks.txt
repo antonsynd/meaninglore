@@ -12,14 +12,14 @@ When a request fails, the sender of the request must retry the request within 10
 Every 2 retries of the same request must be at least 6 s apart. 
     ∀r:retry. ∀r2:retry. r ≠ r2 ∧ of(r) = of(r2) → |τ(r) − τ(r2)| ≥ 6000
 A {'plain': 'sat', 'trap': 'unsat', 'env': None, 'core': None}
-A+B {'plain': 'sat', 'trap': 'sat', 'env': ['request at 1', 'maintenance from 1 to 201'], 'core': [0, 1]}
+A+B {'plain': 'sat', 'trap': 'sat', 'env': ['request at 0', 'maintenance from 0 to 200'], 'core': [0, 1]}
 A2+B {'plain': 'sat', 'trap': 'unsat', 'env': None, 'core': None}
-A2+B+L {'plain': 'sat', 'trap': 'sat', 'env': ['request at 0', 'maintenance from 1 to 200'], 'core': [0, 1, 2]}
+A2+B+L {'plain': 'sat', 'trap': 'sat', 'env': ['request at 1', 'maintenance from 2 to 201'], 'core': [0, 1, 2]}
 A+L {'plain': 'sat', 'trap': 'unsat', 'env': None, 'core': None}
 C {'plain': 'sat', 'trap': 'unsat', 'env': None, 'core': None}
 C+D {'plain': 'sat', 'trap': 'sat', 'env': ['request at 0', 'failure at 0'], 'core': [0, 1]}
 C+D5 {'plain': 'sat', 'trap': 'unsat', 'env': None, 'core': None}
-A+B big {'plain': 'sat', 'trap': 'sat', 'env': ['request at 2', 'request at 204', 'maintenance from 2 to 202'], 'core': [0, 1]}
+A+B big {'plain': 'sat', 'trap': 'sat', 'env': ['request at 2', 'maintenance from 2 to 202'], 'core': [0, 1]}
 A2+B big {'plain': 'sat', 'trap': 'unsat', 'env': None, 'core': None}
-A2+B+L big {'plain': 'sat', 'trap': 'sat', 'env': ['request at 1', 'maintenance from 2 to 201'], 'core': [0, 1, 2]}
-A,B,C,D5 {'plain': 'sat', 'trap': 'sat', 'env': ['request at 10002', 'maintenance from 0 to 10202'], 'core': [0, 1]}
+A2+B+L big {'plain': 'sat', 'trap': 'sat', 'env': ['request at 203', 'maintenance from 204 to 403'], 'core': [0, 1, 2]}
+A,B,C,D5 {'plain': 'sat', 'trap': 'sat', 'env': ['request at 10001', 'maintenance from 0 to 10201'], 'core': [0, 1]}

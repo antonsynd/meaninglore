@@ -1,7 +1,7 @@
 AB {'plain': 'sat', 'trap': 'sat', 'env': ['request at 0', 'maintenance from 0 to 200'], 'core': [0, 1]}
 AB2 {'plain': 'sat', 'trap': 'sat', 'env': ['request at 0', 'maintenance from 0 to 0'], 'core': [0, 1]}
 A2B {'plain': 'sat', 'trap': 'unsat', 'env': None, 'core': None}
-A2BL {'plain': 'sat', 'trap': 'sat', 'env': ['request at 0', 'maintenance from 1 to 200'], 'core': [0, 1, 2]}
+A2BL {'plain': 'sat', 'trap': 'sat', 'env': ['request at 0', 'maintenance from 20 to 200'], 'core': [0, 1, 2]}
 ∀r:request. ∃a:answer. 0 ≤ τ(a) − τ(r) ≤ 200 ∧ ¬(∃m:maintenance. a during m) ∧ of(a) = r ∧ by(a) = server
 ∀r:request. ∀f:failure. of(f) = r → #{r2:retry | 0 ≤ τ(r2) − τ(f) ≤ 10000 ∧ of(r2) = r ∧ by(r2) = sender(r)} = 3
 6 {'plain': 'sat', 'trap': 'sat', 'env': ['request at 0', 'failure at 0'], 'core': [0, 1]}

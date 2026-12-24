@@ -8,7 +8,7 @@ The throwaway prototype behind the [design draft](../docs/design-draft.md). Run 
 | --- | --- |
 | `core.py` | Typed lambda terms, normal forms, antecedent resolution, printing |
 | `lang.py` | The grammar, version 2: 73 rules with one meaning each, labels, and the four adopted rules that refuse two readings. `pin()` in it is only a proposal |
-| `lang_v1.py` | The first version, 48 rules, kept for comparison (`features.py` uses it) |
+| `lang_v1.py` | The first version, 48 rules, kept as it was for comparison (`features.py` uses it), without the bug fixes made in `lang.py` |
 | `log.py` | Evaluates a claim on a small log and returns a counterexample |
 | `check.py` (Z3) | Bounded checks: consistency and trap search |
 
@@ -19,6 +19,7 @@ The throwaway prototype behind the [design draft](../docs/design-draft.md). Run 
 | `python3 t1.py` | Accepted and refused sentences | |
 | `python3 deriv.py` | Prints one typed derivation | |
 | `python3 scope.py` | Which determiner orders change meaning under inverse scope | |
+| `python3 regress.py` | One check per bug found in the first code review. The solver checks in it run only if Z3 is installed | |
 | `python3 suite.py` | The 51 test sentences compile and use every rule | `results-sentences.txt` |
 | `python3 ambig.py 16` | Independent search for duplicate derivations, up to 16 tokens | `results-ambiguity.txt` |
 | `python3 features.py` | A feature-based restatement of the first grammar | `results-features.txt` |
