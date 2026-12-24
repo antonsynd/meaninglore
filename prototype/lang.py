@@ -19,10 +19,9 @@ LEX=dict(
  passrel={'covered':'covers'},                       # stative participle
  funs={'sender':'client'},
  control={'request':'env','deploy':'env','maintenance':'env','failure':'env','answer':'sys','retry':'sys','approval':'sys','log':'sys'})
-PLUR={'retries':'retry','answers':'answer','requests':'request','admins':'admin','clients':'client','owners':'owner','spans':'span','tokens':'token','approvals':'approval','servers':'server'}
+PLUR={'retries':'retry','answers':'answer','requests':'request','admins':'admin','clients':'client','owners':'owner','spans':'span','tokens':'token','approvals':'approval','servers':'server','logs':'log'}
 EVN={v[2] for v in LEX['verbs'].values()}
 MULTI=['There is','such that','at most','at least','must not','of the same','during which','in total','For every','in that period','during the','Every 2']
-KWX={}
 UN={'ms':1,'s':1000,'min':60000}
 def lexer(s):
     s=s.strip(); assert s.endswith('.'); s=s[:-1]+' .'
@@ -31,11 +30,9 @@ def lexer(s):
     out=[]
     for w in s.split():
         l=w.lower() if w[:1].isupper() and len(w)>1 or w=='A' and not out else w
-        cat=None
         KW={'every':'every','a':'a','an':'a','any':'any','no':'no','the':'the','must':'must','must_not':'mustnot','may':'may','be':'be','by':'by','of':'of',
             'exactly':'cmp','at_most':'cmp','at_least':'cmp','times':'times','time':'times','within':'within','after':'after','during':'during','outside':'outside','when':'when',
-            ',':',','.':'.','there_is':'thereis','such_that':'suchthat','that':'that','apart':'apart','such_that':'suchthat','during_which':'duringwhich','in_total':'intotal','for_every':'forevery','each':'each','arriving':'hapg','happening':'hapg','in_that_period':'inperiod','during_the':'duringthe','with':'with','arrive':'hap','arrives':'hap','happen':'hap','happens':'hap','every_2':'every2','of_the_same':'ofsame'}
-        KW.update(KWX)
+            ',':',','.':'.','there_is':'thereis','such_that':'suchthat','that':'that','apart':'apart','during_which':'duringwhich','in_total':'intotal','for_every':'forevery','each':'each','arriving':'hapg','happening':'hapg','in_that_period':'inperiod','during_the':'duringthe','with':'with','arrive':'hap','arrives':'hap','happen':'hap','happens':'hap','every_2':'every2','of_the_same':'ofsame'}
         cats=[]
         if l in KW: cats.append((KW[l],{'exactly':'=','at_most':'<=','at_least':'>='}.get(l,l)))
         if re.fullmatch(r'\d+',l): cats.append(('num',int(l)))
@@ -96,7 +93,7 @@ def advs(ads,W):
     for a in reversed(ads): W=app(a,W)
     return W
 R3=lambda b:LEX['verbs'][b][3]; RO=lambda b:LEX['verbs'][b][4]
-def whenc(noun,b,obj=None):
+def whenc(noun,b):
     def g(p):
         x=fresh('x');e=fresh('e')
         c=('eq',('fun',R3(b),V(e)),V(x))
@@ -111,18 +108,17 @@ G=[
  ('C',['every2','npl','ofsame','n','must','be','cmp','DUR','apart'],
    lambda a,n,s,o,mu,b,c,d,ap:('q','all',(x:=fresh('x')),n,('q','all',(y:=fresh('x')),n,('imp',('and',('neq',V(x),V(y)),('eq',('fun','of',V(x)),('fun','of',V(y)))),('apart',d,V(x),V(y)))))),
  # positive: subject universal or definite -> any object; numeral subject -> no 'every' object
- ('M',['SU','must','VP'],lambda s,_,vp:app(s,vp)),
- ('M',['SN','must','VPn'],lambda s,_,vp:app(s,vp)),
+ ('M',['SU','must','VP'],lambda s,_,vp:app_subj(s,vp)),
+ ('M',['SN','must','VPn'],lambda s,_,vp:app_subj(s,vp)),
  ('M',['D','mustnot','VPany'],lambda s,_,vp:('app',('app',role('by',s),('app',NOT(),vp)),CLOSE())),
  ('M',['no','n','may','VPany'],lambda _,n,m,vp:app(role('by',no(n)),vp,CLOSE())),
- ('M',['SU','rel3','O'],lambda s,r,o:('RELSUBJ',s,r,o)),
+ ('M',['SU','rel3','O'],lambda s,r,o:app(s,lam(E,lambda x:app(o,lam(E,lambda y:('rel',r,x,y)))))),
  ('SU',['every','NR'],lambda _,n:quant('all',*n)),
  ('SU',['D'],lambda d:d),
  ('SN',['NUM'],lambda n:n),
  ('NUM',['cmp','num','NR'],lambda c,k,n:quant((c,k),*n)),
  ('NR',['n'],lambda n:(n,)),
  ('NR',['n','that','rel3','OI'],lambda n,_,r,o:(n,lam(E,lambda x:app(o,lam(E,lambda y:('rel',r,x,y)))))),
- ('NR',['n','outside','every','n'],lambda n,_,__,m:(n,lam(E,lambda x:('q','all',(y:=fresh('x')),m,('not',('in',x,V(y))))))),
  ('VP',['be','cmp','DUR','after','the','n','of','the','n'],
    lambda b,c,d,af,t,r,o,t2,n2:('VPs',lam(E,lambda x:('win',*{'>=':(d,None),'<=':(0,d),'=':(d,d)}[c],x,('fun','of',('ref',n2)))))),
  ('OI',['a','n'],lambda _,n:quant('ex',n)),
@@ -143,7 +139,6 @@ G=[
  ('VPn',['vt','ON','AS'],lambda b,o,a:('VPt',R3(b),app(role(RO(b),o),advs(a,verb(b))))),
  ('VPn',['be','vpp','by','ON','AS'],lambda _,b,__,o,a:('VPt',RO(b),app(role(R3(b),o),advs(a,verb(b))))),
  ('VPany',['vt','NA','ASN'],lambda b,o,a:app(role(RO(b),o),advs(a,verb(b)))),
- ('NA',['any','n'],lambda _,n:quant('ex',n)),
  ('NA',['D'],lambda d:d),
  ('AS',[],lambda:[]),
  ('AS',['A','AS'],lambda a,r:[a]+r),
@@ -161,10 +156,6 @@ def app_subj(s,vp):
     if vp[0]=='VPt': return app(role(vp[1],s),vp[2],CLOSE())
     if vp[0]=='VPs': return app(s,vp[1])
     if vp[0]=='VPr': return app(s,lam(E,lambda x:app(vp[2],lam(E,lambda y:('rel',vp[1],y,x)))))
-# patch the M rules
-G=[(l,r,(lambda s,_,vp:app_subj(s,vp)) if l=='M' and r in(['SU','must','VP'],['SN','must','VPn']) else
-        (lambda s,r_,o:app(s,lam(E,lambda x:app(o,lam(E,lambda y:('rel',r_,x,y)))))) if r==['SU','rel3','O'] else f) for l,r,f in G]
-
 def sub(t,f):   # rewrite nodes
     if isinstance(t,tuple):
         r=f(t)
@@ -182,11 +173,10 @@ def front(TP,m):                # a fronted phrase fills the action's slot
     r=sub(m,f)
     if not n[0]: raise Err('a time phrase needs an action, and this claim has none')
     return r
+withn=lambda d,x:lam(E,lambda e:('win',0,d,e,x[3][2]))
 def onevent(TP): return lam(Q,lambda W:lam(ET,lambda f:app(W,lam(E,lambda e:('and',app(TP,e),app(f,e)),'e')),'f'),'V')   # inside the action's own quantifier
-def comp(A,B): return lam(Q,lambda W:app(A,app(B,W)),'V')
 def intotal(c,n,TP): return lam(Q,lambda W:lam(ET,lambda f:('and',app(times(c,n),W,f),('not',app(W,lam(E,lambda e:('and',('not',app(TP,e)),app(f,e)),'e')))),'f'),'V')
 IN=lambda q,n:lam(E,lambda e:('q',q,(m:=fresh('m')),n,('in',e,V(m))))
-G=[g for g in G if g[:2]!=('NR',['n','outside','every','n']) and g[:2]!=('NA',['any','n'])]
 G+=[
  # time phrases about a named thing or a named action: TP under every/a/number, TN under a negation
  ('TP',['during','a','n'],lambda _,__,n:IN('ex',n)),
@@ -195,34 +185,34 @@ G+=[
  ('TN',['TL'],lambda t:t),
  ('TL',['during','label'],lambda _,l:lam(E,lambda e:('in',e,('lab',l)))),
  ('TL',['outside','every','n'],lambda _,__,n:lam(E,lambda e:('not',app(IN('ex',n),e)))),
- ('TL',['within','DUR','after','D'],lambda _,d,__,x:lam(E,lambda e:('win',0,d,e,x[3][2]))),
+ ('TL',['within','DUR','after','D'],lambda _,d,__,x:withn(d,x)),
  # the thing: "request that arrives during ...", "request X such that X arrives during ..."
  ('NR',['n','that','hap','TP'],lambda n,_,__,t:(n,t)),
- ('NR',['n','label','suchthat','label','hap','TP'],lambda n,l,_,l2,__,t:(same(l,l2),(n,bindlab(app(t,('lab',l)),l)))[1]),
+ ('NR',['n','label','suchthat','label','hap','TP'],lambda n,l,_,l2,__,t:same(l,l2) or (n,bindlab(app(t,('lab',l)),l))),
  ('NA',['any','NN'],lambda _,n:quant('ex',*n)),
  ('NN',['n'],lambda n:(n,)),
  ('NN',['n','that','hap','TN'],lambda n,_,__,t:(n,t)),
- ('NN',['n','label','suchthat','label','hap','TN'],lambda n,l,_,l2,__,t:(same(l,l2),(n,bindlab(app(t,('lab',l)),l)))[1]),
+ ('NN',['n','label','suchthat','label','hap','TN'],lambda n,l,_,l2,__,t:same(l,l2) or (n,bindlab(app(t,('lab',l)),l))),
  # the action: "with an answer X such that X happens during ...", ", each answer during ..."
- ('A',['with','a','n','label','suchthat','label','hap','TP'],lambda _,__,n,l,___,l2,____,t:(same(l,l2),onevent(bindlab(app(t,('lab',l)),l)))[1]),
- ('AN',['with','a','n','label','suchthat','label','hap','TN'],lambda _,__,n,l,___,l2,____,t:(same(l,l2),onevent(bindlab(app(t,('lab',l)),l)))[1]),
+ ('A',['with','a','n','label','suchthat','label','hap','TP'],lambda _,__,n,l,___,l2,____,t:same(l,l2) or onevent(bindlab(app(t,('lab',l)),l))),
+ ('AN',['with','a','n','label','suchthat','label','hap','TN'],lambda _,__,n,l,___,l2,____,t:same(l,l2) or onevent(bindlab(app(t,('lab',l)),l))),
  ('A',[',','each','n','TP'],lambda _,__,n,t:onevent(t)),
  ('A',['cmp','num','times','intotal',',','TP'],lambda c,k,_,__,___,t:intotal(c,k,t)),
  ('A',[',','cmp','num','times','inperiod'],lambda _,c,k,__,___:times(c,k)),
  ('A',[',','each','n','hapg','TP'],lambda _,__,n,___,t:onevent(lam(E,lambda e:app(t,('fun','of',e))))),
  ('A',['cmp','num','times','intotal',',','each','n','TP'],lambda c,k,_,__,___,____,n,t:intotal(c,k,t)),
- ('C',['when','a','n','vi3',',','duringthe','DUR','after','D',',','M'],lambda w,a,n,b,c,_,d,__,x,c2,m:app(whenc(n,b),front(lam(E,lambda e:('win',0,d,e,x[3][2])),m))),
+ ('C',['when','a','n','vi3',',','duringthe','DUR','after','D',',','M'],lambda w,a,n,b,c,_,d,__,x,c2,m:app(whenc(n,b),front(withn(d,x),m))),
  ('M',['no','n','by','D','may','hap','TN'],lambda _,n,__,d,___,____,t:('not',('q','ex',(e:=fresh('e')),n,('and',('eq',('fun','by',V(e)),d[3][2]),app(t,V(e)))))),
  # in front: always the action
  ('C',['during','every','n',',','M'],lambda _,__,n,c,m:('q','all',(x:=fresh('x')),n,front(lam(E,lambda e:('in',e,V(x))),m))),
  ('C',['thereis','a','n','duringwhich','M'],lambda _,__,n,w,m:('q','ex',(x:=fresh('x')),n,front(lam(E,lambda e:('in',e,V(x))),m))),
- ('C',['thereis','a','n','label','suchthat','during','label',',','M'],lambda _,__,n,l,___,____,l2,c,m:(same(l,l2),('q','ex',fresh(l),n,front(lam(E,lambda e:('in',e,('lab',l2))),m)))[1]),
- ('C',['forevery','n','label',',','during','label',',','M'],lambda _,n,l,__,___,l2,c,m:(same(l,l2),('q','all',fresh(l),n,front(lam(E,lambda e:('in',e,('lab',l2))),m)))[1]),
- ('C',['when','a','n','vi3',',','within','DUR','after','D',',','M'],lambda w,a,n,b,c,_,d,__,x,c2,m:app(whenc(n,b),front(lam(E,lambda e:('win',0,d,e,x[3][2])),m))),
+ ('C',['thereis','a','n','label','suchthat','during','label',',','M'],lambda _,__,n,l,___,____,l2,c,m:same(l,l2) or ('q','ex',fresh(l),n,front(lam(E,lambda e:('in',e,('lab',l2))),m))),
+ ('C',['forevery','n','label',',','during','label',',','M'],lambda _,n,l,__,___,l2,c,m:same(l,l2) or ('q','all',fresh(l),n,front(lam(E,lambda e:('in',e,('lab',l2))),m))),
+ ('C',['when','a','n','vi3',',','within','DUR','after','D',',','M'],lambda w,a,n,b,c,_,d,__,x,c2,m:app(whenc(n,b),front(withn(d,x),m))),
 ]
-NT={l for l,_,_ in G}
 # ================= LR(1) construction: no conflict => grammar unambiguous for every length =================
-def lr1():
+def lr1(G):
+    NT={l for l,_,_ in G}
     first={n:set() for n in NT}; nul=set(); ch=True
     while ch:
         ch=False
@@ -268,7 +258,7 @@ def lr1():
 def rebuild():
     global NT,ACT,GOTO,CONF,NST
     NT={l for l,_,_ in G}
-    ACT,GOTO,CONF,NST=lr1()
+    ACT,GOTO,CONF,NST=lr1(G)
     assert not CONF,CONF
 rebuild()
 def parse(s):
@@ -285,10 +275,6 @@ def parse(s):
             v=f(*args)
             if a[1]==0: return v
             st.append(GOTO[(st[-1],l)]);vals.append(v)
-def typeof2(t):
-    def z(u): return ('eq',u[1],u[1]) if isinstance(u,tuple) and u and u[0]=='ctx' else ('eq',)+u[1:] if isinstance(u,tuple) and u and u[0]=='neq' else u
-    def w(u): return tuple(w(c) for c in z(u)) if isinstance(u,tuple) else u
-    return typeof(w(t))
 def strip(t):   # unused slots disappear
     if not isinstance(t,tuple): return t
     if t and t[0]=='ctx': return ('top',)
@@ -297,8 +283,8 @@ def strip(t):   # unused slots disappear
         if t[1]==('top',): return t[2]
         if t[2]==('top',): return t[1]
     return t
-def compile0(s,trace=False):
-    raw=parse(s); assert typeof2(raw)=='t'
+def compile0(s):
+    raw=parse(s); assert typeof(raw)=='t'
     n=strip(nf(raw)); f=resolve(fixcount(n),LEX)
     seen=set();prev=None;toks=lexer(s)
     for i,(c,val) in enumerate(toks):   # an antecedent must come earlier in the sentence
@@ -312,7 +298,6 @@ def compile0(s,trace=False):
 def has(t,ks): return isinstance(t,tuple) and (t and t[0] in ks or any(has(c,ks) for c in t))
 
 # ================= wordings with two readings: refused, with one rewrite per reading =================
-PLUR['logs']='log'
 # ---------------- the two-reading patterns, refused with rewrites
 timed=lambda n:LEX['nouns'].get(n,'thing')!='thing' or n in EVN
 ARR={'request':'arrive'}
@@ -389,7 +374,7 @@ def compile_(s):
     m=re.search(r'must(?: not)? (\w+) ',s)
     for x in re.findall(r'(?:with an?|, each) (\w+)(?! arriving| happening)\b',s):
         if m and m[1] in LEX['verbs'] and LEX['verbs'][m[1]][2]!=x: raise Err("the action here is '%s', not '%s'"%(LEX['verbs'][m[1]][2],x))
-    m=re.search(r', each (\w+) (?:arriving|happening)',s); o=re.search(r'must \w+ (?:every|an?|(?:at least|at most|exactly) \d+) (\w+)',s)
+    m=re.search(r', each (\w+) (?:arriving|happening)',s); o=re.search(r'must \w+ (?:every|an?|'+C_+r') (\w+)',s)
     if m and (not o or sing(o[1])!=m[1]): raise Err("'each %s' must name the thing the action is done to"%m[1])
     return compile0(s)
 def pin(s,pins):

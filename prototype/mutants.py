@@ -1,10 +1,9 @@
 """Plant wrong meaning rules one at a time; do the histories expose each of them?"""
-import sys,random
-import lang,histories,worlds,log
+import sys
+import lang,histories,log
 from core import *
 from histories import S
-E_,ET_,Q_=lang.E,lang.ET,lang.Q
-O={k:getattr(lang,k) for k in('within','during','times','quant','no','whenc','role','NOT','ent','verb')}
+O={k:getattr(lang,k) for k in('quant','no','NOT','role')}
 def mapt(f): # rewrite compiled formulas
     def go(t):
         if not isinstance(t,tuple): return t
@@ -22,11 +21,11 @@ M={
  '"every" also needs one to exist':('f',mapt(lambda t:('and',('q','ex')+t[2:4]+(('top',),),t) if t[:2]==('q','all') else t)),
  '"There is an N" read as "every N"':('f',lambda t:('q','all')+t[2:] if t[0]=='q' and t[1]=='ex' and t[2][0].isupper() else t),
  'time phrases ignored by counts':('f',mapt(lambda t:('q',t[1],t[2],t[3],mk([c for c in conj(t[4]) if c[0]!='win'])) if t[:1]==('q',) and isinstance(t[1],tuple) else t)),
- 'relative clause joined by "and" under every':('p',dict(quant=lambda k,n,R=None:O['quant'](k,n,R) if R is None or k!='all' else lam(ET_,lambda P:(lambda x:('q','all',x,n,('and',app(R,V(x)),app(P,V(x)))))(fresh('x')),'P'))),
- '"no N may" means "some N does not"':('p',dict(no=lambda n:lam(ET_,lambda P:(lambda x:('q','ex',x,n,('not',app(P,V(x)))))(fresh('x')),'P'))),
- 'negation dropped':('p',dict(NOT=lambda:lam(Q_,lambda W:W,'V'))),
+ 'relative clause joined by "and" under every':('p',dict(quant=lambda k,n,R=None:O['quant'](k,n,R) if R is None or k!='all' else lam(ET,lambda P:(lambda x:('q','all',x,n,('and',app(R,V(x)),app(P,V(x)))))(fresh('x')),'P'))),
+ '"no N may" means "some N does not"':('p',dict(no=lambda n:lam(ET,lambda P:(lambda x:('q','ex',x,n,('not',app(P,V(x)))))(fresh('x')),'P'))),
+ 'negation dropped':('p',dict(NOT=lambda:lam(Q,lambda W:W,'V'))),
  'negation takes narrow scope':('f',mapt(lambda t:neglow(t[1]) if t[:1]==('not',) and t[1][:2]==('q','ex') else t)),
- 'subject ignored':('p',dict(role=lambda r,NP:O['role'](r,NP) if r=='of' or NP[0]!='lam' or 'name' not in repr(NP) and "'ref', 'server'" not in repr(NP) else lam(Q_,lambda W:W,'V'))),
+ 'subject ignored':('p',dict(role=lambda r,NP:O['role'](r,NP) if r=='of' or NP[0]!='lam' or 'name' not in repr(NP) and "'ref', 'server'" not in repr(NP) else lam(Q,lambda W:W,'V'))),
  'failure not tied to its request':('f',mapt(lambda t:t[:4]+(t[4][2],) if t[:2]==('q','all') and t[3]=='failure' and t[4][0]=='imp' else t)),
  'retries compared across requests':('f',mapt(lambda t:('imp',t[1][1],t[2]) if t[:1]==('imp',) and t[1][:1]==('and',) and t[1][1][:1]==('neq',) else t)),
  'maintenance ends just before its end':('e',None),
@@ -40,8 +39,7 @@ def swapscope(t): # exchange the two outermost quantifiers when they are indepen
 def build(kind,x):
     for k,v in O.items(): setattr(lang,k,v)
     if kind=='p':
-        for k,v in x.items():
-            if v is not None: setattr(lang,k,v)
+        for k,v in x.items(): setattr(lang,k,v)
     out=[]
     for s in S:
         f=lang.compile_(s)
@@ -52,11 +50,10 @@ def build(kind,x):
     return out
 if __name__=='__main__':
     names=list(M);part,parts,N=int(sys.argv[1]),int(sys.argv[2]),int(sys.argv[3])
-    base=build('f',lambda t:t)
     for nm in names[part::parts]:
         kind,x=M[nm]
         ev0=log.ev
-        try: F=build(kind if kind!='e' else 'f',x if kind!='e' else (lambda t:t))
+        try: F=build(kind,x)
         except Exception as e: print('BUILD FAIL',nm,type(e).__name__,e);continue
         if kind=='e':
             def ev(t,W,g):
@@ -68,5 +65,4 @@ if __name__=='__main__':
         log.ev=ev0
         hit=[(i+1,sum(v for k,v in c.items() if k[0]!='agree')) for i,c in enumerate(res)]
         hit=[h for h in hit if h[1]]
-        changed=sum(repr(a)!=repr(b) for a,b in zip(F,base))
         print('%-45s %s'%(nm,'CAUGHT by sentences '+', '.join('%d(%d)'%h for h in hit) if hit else 'MISSED'))

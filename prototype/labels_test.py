@@ -1,12 +1,9 @@
-import random,itertools
-from labels import *
-import labels,log,worlds
-inm=lambda e,m:m['t']<=e['t']<=m['end']
-A=lambda W,r,by='server':[a for a in W['answer'] if a['of']==r['id'] and a['by']==by]
-L=lambda W,r:[a for a in W['log'] if a['of']==r['id'] and a['by']=='server']
-M=lambda W:W['maintenance'];R=lambda W:W['request']
-an_=lambda W,e:any(inm(e,m) for m in M(W))
-ot=lambda r,l:0<=l['t']-r['t']<=200
+import random
+from lang import *
+import log,worlds
+from suite import inm,A,L,R,ot,am as an_
+from histories import dense,adapt
+M=lambda W:W['maintenance']
 # reading -> (independent check written by hand, sentences that should mean it)
 READ={
 '1 answer in maintenance':(lambda W:not any(an_(W,a) for r in R(W) for a in A(W,r)),
@@ -60,11 +57,8 @@ def canon(t):   # rename bound variables, sort conjuncts
             v='v%d'%d; return ('q',t[1],v,t[3],go(t[4],{**env,t[2]:v},d+1))
         if k=='v': return ('v',env.get(t[1],t[1]))
         if k=='and': return ('AND',tuple(sorted((go(c,env,d) for c in conj(t)),key=repr)))
-        return tuple(go(c,env,d) if isinstance(c,tuple) and c and isinstance(c[0],str) else c for c in t)
+        return kids(lambda c:go(c,env,d),t)
     return go(t,{},0)
-def prep(W):
-    W=dict(W); W['@']={o['id']:o for k,v in W.items() if k not in('has','covers') for o in v}
-    W['#owned']=set(W['has']);W['#covers']=set(W['covers']); return W
 if __name__=='__main__':
     print('rules',len(G),'states',NST,'conflicts',len(CONF))
     F={}
@@ -74,19 +68,12 @@ if __name__=='__main__':
             try: F[s]=compile_(s); print('  ',s,'\n       ',pretty(F[s]))
             except Exception as e: print('  !!',s,type(e).__name__,e)
         c=[canon(F[s]) for s in ss if s in F]; print('   same formula:',[x==c[0] for x in c])
-    def dense(rng):      # answers, logs and maintenance windows packed together, so the readings come apart
-        W={so:[] for so in ('server','client','admin','service','owner','token','span','deploy','failure','retry','approval','has','covers')}
-        W['server']=[{'id':'server'}]
-        W['request']=[dict(id='r%d'%i,t=rng.choice([0,50,100,300,400,500]),sender='c') for i in range(rng.randint(1,3))]
-        W['maintenance']=[dict(id='m%d'%i,t=(a:=rng.randrange(0,700,50)),end=a+rng.choice([0,50,150])) for i in range(rng.randint(0,3))]
-        for so in('answer','log'): W[so]=[dict(id=so+str(i),of=(r:=rng.choice(W['request']))['id'],t=r['t']+rng.choice([0,50,150,200,250,300]),by='server') for i in range(rng.randint(0,5))]
-        return W
     N=20000;rng=random.Random(11);bad={s:0 for s in F};fired={k:0 for k in READ}
     pairs=[('1 answer in maintenance','1 request in maintenance'),('2 count in the window','2 count of all'),('3 any, answers','3 one, answers'),('3 any, requests','3 one, requests'),('outside, request','outside, answer')]
     diff={p:0 for p in pairs}
     for i in range(2*N):
         if i==N: print('\nsparse set done, readings differ in:',{' / '.join(p):d/N for p,d in diff.items()}); diff={p:0 for p in pairs};fired={k:0 for k in READ}
-        W=prep(worlds.make(rng) if i<N else dense(rng))
+        W=adapt(worlds.make(rng) if i<N else dense(rng))
         v={k:bool(o(W)) for k,(o,_) in READ.items()}
         for k in v: fired[k]+=v[k]
         for p in pairs: diff[p]+=v[p[0]]!=v[p[1]]

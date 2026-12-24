@@ -1,7 +1,5 @@
 """Tiny typed lambda calculus + LR(1) check + parser for a controlled-English fragment."""
 import itertools, re
-from dataclasses import dataclass
-from typing import Any
 # ---------- types: 'e','t', or ('->',a,b)
 def fn(*ts):
     r=ts[-1]
@@ -24,18 +22,18 @@ def lam(ty_,f,b='x'):
 def app(f,*a):
     for z in a: f=('app',f,z)
     return f
+def kids(f,t): return tuple(f(c) if isinstance(c,tuple) and c and isinstance(c[0],str) else c for c in t)
 def subst(t,x,s):
     k=t[0]
     if k=='v': return s if t[1]==x else t
     if k=='lam': return t if t[1]==x else ('lam',t[1],t[2],subst(t[3],x,s))
     if k=='q': return t if t[2]==x else ('q',t[1],t[2],t[3],subst(t[4],x,s))
-    return tuple(subst(c,x,s) if isinstance(c,tuple) and c and isinstance(c[0],str) and k!='const' else c for c in t)
+    return kids(lambda c:subst(c,x,s),t)
 def rename(t):
     k=t[0]
     if k=='lam': y=fresh(t[1].split('_')[0]); return ('lam',y,t[2],rename(subst(t[3],t[1],V(y))))
     if k=='q': y=fresh(t[2].split('_')[0]); return ('q',t[1],y,t[3],rename(subst(t[4],t[2],V(y))))
-    return tuple(rename(c) if isinstance(c,tuple) and c and isinstance(c[0],str) else c for c in t)
-KIDS={'app','not','and','imp','q','lam','eq','fun','rel','win','in','apart'}
+    return kids(rename,t)
 def nf(t):
     k=t[0]
     if k=='app':
@@ -46,14 +44,7 @@ def nf(t):
     if k=='and':
         a,b=nf(t[1]),nf(t[2])
         return b if a==('top',) else a if b==('top',) else ('and',a,b)
-    if k in('not',): return ('not',nf(t[1]))
-    if k in('imp','eq'): return (k,nf(t[1]),nf(t[2]))
-    if k=='fun': return ('fun',t[1],nf(t[2]))
-    if k=='rel': return ('rel',t[1],nf(t[2]),nf(t[3]))
-    if k=='win': return ('win',t[1],t[2],nf(t[3]),nf(t[4]))
-    if k=='in': return ('in',nf(t[1]),nf(t[2]))
-    if k=='apart': return ('apart',t[1],nf(t[2]),nf(t[3]))
-    return t
+    return kids(nf,t)
 def typeof(t,g=()):
     g=dict(g);k=t[0]
     def need(x,w):
@@ -70,10 +61,8 @@ def typeof(t,g=()):
         r=typeof(t[4],{**g,t[2]:E}); assert r==T; return T
     if k=='not': need(t[1],T);return T
     if k in('and','imp'): need(t[1],T);need(t[2],T);return T
-    if k in('eq','in'): need(t[1],E);need(t[2],E);return T
-    if k=='rel': need(t[2],E);need(t[3],E);return T
-    if k in('win',): need(t[3],E);need(t[4],E);return T
-    if k=='apart': need(t[2],E);need(t[3],E);return T
+    if k=='ctx': need(t[1],E);return T
+    if k in('eq','neq','in','rel','win','apart'): need(t[-2],E);need(t[-1],E);return T
     if k=='fun': need(t[2],E);return E
     if k in('ref','lab','name'): return E
     raise TypeError(k)
@@ -114,7 +103,7 @@ def resolve(t,lex,env=()):
         hits=[x for x,s in env if x.split('_')[0]==t[1]]
         if len(hits)!=1: raise Err('label %s unbound'%t[1])
         return V(hits[0])
-    return tuple(resolve(c,lex,env) if isinstance(c,tuple) and c and isinstance(c[0],str) else c for c in t)
+    return kids(lambda c:resolve(c,lex,env),t)
 def pretty(t):
     names={};used=set()
     def nm(x,s=None):
@@ -133,15 +122,15 @@ def pretty(t):
         if k=='top': return '⊤'
         if k=='not': return '¬('+p(t[1])+')'
         if k=='q':
-            x=nm(t[2],t[3]);b=p(t[4],t[4][0]!='q')
-            if t[1]=='all': return '∀%s:%s. %s'%(x,t[3],p(t[4]))if t[4][0]in('q','imp')else'∀%s:%s. %s'%(x,t[3],b)
+            x=nm(t[2],t[3])
+            if t[1]=='all': return '∀%s:%s. %s'%(x,t[3],p(t[4],t[4][0] not in('q','imp')))
             if t[1]=='ex':
                 s='∃%s:%s. %s'%(x,t[3],p(t[4])); return '('+s+')' if par else s
             return '#{%s:%s | %s} %s %d'%(x,t[3],p(t[4]),{'=':'=','<=':'≤','>=':'≥'}[t[1][0]],t[1][1])
         if k=='and':
             s=' ∧ '.join(p(c,c[0]=='imp' or c[0]=='q' and c[1] in('ex','all')) for c in conj(t)); return '('+s+')' if par else s
         if k=='imp':
-            s='%s → %s'%('('+p(t[1])+')' if t[1][0] in('imp','q') and t[1][1]in('all','ex') or t[1][0]=='imp' else p(t[1]),p(t[2])); return '('+s+')' if par else s
+            s='%s → %s'%('('+p(t[1])+')' if t[1][0]=='imp' or t[1][0]=='q' and t[1][1] in('all','ex') else p(t[1]),p(t[2])); return '('+s+')' if par else s
         if k=='eq': return '%s = %s'%(p(t[1]),p(t[2]))
         if k=='neq': return '%s ≠ %s'%(p(t[1]),p(t[2]))
         if k=='fun': return '%s(%s)'%(t[1],p(t[2]))

@@ -23,7 +23,6 @@ The throwaway prototype behind the [design draft](../docs/design-draft.md). Run 
 | `python3 ambig.py 16` | Independent search for duplicate derivations, up to 16 tokens | `results-ambiguity.txt` |
 | `python3 features.py` | A feature-based restatement of the first grammar | `results-features.txt` |
 | `python3 labels_test.py` | Adopted wordings, refusals and pins | `results-labels.txt` |
-| `python3 labels_ambig.py 16` | The same search as `ambig.py`, through `labels.py` | |
 | `python3 histories.py 7000 250 SEED` (Z3) | Log checker and solver against the answer key on random histories. Use `0` in place of `250` to skip the solver | `results-histories.txt` (seeds 1, 2 and 3) |
 | `python3 mutants.py PART 4 2500` | Whether the histories expose 19 planted errors, in four parts, 0 to 3 | `results-planted-errors.txt` |
 | `python3 unclear.py` | How often the readings the key's author found unclear change the verdict | `results-unclear-readings.txt` |
@@ -33,7 +32,7 @@ The throwaway prototype behind the [design draft](../docs/design-draft.md). Run 
 | `python3 retry2.py` (Z3) | Variants of the retry rule | |
 | `python3 sorts.py` (Z3) | Small checks behind the proposed sort hierarchy | |
 
-Supporting files: `labels.py` is an alias of `lang.py` from before the rules were adopted. `worlds.py` makes the random histories, and `z3fixed.py` runs the solver on one fixed history.
+Supporting files: `worlds.py` makes the random histories, and `z3fixed.py` runs the solver on one fixed history.
 
 ## The answer key
 

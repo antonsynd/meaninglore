@@ -13,7 +13,7 @@ def dense(rng):      # answers, logs and maintenance windows packed together, so
 def adapt(W):
     A={k:v for k,v in W.items() if k not in('has','covers')}; A['#owned']=set(W['has']);A['#covers']=set(W['covers'])
     A['@']={o['id']:o for k,v in W.items() if k not in('has','covers') for o in v}; return A
-def run(N,seed,F=None,verbose=True,z3n=0):
+def run(N,seed,F=None,z3n=0):
     from oracle import ORACLE
     KEY=[ORACLE[str(i+1)] for i in range(len(S0))]+[f for _,f in X]
     F=F or [lang.compile_(s) for s in S]

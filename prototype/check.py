@@ -1,16 +1,11 @@
 """Bounded checking with Z3, and evaluation over a concrete log."""
 from lang import *
-import z3, itertools
+import z3
 CONTROL=LEX['control']
-ENV_THING={'server':1,'client':1,'admin':2,'service':2,'owner':2,'token':2,'span':2}
-def sorts_in(t,acc):
-    if isinstance(t,tuple):
-        if t and t[0]=='q': acc.add(t[3])
-        for c in t: sorts_in(c,acc)
-    return acc
-ROLE={}   # event sort -> {role: target sort}
-ROLE.update({'answer':{'by':'server','of':'request'},'retry':{'by':'client','of':'request'},'failure':{'of':'request'},
- 'request':{'sender':'client'},'approval':{'by':'admin','of':'deploy'},'log':{'by':'server','of':'request'},'deploy':{},'maintenance':{}})
+ROLE={   # event sort -> {role: target sort}
+'answer':{'by':'server','of':'request'},'retry':{'by':'client','of':'request'},'failure':{'of':'request'},
+ 'request':{'sender':'client'},'approval':{'by':'admin','of':'deploy'},'log':{'by':'server','of':'request'},'deploy':{},'maintenance':{}}
+PRESENT={'server','client','admin'}   # sorts whose things always exist
 class World:
     def __init__(s,sizes,tag):
         s.k=sizes;s.tag=tag;s.vars={'env':[],'sys':[]};s.wf={'env':[],'sys':[]};s.obj={}
@@ -19,7 +14,7 @@ class World:
             for i in range(k):
                 o={'id':(so,i),'p':z3.Bool('%s_%s%d'%(tag,so,i))}
                 s.vars[side].append(o['p'])
-                if so in('server','client','admin') or so in LEX['unique']: s.wf['env'].append(o['p'])
+                if so in PRESENT or so in LEX['unique']: s.wf['env'].append(o['p'])
                 if LEX['nouns'].get(so,'event')!='thing':
                     o['t']=z3.Int('%s_%s%d_t'%(tag,so,i));s.vars[side].append(o['t']);s.wf[side].append(o['t']>=0)
                     if LEX['nouns'].get(so)=='state':
@@ -72,14 +67,14 @@ def show(m,w,side):
                 if 'end' in o: s='%s from %s to %s'%(so,m.eval(o['t'],model_completion=True),m.eval(o['end'],model_completion=True))
                 out.append(s)
     return out
-def analyse(rules,sizes,extra=lambda w:[]):
+def analyse(rules,sizes):
     F=[compile_(r) for r in rules]
     # 1. plain satisfiability
     w=World(sizes,'a');s=z3.Solver();s.add(w.wf['env']+w.wf['sys']+[w.ev(f) for f in F]);sat=str(s.check())
     # 2. is there an environment history no system behaviour can meet?
     def trap(fs):
         w=World(sizes,'b');s=z3.Solver();s.set('timeout',120000)
-        good=z3.And(w.wf['sys']+[w.ev(f) for f in fs]+extra(w))
+        good=z3.And(w.wf['sys']+[w.ev(f) for f in fs])
         s.add(w.wf['env']);s.add(z3.ForAll(w.vars['sys'],z3.Not(good)))
         r=str(s.check());return r,(show(s.model(),w,'env') if r=='sat' else None)
     r,m=trap(F);core=None

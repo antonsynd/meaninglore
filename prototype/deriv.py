@@ -11,4 +11,4 @@ steps=[('answer',verb(b)),('within 200 ms after the request',within(200,('ref','
 vp=steps[5][1]
 steps.append(('subject applied',app(role('by',ent(('name','server'))),vp)))
 steps.append(('closure',app(role('by',ent(('name','server'))),vp,CLOSE())))
-for n,t in steps: print('%-55s %-28s %s'%(n,ty(typeof2(t)),N(t)))
+for n,t in steps: print('%-55s %-28s %s'%(n,ty(typeof(t)),N(t)))
