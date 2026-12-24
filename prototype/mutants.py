@@ -3,7 +3,7 @@ import sys
 import lang,histories,log
 from core import *
 from histories import S
-O={k:getattr(lang,k) for k in('quant','no','NOT','role')}
+O={k:getattr(lang,k) for k in('quant','no','NOT','role','deadline')}
 def mapt(f): # rewrite compiled formulas
     def go(t):
         if not isinstance(t,tuple): return t
@@ -40,6 +40,7 @@ def build(kind,x):
     for k,v in O.items(): setattr(lang,k,v)
     if kind=='p':
         for k,v in x.items(): setattr(lang,k,v)
+    lang.deadline=lambda t,ev:None      # the refusals look at the formula too; here only the histories should catch the error
     out=[]
     for s in S:
         f=lang.compile_(s)

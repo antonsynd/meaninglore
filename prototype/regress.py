@@ -1,4 +1,4 @@
-"""One check per bug found in the first code review. Prints a line for each and exits with 1 if any fails.
+"""One check per bug found in the first code reviews. Prints a line for each and exits with 1 if any fails.
 The solver checks at the end are skipped without z3-solver."""
 import sys
 from lang import *
@@ -43,6 +43,21 @@ ok('"by" needs an event that has a doer',err("No failure by the server may happe
 # the readings that the new rewrites give, on a log that tells them apart: r1 arrives in the maintenance and is logged after it
 L=log.world([('server','server',{}),('request','r1',dict(t=5,sender='c')),('maintenance','m',dict(t=0,end=10)),('log','l1',dict(t=20,by='server',of='r1'))])
 ok('the "no" rewrites mean what they say',{k:log.ev(compile_(r),L,{}) for k,r in rewrites("The server must log no request during a maintenance.").items()}=={'during -> log':True,'during -> request':False})
+M="There is a maintenance X such that the server must log X within 10 s after X."
+def opts(s): return list(rewrites(s).items())
+ok('"after" a maintenance: its end first, then its start',[k for k,_ in opts(M)]==['after -> end','after -> start'] and 'after the end of X.' in opts(M)[0][1]
+   and all(len(opts(s))==2 for s in("Every maintenance must be logged by the server within 10 s after the maintenance.","When a maintenance fails, during the 10 s after the maintenance, the server must not log any deploy.")))
+ok('"must come after a maintenance" too',list(rewrites("Every log must come after a maintenance.").values())==["Every log must come after the %s of a maintenance."%x for x in('end','start')]
+   and err("Every log must come after the end of a failure.","a failure has no start and end"))
+ok('start and end only for what lasts',err("When a request fails, within 10 s after the end of the failure, the server must log the request.","a failure has no start and end"))
+two2=rewrites("During every maintenance, the server must answer every deploy within 10 s after the maintenance.")
+ok('two open choices give a rewrite each',len(two2)==4 and all(accepted(r) for r in two2.values()))
+L2=log.world([('server','server',{}),('maintenance','m',dict(t=0,end=9000)),('log','l1',dict(t=12000,by='server',of='m'))])
+ok('the end and the start differ on a log',[log.ev(compile_(r),L2,{}) for _,r in opts(M)]==[True,False])
+ok('a When-claim needs a deadline for its own action',all(err(s,"says when to log") for s in("When a request fails, the server must log every request that arrives during a maintenance.",
+   "When a request fails, the server must log at least 2 requests, each request arriving during a maintenance.")) and accepted("When a request fails, the server must not log any request that arrives during any maintenance."))
+ok('labels do not hide a count or an attachment',len(rewrites("There is a request X such that the server must log X exactly 1 time within 10 s after X."))==2
+   and all(len(rewrites("There is a failure X such that the server must %s within 10 s after X."%v))==2 for v in('not answer any request','answer every request','answer at least 2 requests')))
 try: import check
 except ImportError: print('skipped: the solver checks need z3-solver')
 else:

@@ -7,9 +7,9 @@
 7 42 duplicates 0
 8 50 duplicates 0
 9 109 duplicates 0
-10 236 duplicates 0
-11 392 duplicates 0
+10 237 duplicates 0
+11 394 duplicates 0
 12 654 duplicates 0
-13 1189 duplicates 0
-14 2092 duplicates 0
-total derivations 4801
+13 1191 duplicates 0
+14 2109 duplicates 0
+total derivations 4823

@@ -16,4 +16,4 @@ ok   refused: wrong preposition -- line 27: 'give' goes with 'to', not 'from'
 ok   refused: adopted rule 4 still holds -- line 27: 'within' before 'must not' can sound like a deadline for stopping. Write: When a character dies, during the 12 scenes after the death, the character must not enter any room.
 ok   refused: a starting fact as a rule -- line 27: this line describes the story; it is not a claim to check
 ok   refused: negative start -- line 27: a fact is false until something starts it, so leave this out
-grammar rules used by all tests: 101 of 101 []
+grammar rules used by all tests: 104 of 104 []

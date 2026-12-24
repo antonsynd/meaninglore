@@ -4,7 +4,7 @@ Dec 24, 2026 · First draft
 
 **What it’s for:** writing down anything you want to check for gaps and contradictions. Two uses run through this draft: documentation about software, and the story of a video game, where every character, place and event should make sense at any moment and follow from what came before. The prototype can check timing rules for software, and who knows what in a story, scene by scene. False beliefs and optional scenes aren’t covered yet.
 
-**Recommendation:** compile a small English fragment into first-order logic over timestamped events, and refuse a risky sentence instead of silently picking a reading. This looks buildable. The grammar of a throwaway prototype, 101 rules, gives every accepted sentence one parse. It found two planted contradictions that an ordinary consistency check passes.
+**Recommendation:** compile a small English fragment into first-order logic over timestamped events, and refuse a risky sentence instead of silently picking a reading. This looks buildable. The grammar of a throwaway prototype, 104 rules, gives every accepted sentence one parse. It found two planted contradictions that an ordinary consistency check passes.
 
 Meaninglore was called Univoc until Dec 24, 2026. Anything without a source link is my suggestion, unless it’s marked as adopted or rejected. The last section says what ran and what didn’t.
 
@@ -147,7 +147,7 @@ I suggest counting “might fit” as a candidate, so the sentence is refused un
 
 ## Grammar and meaning
 
-This is the core of the fragment, simplified from the prototype’s 101 rules. Labeled forms and the forms for stories are left out:
+This is the core of the fragment, simplified from the prototype’s 104 rules. Labeled forms and the forms for stories are left out:
 
 ```
 Claim  → Main . | When a N Vi , Main . | There is a N X such that Main .
@@ -160,8 +160,9 @@ VP     → V Obj Adv*  |  be V-ed by Obj Adv*
 Obj    → every N' | a N' | no N | (exactly|at most|at least) n N' | Def
 N'     → N | N that has (a N | Def) | N that arrives Time
 Def    → the N | the Function of the N | X
-Time   → within D after Def | during a N | outside every N
-Adv    → within D after Def | during a N | (exactly|at most|at least) n times
+Point  → Def | the start of Def | the end of Def
+Time   → within D after Point | during a N | outside every N
+Adv    → within D after Point | during a N | (exactly|at most|at least) n times
        | , (exactly|at most|at least) n times in that period
        | (exactly|at most|at least) n times in total , Time
        | , each N Time | , each N arriving Time
@@ -472,7 +473,7 @@ At every moment, every character must be in at most 1 room.
 
 - **Separate answer key:** another Claude agent wrote the expected reports from a page of rules, without seeing the checker. On 60,000 random stories, every report agreed, and so did every list of what was true at the end of a scene.
 - **Planted errors:** all 15 were caught. Two of them needed stories worked out by hand, because the random ones never reach that case.
-- **One parse:** the grammar now has 101 rules and still no LR(1) conflict. The four adopted rules still refuse the same sentences.
+- **One parse:** the grammar now has 104 rules and still no LR(1) conflict. The five adopted rules still refuse the same sentences.
 
 ### Still open
 
@@ -496,9 +497,9 @@ This borrows FRET’s method. I wrote 33 sentences that between them used all 48
 
 Neither bug touched the results above, because each of those claims had run in the checker that worked.
 
-**Rerun on the adopted grammar (Dec 24, 2026).** The test now has 51 sentences that use all 73 rules. Eight of the first 33 were reworded, each to the reading the answer key had given it, and 18 are new. All 1,071,000 log-checker verdicts and 38,250 solver verdicts agree, and all 19 planted errors are still caught. The 18 new sentences were compared with checks I wrote by hand, which is weaker than the separate agent’s key.
+**Rerun on the adopted grammar (Dec 24, 2026).** The test now has 54 sentences that use all 75 rules. Eight of the first 33 were reworded, each to the reading the answer key had given it, and 21 are new. All 1,134,000 log-checker verdicts and 40,500 solver verdicts agree, and all 19 planted errors are still caught. The 21 new sentences were compared with checks I wrote by hand, which is weaker than the separate agent’s key.
 
-**Rerun after facts that last were added (Dec 24, 2026).** With three more sentences, for “must come after”, all 972,000 log-checker verdicts and 32,400 solver verdicts agree. The planted errors are all still caught.
+**Rerun after facts that last were added (Dec 24, 2026).** With five more sentences, for “must come after”, all 1,062,000 log-checker verdicts and 35,400 solver verdicts agree. The planted errors are all still caught.
 
 **Where the English had two readings.** The agent listed every sentence the reading rules left open. The figures show how often the other reading changes the verdict on random histories, which says how different the readings are and not how often real systems would hit it.
 
@@ -516,7 +517,7 @@ Neither bug touched the results above, because each of those claims had run in t
 
 ## Adopted: saying which reading you mean
 
-**Status:** adopted on Dec 24, 2026. The labels, the shorthand and the four rules below are in the prototype’s main grammar. Pins, at the end of this section, are still a proposal.
+**Status:** adopted on Dec 24, 2026. The labels, the shorthand and the five rules below are in the prototype’s main grammar. Pins, at the end of this section, are still a proposal.
 
 In “must not answer any request during any maintenance”, the time phrase can attach to the request or to the answer. The fix is to make the binding site visible. A label does that: it’s an index written into the sentence.
 
@@ -541,16 +542,21 @@ A thing gets a label after its noun: “any request X such that X …”. An act
 - **They don’t settle counts.** That takes fixed words: “in total”, “in that period” and “each” followed by the noun.
 - **They read like code.** A blind reader rated all five sentences with an X “like code”, and none of the others. I suggest shorthand for writing, and labels for error messages and the one reading above that has no shorthand.
 
-### The four rules: what is refused
+### The five rules: what is refused
 
 - **A time phrase straight after a noun that has a time of its own**, unless it’s measured from that same noun. “Every request within 200 ms after the request” stays, because a request can’t usefully be timed from itself. So does a phrase after “the request”, which already picks out one request.
 - **A count beside a time limit**, in either order, without “in total” or “in that period”. “At least” before the limit is fine.
 - **A count with “during a maintenance”**, which can mean one maintenance or several.
 - **“Within 10 s after …” in front of “must not”**, which can sound like a deadline for stopping. The replacement is “during the 10 s after …”.
+- **“After” something that lasts**, such as “within 10 s after the maintenance” or “must come after a maintenance”, which can count from the end or from the start. The refusal offers “after the end of the maintenance” first, then “after the start of the maintenance”. An event such as a failure has one time, so “after the failure” stays.
+
+Labels don’t get around these rules: “within 10 s after X” is treated like “within 10 s after the request”. When a sentence leaves two choices open, the refusal offers a rewrite for each combination.
+
+One more check isn’t about two readings. A “When” sentence that asks for something to be done has to say when to do it. “When a request fails, the server must log every request that arrives during a maintenance” is refused, because its only time phrase describes the requests. Prohibitions and upper limits don’t need a deadline.
 
 The first rule also removes an inconsistency. In the same position, the first grammar gave “outside every maintenance” to the request and “during any maintenance” to the answer. The rule also catches a case the earlier test missed: “When a deploy fails, the server must not answer any request within 10 s after the failure.”
 
-Each refusal names every reading and offers a rewrite for it, and every rewrite is itself accepted. A few readings have no accepted wording yet, and the refusal says so:
+Each refusal names every reading and offers a rewrite for it, and every rewrite is itself accepted. If nothing accepted says a reading, the refusal gives the reason:
 
 ```
 “during any maintenance” can describe the request or the answer.
@@ -560,7 +566,7 @@ Each refusal names every reading and offers a rewrite for it, and every rewrite 
 
 ### Results
 
-- **One parse:** with these forms added, the grammar had 73 rules and no LR(1) conflict.
+- **One parse:** with these forms added, the grammar had 75 rules and no LR(1) conflict.
 - **Right reading:** 19 new sentences matched a separate hand-written check of their reading on all 40,000 random histories.
 - **Same formula:** wherever the table has both a shorthand and a labeled form, the two compile to the same formula.
 - **Cost:** 8 of the 33 earlier test sentences are refused, and the other 25 keep their formulas. This draft’s first example and its retry rule were among the 8, and are now reworded. Both give the same results as before.
@@ -643,7 +649,7 @@ The FRET idea was the cheapest, so it came first. Its results are under “Testi
 
 The first two shape everything else.
 
-1. **What happens to a risky sentence?** Refuse it and offer rewrites, accept it and show the reading, or apply a fixed rule silently. Decided so far: the four adopted rules refuse and offer rewrites. I recommend the same for the short list of flipped orders, and showing the reading for the rest, such as “every … exactly 1”. Refusing everything with a second reading would ban “every client has a token”.
+1. **What happens to a risky sentence?** Refuse it and offer rewrites, accept it and show the reading, or apply a fixed rule silently. Decided so far: the five adopted rules refuse and offer rewrites. I recommend the same for the short list of flipped orders, and showing the reading for the rest, such as “every … exactly 1”. Refusing everything with a second reading would ban “every client has a token”.
 2. **Which claims come first?** Timing and ordering rules checked for traps and against logs, or input and output claims about functions. I recommend timing rules, because that is where separate pages contradict each other unnoticed.
 3. **Who writes the sentences?** I recommend that a model drafts from ordinary English, the parser accepts or refuses, and a person approves the result. People then need to read Meaninglore, not write it.
 4. **Is “must” a label or an operator?** I recommend a label, for the reasons under “Which logic”. The cost is that no claim can nest one obligation inside another.
@@ -667,15 +673,15 @@ Build the parser, the trap search and a log checker, and try them on real docume
 
 **Ran, in a small Python prototype with Z3:**
 
-- The 101-rule grammar has an LR(1) table with no conflicts. A separate search over all 4,801 derivations of up to 14 tokens found no string derived twice. The first grammar, with 48 rules, passed the same search up to 20 tokens.
+- The 104-rule grammar has an LR(1) table with no conflicts. A separate search over all 4,823 derivations of up to 14 tokens found no string derived twice. The first grammar, with 48 rules, passed the same search up to 20 tokens.
 - The feature version was checked the same way: no LR(1) conflicts and no duplicate strings, with syntax only.
-- The meaning rules matched the expected answers on random made-up histories, for 54 sentences. A separate agent wrote the answers for 33 of them, and I wrote the other 21. Together with the story tests they use all 101 rules.
+- The meaning rules matched the expected answers on random made-up histories, for 59 sentences. A separate agent wrote the answers for 33 of them, and I wrote the other 26. Together with the story tests they use all 104 rules.
 - Every formula above was printed by the prototype, and each sentence’s meaning passed a type check. The derivation was relaid by hand to fit the page.
 - The trap results are bounded: usually one request, one failure and one maintenance window. The maintenance example was also run with two of each.
 - All logs were made up.
 - The story check matched a separately written answer key on 60,000 random stories.
 - The riddle example ran four ways, and the locked account once, all on scenes I made up.
-- The labels, shorthand and four adopted rules run in the main grammar, on made-up histories. The four rules cover the patterns listed, not every sentence with two readings.
+- The labels, shorthand and five adopted rules run in the main grammar, on made-up histories. The five rules cover the patterns listed, not every sentence with two readings.
 
 **Not tested:**
 
@@ -684,5 +690,5 @@ Build the parser, the trap search and a log checker, and try them on real docume
 - A real story.
 - The proposed rule for “it” and the proposed sort hierarchy, beyond a few small cases.
 - Any row marked “No” or “Partly” above.
-- Helpful rejections beyond the four adopted rules. Those name the readings, but others still say things like “unexpected ‘an’”.
+- Helpful rejections beyond the five adopted rules. Those name the readings, but others still say things like “unexpected ‘an’”.
 - Whether people find the sentences natural, which is the largest open risk.

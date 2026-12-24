@@ -1,9 +1,9 @@
 """Meaninglore's grammar, with one meaning rule per grammar rule.
-Version 2, Dec 24 2026: adopts labels and the four rules that refuse a wording with two readings (see two()).
+Version 2, Dec 24 2026: adopts labels and the five rules that refuse a wording with two readings (see two()).
 Version 1 (48 rules) is kept in lang_v1.py. pin() at the end is a proposal, not adopted.
 Version 3, Dec 24 2026: adds facts that last ("must already know"), "must come after a", "When a N V-s a N, ...", and the
 sentences of a story file ("At the start, ...", "In scene 4, ..."). facts.py reads story files and checks them."""
-import re
+import re, itertools
 from core import *
 # ================= lexicon (the "world file") =================
 LEX=dict(
@@ -40,7 +40,7 @@ def lexer(s):
         l=w.lower() if w[:1].isupper() and len(w)>1 or w=='A' and not out else w
         KW={'every':'every','a':'a','an':'a','any':'any','no':'no','the':'the','must':'must','must_not':'mustnot','may':'may','be':'be','by':'by','of':'of',
             'exactly':'cmp','at_most':'cmp','at_least':'cmp','times':'times','time':'times','within':'within','after':'after','during':'during','outside':'outside','when':'when',
-            ',':',','.':'.','there_is':'thereis','such_that':'suchthat','that':'that','apart':'apart','come':'come','already':'already','by_the_same':'bysame','is':'is','to':'to','from':'to','at_the_start':'atstart','at_every_moment':'moment','is_not':'isnot','does_not':'doesnot','during_which':'duringwhich','in_total':'intotal','for_every':'forevery','each':'each','arriving':'hapg','happening':'hapg','in_that_period':'inperiod','during_the':'duringthe','with':'with','arrive':'hap','arrives':'hap','happen':'hap','happens':'hap','every_2':'every2','of_the_same':'ofsame'}
+            ',':',','.':'.','there_is':'thereis','such_that':'suchthat','that':'that','start':'edge','end':'edge','apart':'apart','come':'come','already':'already','by_the_same':'bysame','is':'is','to':'to','from':'to','at_the_start':'atstart','at_every_moment':'moment','is_not':'isnot','does_not':'doesnot','during_which':'duringwhich','in_total':'intotal','for_every':'forevery','each':'each','arriving':'hapg','happening':'hapg','in_that_period':'inperiod','during_the':'duringthe','with':'with','arrive':'hap','arrives':'hap','happen':'hap','happens':'hap','every_2':'every2','of_the_same':'ofsame'}
         KW.update(KWX)
         cats=[]
         if l in KW: cats.append((KW[l],{'exactly':'=','at_most':'<=','at_least':'>='}.get(l,l)))
@@ -179,7 +179,9 @@ G=[
  ('A',['TW'],lambda a:a),
  ('A',['cmp','num','times'],lambda c,n,_:times(c,n)),
  ('A',['during','a','n'],lambda _,__,n:during(quant('ex',n))),
- ('TW',['within','DUR','after','D'],lambda _,d,__,x:within(d,x[3][2])),
+ ('TW',['within','DUR','after','P'],lambda _,d,__,p:within(d,p)),
+ ('P',['D'],lambda d:d[3][2]),              # the point a time is counted from
+ ('P',['the','edge','of','D'],lambda _,e,__,d:('fun',e,d[3][2])),
  ('ASN',[],lambda:[]),
  ('ASN',['AN','ASN'],lambda a,r:[a]+r),
  ('AN',['TW'],lambda a:a),
@@ -207,7 +209,7 @@ def front(TP,m):                # a fronted phrase fills the action's slot
     r=sub(m,f)
     if not n[0]: raise Err('a time phrase needs an action, and this claim has none')
     return r
-withn=lambda d,x:lam(E,lambda e:('win',0,d,e,x[3][2]))
+withn=lambda d,p:lam(E,lambda e:('win',0,d,e,p))
 def onevent(TP): return lam(Q,lambda W:lam(ET,lambda f:app(W,lam(E,lambda e:('and',app(TP,e),app(f,e)),'e')),'f'),'V')   # inside the action's own quantifier
 def intotal(c,n,TP): return lam(Q,lambda W:lam(ET,lambda f:('and',app(times(c,n),W,f),('not',app(W,lam(E,lambda e:('and',('not',app(TP,e)),app(f,e)),'e')))),'f'),'V')
 IN=lambda q,n:lam(E,lambda e:('q',q,(m:=fresh('m')),n,('in',e,V(m))))
@@ -219,7 +221,7 @@ G+=[
  ('TN',['TL'],lambda t:t),
  ('TL',['during','label'],lambda _,l:lam(E,lambda e:('in',e,('lab',l)))),
  ('TL',['outside','every','n'],lambda _,__,n:lam(E,lambda e:('not',app(IN('ex',n),e)))),
- ('TL',['within','DUR','after','D'],lambda _,d,__,x:withn(d,x)),
+ ('TL',['within','DUR','after','P'],lambda _,d,__,p:withn(d,p)),
  # the thing: "request that arrives during ...", "request X such that X arrives during ..."
  ('NR',['n','that','hap','TP'],lambda n,_,__,t:(n,t)),
  ('NR',['n','label','suchthat','label','hap','TP'],lambda n,l,_,l2,__,t:same(l,l2) or (n,bindlab(app(t,('lab',l)),l))),
@@ -235,14 +237,14 @@ G+=[
  ('A',[',','cmp','num','times','inperiod'],lambda _,c,k,__,___:times(c,k)),
  ('A',[',','each','n','hapg','TP'],lambda _,__,n,___,t:arriving(n,t)),
  ('A',['cmp','num','times','intotal',',','each','n','TP'],lambda c,k,_,__,___,____,n,t:intotal(c,k,t)),
- ('C',['when','a','n','vi3',',','duringthe','DUR','after','D',',','M'],lambda w,a,n,b,c,_,d,__,x,c2,m:app(whenc(n,b),front(withn(d,x),m))),
+ ('C',['when','a','n','vi3',',','duringthe','DUR','after','P',',','M'],lambda w,a,n,b,c,_,d,__,p,c2,m:app(whenc(n,b),front(withn(d,p),m))),
  ('M',['no','n','by','D','may','hap','TN'],lambda _,n,__,d,___,____,t:('not',('q','ex',(e:=fresh('e')),n,('and',('eq',('fun','by',V(e)),d[3][2]),app(t,V(e)))))),
  # in front: always the action
  ('C',['during','every','n',',','M'],lambda _,__,n,c,m:('q','all',(x:=fresh('x')),n,front(lam(E,lambda e:('in',e,V(x))),m))),
  ('C',['thereis','a','n','duringwhich','M'],lambda _,__,n,w,m:('q','ex',(x:=fresh('x')),n,front(lam(E,lambda e:('in',e,V(x))),m))),
  ('C',['thereis','a','n','label','suchthat','during','label',',','M'],lambda _,__,n,l,___,____,l2,c,m:same(l,l2) or ('q','ex',fresh(l),n,front(lam(E,lambda e:('in',e,('lab',l2))),m))),
  ('C',['forevery','n','label',',','during','label',',','M'],lambda _,n,l,__,___,l2,c,m:same(l,l2) or ('q','all',fresh(l),n,front(lam(E,lambda e:('in',e,('lab',l2))),m))),
- ('C',['when','a','n','vi3',',','within','DUR','after','D',',','M'],lambda w,a,n,b,c,_,d,__,x,c2,m:app(whenc(n,b),front(withn(d,x),m))),
+ ('C',['when','a','n','vi3',',','within','DUR','after','P',',','M'],lambda w,a,n,b,c,_,d,__,p,c2,m:app(whenc(n,b),front(withn(d,p),m))),
 ]
 # ================= LR(1) construction: no conflict => grammar unambiguous for every length =================
 def lr1(G):
@@ -321,8 +323,9 @@ G+=[
  ('WHEN',['when','WN','vt3','WN','to','WN',','],lambda _,x,b,y,t,z,c:whent(prep(b,t),[(R3(b),x),(RO(b),y),('to',z)])),
  ('WHEN',['when','D','vi3',','],lambda _,x,b,c:whent(b,[(R3(b),x)])),
  ('C',['WHEN','M'],lambda w,m:w(m)),
- ('C',['WHEN','duringthe','DUR','after','D',',','M'],lambda w,_,d,__,x,c2,m:w(front(lam(E,lambda e:('win',0,d,e,x[3][2])),m))),
+ ('C',['WHEN','duringthe','DUR','after','P',',','M'],lambda w,_,d,__,p,c2,m:w(front(withn(d,p),m))),
  ('VP',['come','after','a','n'],lambda _,__,a,n:('VPs',lam(E,lambda x:('q','ex',(y:=fresh('x')),n,aft(x,V(y)))))),
+ ('VP',['come','after','the','edge','of','a','n'],lambda _,__,t,g,o,a,n:('VPs',lam(E,lambda x:('q','ex',(y:=fresh('x')),n,aft(x,('fun',g,V(y))))))),
  ('VP',['come','after','a','n','ofsame','n'],lambda _,__,a,n,s,m:aftersame(n,'of',m)),
  ('VP',['come','after','a','n','bysame','n'],lambda _,__,a,n,s,m:aftersame(n,'by',m)),
  ('VP',['already','fl','D'],lambda _,f,o:state(f,o)),
@@ -390,8 +393,21 @@ def compile0(s):
             if prev!='the': seen.add(val)
         if c in('vi3','vt3'): seen.add(LEX['verbs'][val][2])
         prev=c
-    if s.startswith('When') and not has(consequent(f),('win','in','holds')): raise Err('a When-claim needs a time phrase, or "must already ..."')
+    if s.startswith('When'): deadline(consequent(f),action(s))
     return f
+def nodes(t):
+    yield t
+    for c in t:
+        if isinstance(c,tuple) and c and isinstance(c[0],str): yield from nodes(c)
+class NoTime(Err): pass
+def deadline(t,ev):             # t: what a When-claim asks for. A time phrase has to say when, and for something to be done it has to time the action
+    if has(t,('holds',)): return                                      # "must already ..." is about the moment of the event itself
+    if not has(t,('win','in')): raise NoTime('a When-claim needs a time phrase, or "must already ..."')
+    u=t
+    while u[0]=='imp' or u[0]=='q' and u[1]=='all': u=u[2] if u[0]=='imp' else u[4]
+    if u[0]=='not' or u[0]=='q' and u[1][0]=='<=': return            # a prohibition or an upper limit needs no deadline
+    acts={x[1][2] for x in nodes(t) if x[0]=='eq' and x[1][0]=='fun'}  # the events that the claim gives a doer or a target
+    if not any(x[0] in('win','in') and x[-2] in acts for x in nodes(t)): raise NoTime('a When-claim needs a time phrase that says when to %s, and this one times something else'%next((b for b,v in LEX['verbs'].items() if v[2]==ev),'act'))
 def sortof(t,env): return env[t[1]] if t[0]=='v' else t[1] if t[0]=='name' else None      # None: a role's filler
 def rolesof(n): return set(LEX['roles'].get(n,{}))|{r for v in LEX['verbs'].values() if v[2]==n for r in v[3:] if r}
 def sorts(t,env={}):            # times and roles are asked only of things that have them
@@ -401,7 +417,11 @@ def sorts(t,env={}):            # times and roles are asked only of things that 
             n=sortof(x,env)
             if n and not timed(n): raise Err('%s has no time'%an(n))
         if k=='in' and LEX['nouns'].get(sortof(t[2],env))!='state': raise Err("nothing can happen during %s: it has no start and end"%an(sortof(t[2],env)))
-    if k=='fun':
+    if k in('win','after') and LEX['nouns'].get(sortof(t[-1],env))=='state': raise Err("say 'after the end of' or 'after the start of' %s"%an(sortof(t[-1],env)))
+    if k=='fun' and t[1] in('start','end'):
+        n=sortof(t[2],env)
+        if LEX['nouns'].get(n)!='state': raise Err('%s has no start and end'%(an(n) if n else 'this'))
+    elif k=='fun':
         n=sortof(t[2],env)
         if n and t[1] not in rolesof(n): raise Err("%s has no '%s'"%(an(n),t[1]))
     if k=='q': env={**env,t[2]:t[3]}
@@ -416,11 +436,13 @@ ARR={'request':'arrive'}
 hapw=lambda n,pl=False:ARR.get(n,'happen')+('' if pl else 's')
 sing=lambda w:PLUR.get(w,w)
 class Two(Err):
-    '''rw: reading -> rewrite. none: readings that no accepted wording says yet'''
-    def __init__(s,why,rw,none=()): s.why=why;s.rw=rw;s.none=list(none);Err.__init__(s,why+''.join('\n     %s: %s'%(k,v) for k,v in rw.items())+''.join('\n     %s: (no accepted wording yet)'%k for k in none))
+    '''rw: reading -> rewrite. none: reading -> why nothing accepted says it'''
+    def __init__(s,why,rw,none={}): s.why=why;s.rw=rw;s.none=none;Err.__init__(s,why+''.join('\n     %s: %s'%(k,v) for k,v in rw.items())+''.join('\n     %s: (%s)'%x for x in none.items()))
 def an(w): return ('an ' if w[0] in 'aeiou' else 'a ')+w
 low=lambda s:s[0].lower()+s[1:]
 C_=r'(?:at least|at most|exactly) \d+'
+AFT=r'\d+ \w+ after (?:the (?:start|end) of )?'      # then "the N" or a label
+ANCH=AFT+r'(?:the \w+|[A-Z])'
 def action(s):                  # the event noun of the claim's verb, active or passive
     m=re.search(r'\b(?:must not|must|may) (?:be )?(\w+)',s)
     return next((v[2] for b,v in LEX['verbs'].items() if m and m[1] in(b,v[1])),None)
@@ -430,10 +452,10 @@ def two(s):
     # can "During every ..." go in front without changing the claim or breaking the grammar?
     infront=not re.match(r'(?:When|There is|During|For every|'+C_+r')\b',b,re.I)
     W=r'(?P<sub>.+?) (?P<mod>must not|must|may) (?P<v>\w+) (?P<det>any|every|no|an?|'+C_+r') (?P<n>\w+)'
-    m=re.fullmatch(r'(?P<pre>When [^,]+, )?'+W+r' (?P<tp>(?P<p>during|outside|within)( (?P<q>any|every|an?|\d+ \w+ after the)) (?P<m>\w+))(?P<rest>.*)',b)
+    m=re.fullmatch(r'(?P<pre>When [^,]+, )?'+W+r' (?P<tp>(?P<p>during|outside|within)( (?P<q>any|every|an?|\d+ \w+ after(?: the (?:start|end) of)?(?: the(?! (?:start|end) of\b)|(?= [A-Z]\b)))) (?P<m>\w+))(?P<rest>.*)',b)
     if m:   # 1. a time phrase straight after a noun that has a time of its own
         g=m.groupdict();n=sing(g['n']);pre=g['pre'] or ''
-        if g['v'] in LEX['verbs'] and timed(n) and not(g['p']=='within' and (g['m']==n or not pre)):
+        if g['v'] in LEX['verbs'] and timed(n) and not(g['p']=='within' and g['m']==n):
             pl=g['det'][-1].isdigit() and not g['det'].endswith(' 1')
             head='%s%s %s %s %s %s'%(pre,g['sub'],g['mod'],g['v'],g['det'],g['n']); rest=g['rest']; M=g['m']
             no=g['det']=='no'; neg=g['mod']!='must' or no; ing=ARR.get(n,'happen').rstrip('e')+'ing'
@@ -447,15 +469,15 @@ def two(s):
                  'during -> %s, %s: one'%(n,M):'There is %s %s such that %s that %s during %s%s.'%(an(M),L,low(head),hapw(n,pl),L,rest)})
             if g['p']=='during' and neg and not infront: a='%s with %s %s such that %s happens during %s%s.'%(head,an(ev),L,L,an(M) if no else 'any '+M,rest)
             elif g['p']=='during': a='During every %s, %s%s.'%(M,low(head),rest) if neg else '%s, each %s during %s%s.'%(head,ev,an(M),rest)
-            elif g['p']=='within': a='%s%s, %s%s.'%(pre,'during the '+g['tp'][7:] if neg else g['tp'],low(head[len(pre):]),rest)
+            elif g['p']=='within' and pre: a='%s%s, %s%s.'%(pre,'during the '+g['tp'][7:] if neg else g['tp'],low(head[len(pre):]),rest)
             else: a='%s with %s %s such that %s happens %s%s.'%(head,an(ev),L,L,g['tp'],rest)
             raise Two("'%s' can describe the %s or the %s."%(g['tp'],n,ev),{'%s -> %s'%(g['p'],ev):a,'%s -> %s'%(g['p'],n):noun})
     # 2. a count beside a time limit, in either order
-    m=re.fullmatch(r'(?P<h>.+?) (?P<tp>within \d+ \w+ after the \w+) (?P<c>(?:at least|at most|exactly) \d+ times?)',b) or re.fullmatch(r'(?P<h>.+?) (?P<c>(?:at most|exactly) \d+ times?) (?P<tp>within \d+ \w+ after the \w+)',b)
+    m=re.fullmatch(r'(?P<h>.+?) (?P<tp>within '+ANCH+r') (?P<c>(?:at least|at most|exactly) \d+ times?)',b) or re.fullmatch(r'(?P<h>.+?) (?P<c>(?:at most|exactly) \d+ times?) (?P<tp>within '+ANCH+r')',b)
     if m: raise Two("the count can cover only the time limit, or everything.",
         {'count -> in the time limit':'%s %s, %s in that period.'%(m['h'],m['tp'],m['c']),'count -> all':'%s %s in total, %s.'%(m['h'],m['c'],m['tp'])})
     # 3. two time phrases in a row, the first ending in a noun with a time
-    m=re.fullmatch(r'(?P<h>(?P<pre>When [^,]+, )?(?P<c>.+)(?P<w> within \d+ \w+ after the (?P<n>\w+))) during (?P<m>(?:any|an?) (?P<M>\w+))',b)
+    m=re.fullmatch(r'(?P<h>(?P<pre>When [^,]+, )?(?P<c>.+)(?P<w> within '+AFT+r'the (?P<n>\w+))) during (?P<m>(?:any|an?) (?P<M>\w+))',b)
     q=m and re.search(r'\b(every|any|no|an?|(?:at least|at most|exactly) 1) '+m['n']+r'\b',m['c'],re.I)   # "the request" already picks one
     if q and ev and timed(m['n']) and not re.search(C_+' times?',m['c']):
         h=m['h']; neg=m['m'].startswith('any') or q[1].lower()=='no'
@@ -483,15 +505,33 @@ def two(s):
     m=re.fullmatch(r'(When [^,]+, )within (.+?), (.+ must not .+|no .+)',b)
     if m: raise Err("'within' before 'must not' can sound like a deadline for stopping. Write: %sduring the %s, %s."%m.groups())
     if 'in that period' in b and not re.search(r'within \d+ \w+ after [^,]+, '+C_+' times? in that period',b): raise Err("'in that period' needs a time limit just before it")
+    # 6. "after" something that lasts: after its end, or from its start?
+    lx=lexer(s); state={v for (p,n),(c,v) in zip(lx,lx[1:]) if c=='label' and p in('n','npl') and LEX['nouns'].get(n)=='state'}|{n for n,k in LEX['nouns'].items() if k=='state'}
+    at=[m for m in re.finditer(r'\bafter ((?:the |an? )?(\w+))(?! of\b)',b) if m[2] in state]
+    if at:
+        def put(es): return re.sub('|'.join(re.escape(m[0])+r'\b(?! of\b)' for m in at),lambda m,i=iter(es):m[0].replace('after ','after the %s of '%next(i),1),b)+'.'
+        raise Two(' and '.join(dict.fromkeys("'%s'"%m[0] for m in at))+" can count from the end or from the start.",
+          {', '.join(dict.fromkeys(('after -> ' if len(at)==1 else '%s -> '%m[0])+e for m,e in zip(at,es))):put(es) for es in itertools.product(('end','start'),repeat=len(at))})
 def compile_(s):
     s=' '.join(s.split()); s=s[:1].upper()+s[1:]      # the checks below read the text, so spacing and the first letter must not matter
     try: return compile1(s)
     except Two as e:
-        rw={k:r for k,r in e.rw.items() if accepted(r)}
+        why,rw,none=settle(e)
         if not rw:                                     # the grammar may not know the sentence at all: say that instead
             try: compile0(s)
             except AssertionError: pass
-        raise Two(e.why,rw,[k for k in e.rw if k not in rw]) from None
+        raise Two(why,rw,none) from None
+def settle(e):                  # keep the rewrites that are accepted; one that leaves another choice open is split into that choice's rewrites
+    why,rw,none=e.why,{},{}
+    for k,r in e.rw.items():
+        try: compile1(r); rw[k]=r
+        except Two as e2:
+            w,a,n=settle(e2)
+            if a: why+=''.join(' '+x for x in [w] if x not in why)
+            rw.update({k+', '+j:x for j,x in a.items()}); none.update({k+', '+j:x for j,x in n.items()} if a else {k:next(iter(n.values())) if len({*n.values()})==1 else 'no accepted wording yet'})
+        except NoTime as x: none[k]='refused: %s'%x
+        except(Err,AssertionError): none[k]='no accepted wording yet'
+    return why,rw,none
 def accepted(s):
     try: compile1(s); return True
     except(Err,AssertionError): return False

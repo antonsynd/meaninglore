@@ -7,7 +7,7 @@ The throwaway prototype behind the [design draft](../docs/design-draft.md). Run 
 | File | What it does |
 | --- | --- |
 | `core.py` | Typed lambda terms, normal forms, antecedent resolution, printing |
-| `lang.py` | The grammar, version 3: 101 rules with one meaning each, labels, the four adopted rules that refuse two readings, facts that last and the lines of a story file. `pin()` in it is only a proposal |
+| `lang.py` | The grammar, version 3: 104 rules with one meaning each, labels, the five adopted rules that refuse two readings, facts that last and the lines of a story file. `pin()` in it is only a proposal |
 | `lang_v1.py` | The first version, 48 rules, kept as it was for comparison (`features.py` uses it), without the bug fixes made in `lang.py` |
 | `log.py` | Evaluates a claim on a small log and returns a counterexample |
 | `facts.py` | Reads a story file and reports gaps, contradictions and broken rules. With `--at 6` it lists what's true at the end of scene 6 |
@@ -21,8 +21,8 @@ The throwaway prototype behind the [design draft](../docs/design-draft.md). Run 
 | `python3 t1.py` | Accepted and refused sentences | |
 | `python3 deriv.py` | Prints one typed derivation | |
 | `python3 scope.py` | Which determiner orders change meaning under inverse scope | |
-| `python3 regress.py` | One check per bug found in the first code review. The solver checks in it run only if Z3 is installed | |
-| `python3 suite.py` | The 54 test sentences compile. It also lists the rules they don't use, which are the ones for stories | `results-sentences.txt` |
+| `python3 regress.py` | One check per bug found in the first code reviews. The solver checks in it run only if Z3 is installed | |
+| `python3 suite.py` | The 59 test sentences compile. It also lists the rules they don't use, which are the ones for stories | `results-sentences.txt` |
 | `python3 ambig.py 14` | Independent search for duplicate derivations, up to 14 tokens | `results-ambiguity.txt` |
 | `python3 features.py` | A feature-based restatement of the first grammar | `results-features.txt` |
 | `python3 labels_test.py` | Adopted wordings, refusals and pins | `results-labels.txt` |
@@ -43,7 +43,7 @@ Supporting files: `worlds.py` makes the random histories, and `z3fixed.py` runs 
 
 ## The answer keys
 
-`oracle.py` holds the expected answers for 33 sentences. A separate agent wrote it from `READING_RULES.md`, `HISTORY_FORMAT.md` and the sentences alone, and was told not to open the prototype. The checks for the other 21 sentences are in `suite.py`, written by hand by the prototype's author, which is weaker evidence.
+`oracle.py` holds the expected answers for 33 sentences. A separate agent wrote it from `READING_RULES.md`, `HISTORY_FORMAT.md` and the sentences alone, and was told not to open the prototype. The checks for the other 26 sentences are in `suite.py`, written by hand by the prototype's author, which is weaker evidence.
 
 `facts_oracle.py` is the key for stories. Another separate agent wrote it from `STORY_ANSWER_KEY_RULES.md` alone. The characters and places in the story tests have since been renamed, in the key and the tests alike, and the results didn't change.
 

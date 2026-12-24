@@ -50,9 +50,14 @@
 ∀r:request. ∀f:failure. of(f) = r → ¬(∃r2:request. 0 ≤ τ(r2) − τ(f) ≤ 10000 ∧ (∃l:log. of(l) = r2 ∧ by(l) = server))
 ∀l:log. ∃a:answer. τ(a) < τ(l) ∧ of(l) = of(a)
 ∀l:log. ∃a:answer. τ(a) < τ(l) ∧ by(l) = by(a)
+∀l:log. ∃m:maintenance. τ(end(m)) < τ(l)
+∀l:log. ∃m:maintenance. τ(start(m)) < τ(l)
 ∀l:log. ∃a:answer. τ(a) < τ(l)
 ∀r:request. ∀f:failure. of(f) = r → ¬(∃l:log. 0 ≤ τ(l) − τ(f) ≤ 10000 ∧ of(l) = r ∧ by(l) = server)
-sentences 54 rules used 76 of 101
+∃X:maintenance. ¬(∃r:request. 0 ≤ τ(r) − τ(end(X)) ≤ 200 ∧ (∃a:answer. of(a) = r ∧ by(a) = server))
+∃X:maintenance. ¬(∃r:request. 0 ≤ τ(r) − τ(start(X)) ≤ 200 ∧ (∃a:answer. of(a) = r ∧ by(a) = server))
+∀m:maintenance. ∀r:request. ∃l:log. l during m ∧ 0 ≤ τ(l) − τ(start(m)) ≤ 100 ∧ of(l) = r ∧ by(l) = server
+sentences 59 rules used 79 of 104
 unused: WN -> a n
 unused: WN -> a n label
 unused: WN -> D
@@ -60,7 +65,7 @@ unused: WHEN -> when WN vt3 WN ,
 unused: WHEN -> when WN vt3 WN to WN ,
 unused: WHEN -> when D vi3 ,
 unused: C -> WHEN M
-unused: C -> WHEN duringthe DUR after D , M
+unused: C -> WHEN duringthe DUR after P , M
 unused: VP -> already fl D
 unused: VP -> already be adj
 unused: M -> D mustnot already fl D
