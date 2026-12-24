@@ -1,6 +1,8 @@
 """Meaninglore's grammar, with one meaning rule per grammar rule.
 Version 2, Dec 24 2026: adopts labels and the four rules that refuse a wording with two readings (see two()).
-Version 1 (48 rules) is kept in lang_v1.py. pin() at the end is a proposal, not adopted."""
+Version 1 (48 rules) is kept in lang_v1.py. pin() at the end is a proposal, not adopted.
+Version 3, Dec 24 2026: adds facts that last ("must already know"), "must come after a", "When a N V-s a N, ...", and the
+sentences of a story file ("At the start, ...", "In scene 4, ..."). facts.py reads story files and checks them."""
 import re
 from core import *
 # ================= lexicon (the "world file") =================
@@ -18,10 +20,12 @@ LEX=dict(
  rels={'has':'owned','covers':'covers'},           # stative 3sg -> relation
  passrel={'covered':'covers'},                       # stative participle
  funs={'sender':'client'},
+ facts={},factbase={},factneg={},prep={},adj=set(),          # facts that last: 3sg form -> name, base form -> name, adjectives
+
  control={'request':'env','deploy':'env','maintenance':'env','failure':'env','answer':'sys','retry':'sys','approval':'sys','log':'sys'})
 PLUR={'retries':'retry','answers':'answer','requests':'request','admins':'admin','clients':'client','owners':'owner','spans':'span','tokens':'token','approvals':'approval','servers':'server'}
 EVN={v[2] for v in LEX['verbs'].values()}
-MULTI=['There is','such that','at most','at least','must not','of the same','during which','in total','For every','in that period','during the','Every 2']
+MULTI=['There is','such that','at most','at least','must not','of the same','by the same','at the start','at every moment','is not','does not','during which','in total','For every','in that period','during the','Every 2']
 KWX={}
 UN={'ms':1,'s':1000,'min':60000}
 def lexer(s):
@@ -34,7 +38,7 @@ def lexer(s):
         cat=None
         KW={'every':'every','a':'a','an':'a','any':'any','no':'no','the':'the','must':'must','must_not':'mustnot','may':'may','be':'be','by':'by','of':'of',
             'exactly':'cmp','at_most':'cmp','at_least':'cmp','times':'times','time':'times','within':'within','after':'after','during':'during','outside':'outside','when':'when',
-            ',':',','.':'.','there_is':'thereis','such_that':'suchthat','that':'that','apart':'apart','such_that':'suchthat','during_which':'duringwhich','in_total':'intotal','for_every':'forevery','each':'each','arriving':'hapg','happening':'hapg','in_that_period':'inperiod','during_the':'duringthe','with':'with','arrive':'hap','arrives':'hap','happen':'hap','happens':'hap','every_2':'every2','of_the_same':'ofsame'}
+            ',':',','.':'.','there_is':'thereis','such_that':'suchthat','that':'that','apart':'apart','come':'come','already':'already','by_the_same':'bysame','is':'is','to':'to','from':'to','at_the_start':'atstart','at_every_moment':'moment','is_not':'isnot','does_not':'doesnot','such_that':'suchthat','during_which':'duringwhich','in_total':'intotal','for_every':'forevery','each':'each','arriving':'hapg','happening':'hapg','in_that_period':'inperiod','during_the':'duringthe','with':'with','arrive':'hap','arrives':'hap','happen':'hap','happens':'hap','every_2':'every2','of_the_same':'ofsame'}
         KW.update(KWX)
         cats=[]
         if l in KW: cats.append((KW[l],{'exactly':'=','at_most':'<=','at_least':'>='}.get(l,l)))
@@ -46,6 +50,10 @@ def lexer(s):
             if l==b: cats.append((tr,b))
             if l==v3 and l!=b: cats.append((tr+'3',b))
             if l==pp: cats.append(('vpp',b))
+        if l in LEX['facts']: cats.append(('fl3',LEX['facts'][l]))
+        if l in LEX['factbase']: cats.append(('fl',LEX['factbase'][l]))
+        if l in LEX['factneg']: cats.append(('fl3neg',LEX['factneg'][l]))
+        if l in LEX['adj']: cats.append(('adj',l))
         if l in LEX['rels']: cats.append(('rel3',LEX['rels'][l]))
         if l in LEX['passrel']: cats.append(('relpp',LEX['passrel'][l]))
         if l in LEX['funs']: cats.append(('fun',l))
@@ -57,6 +65,9 @@ def lexer(s):
     # a word that is both verb and noun: noun iff a determiner, 'of_the_same' or cmp+num precedes (one-token lookbehind)
     res=[];prev=None
     for w,cats in out:
+        if {c[0] for c in cats}=={'adj','vpp'}:     # 'must already be locked', 'is locked' are the state; 'must be locked by' is the action
+            st=prev in('is','isnot') or prev=='be' and len(res)>1 and res[-2][0]=='already'
+            cats=[c for c in cats if (c[0]=='adj')==st]
         if len(cats)>1:
             nounish=prev in('each','every','a','any','no','the','num','ofsame','every2')
             cats=[c for c in cats if (c[0] in('n','npl'))==nounish]
@@ -265,6 +276,61 @@ def lr1():
                 if (n,s) in act and act[(n,s)]!=('s',states[J]): conf.append((n,s,act[(n,s)],'shift'))
                 act[(n,s)]=('s',states[J])
     return act,goto,conf,len(states)
+# --- facts that last. NOW is the moment of the event the claim is about; a claim that leaves it open is refused
+NOW=V('NOW_0')
+def wn(np):                      # subject or object of a "when" clause: "a N" ranges over every N, "the N" is one thing
+    return np
+def whent(b,parts):              # parts: [(role, np)] in order
+    def g(p):
+        e=fresh('e'); conds=[]; binders=[]
+        for r,np in parts:
+            if np[0]=='EACH': x=np[1]; binders.append((x,np[2])); conds.append(('eq',('fun',r,V(e)),V(x)))
+            else: conds.append(('eq',('fun',r,V(e)),np[3][2]))
+        q=subst(p,'NOW_0',V(e)); t=conds[-1]
+        for c in reversed(conds[:-1]): t=('and',c,t)
+        body=('q','all',e,LEX['verbs'][b][2],('imp',t,q))
+        for x,n in reversed(binders): body=('q','all',x,n,body)
+        return body
+    return g
+def prep(b,t):
+    if LEX['prep'].get(b)!=t: raise Err("'%s' goes with '%s', not '%s'"%(b,LEX['prep'].get(b),t) if b in LEX['prep'] else "'%s' takes no '%s ...'"%(b,t))
+    return b
+aft=lambda x,y:('after',x,y)
+state=lambda f,o:('VPs',lam(E,lambda x:app(o,lam(E,lambda y:('holds',f,x,y,NOW)))) if o else lam(E,lambda x:('holds',f,x,NOW)))
+notstate=lambda d,f,o:('not',app_subj(d,state(f,o)))
+def moment(n,vp):
+    m=fresh('m'); return ('q','all',m,'moment',subst(app_subj(quant('all',n),vp),'NOW_0',V(m)))
+G+=[
+ ('WN',['a','n'],lambda _,n:('EACH',fresh('x'),n)),
+ ('WN',['a','n','label'],lambda _,n,l:('EACH',fresh(l),n)),
+ ('WN',['D'],lambda d:d),
+ ('WHEN',['when','WN','vt3','WN',','],lambda _,x,b,y,c:whent(b,[(R3(b),x),(RO(b),y)])),
+ ('WHEN',['when','WN','vt3','WN','to','WN',','],lambda _,x,b,y,t,z,c:whent(prep(b,t),[(R3(b),x),(RO(b),y),('to',z)])),
+ ('WHEN',['when','D','vi3',','],lambda _,x,b,c:whent(b,[(R3(b),x)])),
+ ('C',['WHEN','M'],lambda w,m:w(m)),
+ ('C',['WHEN','duringthe','DUR','after','D',',','M'],lambda w,_,d,__,x,c2,m:w(front(lam(E,lambda e:('win',0,d,e,x[3][2])),m))),
+ ('VP',['come','after','a','n'],lambda _,__,a,n:('VPs',lam(E,lambda x:('q','ex',(y:=fresh('x')),n,aft(x,V(y)))))),
+ ('VP',['come','after','a','n','ofsame','n'],lambda _,__,a,n,s,m:('VPs',lam(E,lambda x:('q','ex',(y:=fresh('x')),n,('and',aft(x,V(y)),('eq',('fun','of',x),('fun','of',V(y)))))))),
+ ('VP',['come','after','a','n','bysame','n'],lambda _,__,a,n,s,m:('VPs',lam(E,lambda x:('q','ex',(y:=fresh('x')),n,('and',aft(x,V(y)),('eq',('fun','by',x),('fun','by',V(y)))))))),
+ ('VP',['already','fl','D'],lambda _,f,o:state(f,o)),
+ ('VP',['already','be','adj'],lambda _,__,f:state(f,None)),
+ ('M',['D','mustnot','already','fl','D'],lambda d,_,__,f,o:notstate(d,f,o)),
+ ('M',['D','mustnot','already','be','adj'],lambda d,_,__,___,f:notstate(d,f,None)),
+ ('C',['moment',',','every','n','must','fl','ON'],lambda _,c,e,n,m,f,o:moment(n,state(f,o))),
+ # lines of a story file: these describe, they don't claim
+ ('C',['atstart',',','FACT'],lambda _,c,f:('START',f)),
+ ('C',['inscene','num',',','FACT'],lambda _,k,c,f:('SAYS',k,f)),
+ ('C',['inscene','num',',','D','vt3','D'],lambda _,k,c,x,b,y:('EVENT',k,b,{R3(b):x,RO(b):y})),
+ ('C',['inscene','num',',','D','vt3','D','to','D'],lambda _,k,c,x,b,y,t,z:('EVENT',k,prep(b,t),{R3(b):x,RO(b):y,'to':z})),
+ ('C',['inscene','num',',','D','vi3'],lambda _,k,c,x,b:('EVENT',k,b,{R3(b):x})),
+ ('FACT',['D','fl3','D'],lambda x,f,y:(True,f,x,y)),
+ ('FACT',['D','is','adj'],lambda x,_,f:(True,f,x)),
+ ('FACT',['every','n','fl3','D'],lambda _,n,f,y:(True,f,('EVERY',n),y)),
+ ('FACT',['every','n','is','adj'],lambda _,n,__,f:(True,f,('EVERY',n))),
+ ('FACT',['D','doesnot','fl','D'],lambda x,_,f,y:(False,f,x,y)),
+ ('FACT',['D','fl3neg','D'],lambda x,f,y:(False,f,x,y)),
+ ('FACT',['D','isnot','adj'],lambda x,_,f:(False,f,x)),
+]
 def rebuild():
     global NT,ACT,GOTO,CONF,NST
     NT={l for l,_,_ in G}
@@ -297,17 +363,25 @@ def strip(t):   # unused slots disappear
         if t[1]==('top',): return t[2]
         if t[2]==('top',): return t[1]
     return t
+def closed(t):
+    if 'NOW_0' in repr(t): raise Err('a fact needs a moment: "When ..., ... must already ..."')
+    return t
+def consequent(f):   # what a When-claim says about each event
+    while f[0]=='q' and f[1]=='all': f=f[4]
+    return f[2] if f[0]=='imp' else f
 def compile0(s,trace=False):
-    raw=parse(s); assert typeof2(raw)=='t'
+    raw=parse(s)
+    if raw[0] in('START','SAYS','EVENT'): raise Err('this line describes the story; it is not a claim to check')
+    raw=closed(raw); assert typeof2(raw)=='t'
     n=strip(nf(raw)); f=resolve(fixcount(n),LEX)
     seen=set();prev=None;toks=lexer(s)
     for i,(c,val) in enumerate(toks):   # an antecedent must come earlier in the sentence
         if c=='n':
             if prev=='the' and val not in seen and not(i+1<len(toks) and toks[i+1][0]=='of') and val not in LEX['unique']: raise Err("'the %s' comes before the %s is introduced"%(val,val))
             if prev!='the': seen.add(val)
-        if c=='vi3': seen.add(LEX['verbs'][val][2])
+        if c in('vi3','vt3'): seen.add(LEX['verbs'][val][2])
         prev=c
-    if s.startswith('When') and not has(f[4][4][2],('win','in')): raise Err('a When-claim needs a time phrase')
+    if s.startswith('When') and not has(consequent(f),('win','in','holds')): raise Err('a When-claim needs a time phrase, or "must already ..."')
     return f
 def has(t,ks): return isinstance(t,tuple) and (t and t[0] in ks or any(has(c,ks) for c in t))
 

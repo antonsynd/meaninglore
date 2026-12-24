@@ -48,5 +48,33 @@
 ∀r:request. (∃t:token. owned(r, t)) → ∃m:maintenance. ∃l:log. l during m ∧ of(l) = r ∧ by(l) = server
 ∀r:request. ∀f:failure. of(f) = r → ¬(∃m:maintenance. ∃l:log. l during m ∧ of(l) = r ∧ by(l) = server)
 ∀r:request. ∀f:failure. of(f) = r → ¬(∃r2:request. 0 ≤ τ(r2) − τ(f) ≤ 10000 ∧ (∃l:log. of(l) = r2 ∧ by(l) = server))
+∀l:log. ∃a:answer. τ(a) < τ(l) ∧ of(l) = of(a)
+∀l:log. ∃a:answer. τ(a) < τ(l) ∧ by(l) = by(a)
+∀l:log. ∃a:answer. τ(a) < τ(l)
 ∀r:request. ∀f:failure. of(f) = r → ¬(∃l:log. 0 ≤ τ(l) − τ(f) ≤ 10000 ∧ of(l) = r ∧ by(l) = server)
-sentences 51 rules used 73 of 73
+sentences 54 rules used 76 of 101
+unused: WN -> a n
+unused: WN -> a n label
+unused: WN -> D
+unused: WHEN -> when WN vt3 WN ,
+unused: WHEN -> when WN vt3 WN to WN ,
+unused: WHEN -> when D vi3 ,
+unused: C -> WHEN M
+unused: C -> WHEN duringthe DUR after D , M
+unused: VP -> already fl D
+unused: VP -> already be adj
+unused: M -> D mustnot already fl D
+unused: M -> D mustnot already be adj
+unused: C -> moment , every n must fl ON
+unused: C -> atstart , FACT
+unused: C -> inscene num , FACT
+unused: C -> inscene num , D vt3 D
+unused: C -> inscene num , D vt3 D to D
+unused: C -> inscene num , D vi3
+unused: FACT -> D fl3 D
+unused: FACT -> D is adj
+unused: FACT -> every n fl3 D
+unused: FACT -> every n is adj
+unused: FACT -> D doesnot fl D
+unused: FACT -> D fl3neg D
+unused: FACT -> D isnot adj

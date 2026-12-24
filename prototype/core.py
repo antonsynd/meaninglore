@@ -74,6 +74,8 @@ def typeof(t,g=()):
     if k=='rel': need(t[2],E);need(t[3],E);return T
     if k in('win',): need(t[3],E);need(t[4],E);return T
     if k=='apart': need(t[2],E);need(t[3],E);return T
+    if k=='after': need(t[1],E);need(t[2],E);return T
+    if k=='holds': [need(u,E) for u in t[2:]];return T
     if k=='fun': need(t[2],E);return E
     if k in('ref','lab','name'): return E
     raise TypeError(k)
@@ -150,6 +152,8 @@ def pretty(t):
             lo,hi=t[1],t[2];d='τ(%s) − τ(%s)'%(p(t[3]),p(t[4]))
             return ('%d ≤ %s'%(lo,d))+('' if hi is None else ' ≤ %d'%hi)
         if k=='in': return '%s during %s'%(p(t[1]),p(t[2]))
+        if k=='after': return 'τ(%s) < τ(%s)'%(p(t[2]),p(t[1]))
+        if k=='holds': return '%s(%s) at τ(%s)'%(t[1],', '.join(p(u) for u in t[2:-1]),p(t[-1]))
         if k=='apart': return '|τ(%s) − τ(%s)| ≥ %d'%(p(t[2]),p(t[3]),t[1])
         if k=='ref': return 'the.%s'%t[1]
         if k=='lab': return t[1]

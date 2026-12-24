@@ -25,6 +25,9 @@ X=[
 ("The server must log every request that has a token during a maintenance.",lambda W:all(any(am(W,l) for l in L(W,r)) for r in R(W) if any(a==r['id'] and any(b==t['id'] for t in W['token']) for a,b in W['has']))),
 ("When a request fails, the server must not log the request during any maintenance.",lambda W:not any(am(W,l) for r in R(W) if fl(W,r) for l in L(W,r))),
 ("When a request fails, the server must not log any request that arrives within 10 s after the failure.",lambda W:not any(ot(f,q,10000) and L(W,q) for r in R(W) for f in fl(W,r) for q in R(W))),
+("Every log must come after an answer of the same request.",lambda W:all(any(a["t"]<l["t"] and a["of"]==l["of"] for a in W["answer"]) for l in W["log"])),
+("Every log must come after an answer by the same server.",lambda W:all(any(a["t"]<l["t"] and a["by"]==l["by"] for a in W["answer"]) for l in W["log"])),
+("Every log must come after an answer.",lambda W:all(any(a["t"]<l["t"] for a in W["answer"]) for l in W["log"])),
 ("When a request fails, during the 10 s after the failure, the server must not log the request.",lambda W:not any(ot(f,l,10000) for r in R(W) for f in fl(W,r) for l in L(W,r))),
 ]
 S=[

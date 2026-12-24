@@ -2,9 +2,9 @@
 
 Dec 24, 2026 · First draft
 
-**What it’s for:** writing down anything you want to check for gaps and contradictions. Two uses run through this draft: documentation about software, and the story of a video game, where every character, place and event should make sense at any moment and follow from what came before. The prototype can check timing rules for software today, and a story only in part. The section on stories says what’s missing.
+**What it’s for:** writing down anything you want to check for gaps and contradictions. Two uses run through this draft: documentation about software, and the story of a video game, where every character, place and event should make sense at any moment and follow from what came before. The prototype can check timing rules for software, and who knows what in a story, scene by scene. False beliefs and optional scenes aren’t covered yet.
 
-**Recommendation:** compile a small English fragment into first-order logic over timestamped events, and refuse a risky sentence instead of silently picking a reading. This looks buildable. The grammar of a throwaway prototype, 73 rules, gives every accepted sentence one parse. It found two planted contradictions that an ordinary consistency check passes.
+**Recommendation:** compile a small English fragment into first-order logic over timestamped events, and refuse a risky sentence instead of silently picking a reading. This looks buildable. The grammar of a throwaway prototype, 101 rules, gives every accepted sentence one parse. It found two planted contradictions that an ordinary consistency check passes.
 
 Meaninglore was called Univoc until Dec 24, 2026. Anything without a source link is my suggestion, unless it’s marked as adopted or rejected. The last section says what ran and what didn’t.
 
@@ -143,11 +143,11 @@ I suggest counting “might fit” as a candidate, so the sentence is refused un
 
 - Can “the animal” refer back to “a dog”? Today “the N” needs the same noun.
 - Should sorts with no declared link count as separate? In the prototype all sorts are separate, because it has no subsorts.
-- The prototype’s parser doesn’t check what a verb applies to. It accepts “The server must answer every deploy”, so that check has to come first.
+- Only story files check what a verb applies to, by exact kind. Elsewhere the parser accepts “The server must answer every deploy”, so that check has to come first.
 
 ## Grammar and meaning
 
-This is the core of the fragment, simplified from the prototype’s 73 rules, with the labeled forms left out:
+This is the core of the fragment, simplified from the prototype’s 101 rules. Labeled forms and the forms for stories are left out:
 
 ```
 Claim  → Main . | When a N Vi , Main . | There is a N X such that Main .
@@ -205,7 +205,7 @@ Number and person endings never add meaning in Meaninglore. Agreement only turns
 
 **All forms are listed by hand.** Each verb has its -s form, its participle and its event noun, and plurals have a table of their own.
 
-**One form can be two words.** “Answers” is a verb or a plural noun, and “log” is a verb or a noun. The prototype decides by the word before it, so a determiner or a number means noun. The grammar could do this without that rule: none of the parser’s 383 states accepts both a noun and a verb next.
+**One form can be two words.** “Answers” is a verb or a plural noun, and “log” is a verb or a noun. The prototype decides by the word before it, so a determiner or a number means noun. The grammar could do this without that rule: none of the parser’s 501 states accepts both a noun and a verb next.
 
 ### Proposed: one entry per word
 
@@ -271,7 +271,7 @@ First-order logic over timed events is the best fit, because system claims need 
 
 So “must” is a label on the claim, not an operator inside it. Each history is judged against each claim separately. If the server misses a deadline and then sends the required alert, the report says the first claim failed and the second held.
 
-**What a story changes.** The logic can stay first-order. A lasting fact becomes a relation with a time in it, and “know” is one of those facts, not a modal operator. The new part is the assumption that nothing changes without an event. That is a default, and a new event can undo a conclusion. I suggest keeping it out of the sentences and applying it only to a finished list of scenes or to a log, where “no event did this” can be looked up.
+**What a story changes.** The logic can stay first-order. A lasting fact becomes a relation with a time in it, and “know” is one of those facts, not a modal operator. The new part is the assumption that nothing changes without an event. That is a default, and a new event can undo a conclusion. The prototype keeps it out of the sentences and applies it only to a finished list of scenes, where “no event did this” can be looked up. A log could work the same way.
 
 **Decidability, plainly:**
 
@@ -293,7 +293,7 @@ Each claim should carry the strongest check it has actually passed. A pass means
 | Generated tests | Does the code break it on random inputs? | Absence of bugs | No |
 | Model checking | Does a design model satisfy it? | That the code matches the model | No |
 | Proof about code | Does it hold for every input? | That the world file is right | No |
-| Gap check (proposed) | Is everything true that each event needs, at the moment it happens? | That the world file lists every need and effect | Only in a separate script, on made-up scenes, not in this repo |
+| Story check | Is everything true that each event and rule needs, at the moment it happens? | That the world file lists every need and effect | Yes, on made-up scenes |
 
 A claim also needs a **vacuous** status. With an empty log the 200 ms claim passes, because there was no request to answer.
 
@@ -361,57 +361,126 @@ The 200 ms claim ran on three requests answered after 120, 240 and 200 ms. It re
 
 ## Checking a story
 
-Today Meaninglore can check rules about what happens and when, but not what is true at a given moment. A story needs both. Everything marked proposed here is new design, not adopted.
+Meaninglore can check what happens and when, and what is true at a given moment, such as who knows what. The second part, facts that last, was added to the prototype on Dec 24, 2026.
 
-### What works today
+### Rules about events
 
-Only the word list had to change, plus “day” as a unit of time.
+These needed no new grammar, only a word list for the story and “day” as a unit of time.
 
-- **Rules about events:** “No character may visit any town during any siege.”
+- **What may happen:** “No character may visit any town during any siege.”
 - **Counts and spacing:** “Every 2 visits of the same town must be at least 2 days apart.”
 
-### What a story needs that isn’t there yet
+### What a story needs, and what is built
 
-| Need | In the prototype | Proposed |
-| --- | --- | --- |
-| Facts that last | No. “Has” and “covers” have no time, and a state such as a siege needs its start and end typed in | Each event says which facts it starts and ends |
-| Who knows what | No word for it | “Know” as a lasting fact about a person and a thing |
-| Order without a clock | Deadlines and minimum gaps, but no plain “after” | “must come after a …” |
-| Causes | No | Every change of a fact needs an event that makes it |
-| A view of one moment | No | Work it out from the scenes so far |
-| Optional scenes | No | Check every path |
-| Names for people and places | Only as a unique noun | Names listed in the world file |
+| Need | Now |
+| --- | --- |
+| Facts that last | Built |
+| Who knows what | Built: “know” is a lasting fact about a person and a thing |
+| Order without a clock | Built: “must come after a …” |
+| Causes | Built: a line that states a change with no event behind it is reported |
+| A view of one moment | Built: ask what is true at the end of any scene |
+| False beliefs | Not built |
+| Optional scenes | Not built |
+| Names for people and places | Only “the” and one word |
 
-Most of this isn’t special to stories. Software documentation also has facts that last (“the account is locked”) and things that must come first.
+Most of this isn’t special to stories. Software documentation also has facts that last, and things that must come first.
 
-### Proposed: facts that last
+### Facts that last
 
 **The rule:** a fact starts when an event starts it, and it holds until an event ends it. Nothing changes otherwise. This is the core of the [event calculus](https://www.doc.ic.ac.uk/%7Empsha/ECExplained.pdf), which was made for this problem.
 
-The world file would say what each kind of event needs, starts and ends:
+A story file has the words, the starting facts, the rules and the scenes. This is a whole one, with made-up scenes:
 
 ```
-event discovery  by: character  of: record   needs: the record exists           starts: the character knows the record
-event telling    by, to: character  of: record  needs: the teller knows the record  starts: the listener knows the record
-event burning    of: record                  needs: the record exists           ends: the record exists
+THINGS
+character / characters: the apprentice, the baker
+clue / clues: the riddle
+
+FACTS
+know / knows: character knows clue
+
+EVENTS
+explain / explains / explained / explanation: character explains clue
+tell / tells / told / telling: teller (character) tells clue to listener (character)
+    needs   the teller knows the clue
+    starts  the listener knows the clue
+forget / forgets / forgotten / forgetting: character forgets clue
+    ends    the character knows the clue
+
+START
+At the start, the baker knows the riddle.
+
+RULES
+When the apprentice explains a clue, the apprentice must already know the clue.
+
+SCENES
+4  the apprentice explains the riddle
+6  the baker tells the riddle to the apprentice
+7  the apprentice forgets the riddle
+8  the apprentice explains the riddle
 ```
 
-The story itself is then a list of scenes with their events. The writer lists what happens, and the checker works out what’s true at any moment.
+The checker reports:
 
-### Gaps and contradictions
+```
+GAP            scene 4, the apprentice explains the riddle: rule 1 needs
+               “the apprentice knows the riddle”, which is first true from scene 6
+CONTRADICTION  scene 8, the apprentice explains the riddle: rule 1 needs
+               “the apprentice knows the riddle”, which ended in scene 7
+```
 
-These are different reports, because they call for different fixes:
+Without the starting fact there is a third report: in scene 6 the baker tells a riddle that nothing says they know.
 
-- **Gap:** something is needed and nothing so far makes it true. The story is missing a scene, or has one too late.
-- **Contradiction:** something is needed after an event has ended it, or two facts can’t both hold, such as one person in two places.
+**A need can go in two places.** If it’s part of what the word means, put it in the word list: “needs the character knows the clue” under “explain” covers every character. If it’s true only of this story, write it as a rule. The example gives the same two reports either way.
 
-**Still open:**
+**How the checker reads a story:**
 
+- A need is judged just before its event. An event whose need fails still takes effect, so one hole isn’t reported again in every later scene.
+- Events in one scene happen in the order listed.
+- If one event ends and starts the same fact, the ending comes first.
+- A scene line can also state a fact, such as “the harbor does not have the bridge”. It changes nothing. The checker compares it with what the events so far make true.
+- Each word takes one kind of thing. “The apprentice forgets the baker” is refused, because “forget” takes a clue.
+
+### Rules about facts
+
+```
+When the apprentice explains a clue, the apprentice must already know the clue.
+  ∀c:clue. ∀e:explanation. by(e) = apprentice ∧ of(e) = c → knows(apprentice, c) at τ(e)
+
+Every explanation must come after a finding of the same clue.
+  ∀e:explanation. ∃f:finding. τ(f) < τ(e) ∧ of(e) = of(f)
+
+When a user opens an account, the account must not already be locked.
+At every moment, every character must be in at most 1 room.
+```
+
+- **“Already” needs a moment.** “The apprentice must already know the clue” is refused alone, because nothing says when.
+- **No “before a”.** Read left to right, “No explanation may come before a finding” gets it wrong twice. It passes a story where the clue is explained and never found, and it fails one where the clue is found twice and explained in between. “Must come after a” has neither problem.
+- **Order alone isn’t enough once facts can end.** If someone finds a clue, forgets it and then explains it, “must come after a finding” passes and “must already know” fails.
+
+### Three kinds of report
+
+- **Gap:** something is needed and has never been true so far. The story is missing a scene, or has one too late.
+- **Contradiction:** something is needed, but an earlier event made it otherwise. The report names that scene.
+- **Broken rule:** any other rule fails, such as one person in two rooms, or an event that came too early.
+
+### The same thing for software
+
+“The account is locked” is a lasting fact too. With an event that locks, one that unlocks and the rule above, five steps are enough to show it: opening the account passes before the lock, fails as a contradiction while it’s locked, and passes again after the unlock. A second unlock is also reported, because unlocking needs the account to be locked.
+
+### How it was tested
+
+- **Separate answer key:** another Claude agent wrote the expected reports from a page of rules, without seeing the checker. On 60,000 random stories, every report agreed, and so did every list of what was true at the end of a scene.
+- **Planted errors:** all 15 were caught. Two of them needed stories worked out by hand, because the random ones never reach that case.
+- **One parse:** the grammar now has 101 rules and still no LR(1) conflict. The four adopted rules still refuse the same sentences.
+
+### Still open
+
+- **False beliefs.** “Know” covers true facts only. “Believe” has to be kept apart from what’s true.
+- **Optional scenes.** Each one doubles the paths, so 20 of them give about a million. Checking every path one by one won’t scale.
 - **Deliberate mysteries.** The writer needs a way to mark a gap as intended, and to say which scene must close it.
-- **Wrong beliefs.** “Know” covers true facts only. “Believe” has to be kept apart from what’s true.
-- **Optional scenes add up.** Each one doubles the paths, so 20 of them give about a million. Checking every path one by one won’t scale.
-- **Who controls what.** The trap search needs an outside world. In a game that would be the player’s choices, with the writer’s scenes as the system’s side.
-- **Effects are trusted.** If the world file forgets that burning ends a record, the check stays quiet.
+- **The solver.** Trap search doesn’t know lasting facts yet, so it can’t ask whether a player’s choices could force a hole.
+- **Effects are trusted.** If the word list forgets that burning ends a record, the check stays quiet.
 
 ## Testing the meaning rules on random histories
 
@@ -428,6 +497,8 @@ This borrows FRET’s method. I wrote 33 sentences that between them used all 48
 Neither bug touched the results above, because each of those claims had run in the checker that worked.
 
 **Rerun on the adopted grammar (Dec 24, 2026).** The test now has 51 sentences that use all 73 rules. Eight of the first 33 were reworded, each to the reading the answer key had given it, and 18 are new. All 1,071,000 log-checker verdicts and 38,250 solver verdicts agree, and all 19 planted errors are still caught. The 18 new sentences were compared with checks I wrote by hand, which is weaker than the separate agent’s key.
+
+**Rerun after facts that last were added (Dec 24, 2026).** With three more sentences, for “must come after”, all 972,000 log-checker verdicts and 32,400 solver verdicts agree. The planted errors are all still caught.
 
 **Where the English had two readings.** The agent listed every sentence the reading rules left open. The figures show how often the other reading changes the verdict on random histories, which says how different the readings are and not how often real systems would hit it.
 
@@ -489,7 +560,7 @@ Each refusal offers one rewrite per reading, and every rewrite is itself accepte
 
 ### Results
 
-- **One parse:** the grammar has 73 rules and no LR(1) conflict.
+- **One parse:** with these forms added, the grammar had 73 rules and no LR(1) conflict.
 - **Right reading:** 19 new sentences matched a separate hand-written check of their reading on all 40,000 random histories.
 - **Same formula:** wherever the table has both a shorthand and a labeled form, the two compile to the same formula.
 - **Cost:** 8 of the 33 earlier test sentences are refused, and the other 25 keep their formulas. This draft’s first example and its retry rule were among the 8, and are now reworded. Both give the same results as before.
@@ -542,8 +613,8 @@ Most of the parts exist. In the systems below, I didn’t find one that refuses 
 | [Real-time consistency](https://arxiv.org/pdf/2007.01014) | Finds requirement sets that doom a run before it fails | The established idea behind trap search |
 | [Kiro requirements analysis](https://kiro.dev/blog/deep-spec-analysis/) | A model formalizes EARS several times, measures disagreement, then an SMT solver looks for conflicts | The parser decides, so the same sentence always gets the same formula |
 | [Bedrock Automated Reasoning](https://docs.aws.amazon.com/bedrock/latest/userguide/automated-reasoning-checks-concepts.html) | Models translate text to rules; a solver checks claims | Handles quantifiers and time, not only flat variables |
-| [StoCk](https://tdl-ir.tdl.org/handle/2152/41455), for game storylines | Checks branching plots with the SPIN model checker, from a storyline language of its own | Would state the rules as English sentences (stories only work in part) |
-| [Story Validator](https://zenodo.org/record/5472960) | Walks every path of a Twine story and reports dead ends, unreachable passages and how variables change | Would check what each scene needs to be true, such as who knows what |
+| [StoCk](https://tdl-ir.tdl.org/handle/2152/41455), for game storylines | Checks branching plots with the SPIN model checker, from a storyline language of its own | States the rules as English sentences, but can’t follow branches yet |
+| [Story Validator](https://zenodo.org/record/5472960) | Walks every path of a Twine story and reports dead ends, unreachable passages and how variables change | Checks what each scene needs to be true, such as who knows what, but can’t follow paths yet |
 
 **The real competitor is Kiro’s approach.** It gets much of the benefit without asking anyone to learn a language. Meaninglore has to win on two things: the documentation itself is the spec, and its meaning never depends on a model.
 
@@ -577,7 +648,7 @@ The first two shape everything else.
 3. **Who writes the sentences?** I recommend that a model drafts from ordinary English, the parser accepts or refuses, and a person approves the result. People then need to read Meaninglore, not write it.
 4. **Is “must” a label or an operator?** I recommend a label, for the reasons under “Which logic”. The cost is that no claim can nest one obligation inside another.
 5. **How far to go with anaphora?** Meaninglore has “the N” and labels today. The open choice is whether to adopt the proposed rule for “it”, and how strict to make it. Compositional DRT is the more principled route if you want the semantics to stand up as a paper.
-6. **What comes first for stories?** Facts that last, or optional scenes and wrong beliefs. I recommend facts that last, with “know” as one of them. Software documentation can use them too.
+6. **What comes first for stories?** Facts that last are built. The next step is false beliefs or optional scenes. I recommend false beliefs.
 7. **Adopt pins?** The clearer wordings are decided: adopted on Dec 24, 2026. Pins are still open. I recommend waiting until you have real documentation you can’t reword.
 
 ## A small first prototype
@@ -596,12 +667,14 @@ Build the parser, the trap search and a log checker, and try them on real docume
 
 **Ran, in a small Python prototype with Z3:**
 
-- The 73-rule grammar has an LR(1) table with no conflicts. A separate search over all 6,830 derivations of up to 16 tokens found no string derived twice. The first grammar, with 48 rules, passed the same search up to 20 tokens.
+- The 101-rule grammar has an LR(1) table with no conflicts. A separate search over all 4,801 derivations of up to 14 tokens found no string derived twice. The first grammar, with 48 rules, passed the same search up to 20 tokens.
 - The feature version was checked the same way: no LR(1) conflicts and no duplicate strings, with syntax only.
-- The meaning rules matched the expected answers on random made-up histories, for 51 sentences that use all 73 rules. A separate agent wrote the answers for 33 of them, and I wrote the other 18.
+- The meaning rules matched the expected answers on random made-up histories, for 54 sentences. A separate agent wrote the answers for 33 of them, and I wrote the other 21. Together with the story tests they use all 101 rules.
 - Every formula above was printed by the prototype, and each sentence’s meaning passed a type check. The derivation was relaid by hand to fit the page.
 - The trap results are bounded: usually one request, one failure and one maintenance window. The maintenance example was also run with two of each.
 - All logs were made up.
+- The story check matched a separately written answer key on 60,000 random stories.
+- The riddle example ran four ways, and the locked account once, all on scenes I made up.
 - The labels, shorthand and four adopted rules run in the main grammar, on made-up histories. The four rules cover the patterns listed, not every sentence with two readings.
 
 **Not tested:**
