@@ -3,15 +3,13 @@
 3 0 duplicates 0
 4 1 duplicates 0
 5 8 duplicates 0
-6 19 duplicates 0
-7 18 duplicates 0
-8 27 duplicates 0
-9 86 duplicates 0
-10 161 duplicates 0
-11 222 duplicates 0
-12 359 duplicates 0
-13 649 duplicates 0
-14 1041 duplicates 0
-15 1625 duplicates 0
-16 2708 duplicates 0
-total derivations 6924
+6 28 duplicates 0
+7 42 duplicates 0
+8 50 duplicates 0
+9 109 duplicates 0
+10 237 duplicates 0
+11 394 duplicates 0
+12 654 duplicates 0
+13 1191 duplicates 0
+14 2109 duplicates 0
+total derivations 4823

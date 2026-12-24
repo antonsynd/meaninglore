@@ -1,0 +1,16 @@
+no error planted: 0
+CAUGHT ends are ignored 428
+CAUGHT starts come before ends 1
+CAUGHT starting facts are ignored 847
+CAUGHT a need is judged after its own event 693
+CAUGHT a failed event has no effects 769
+CAUGHT claims change the facts 440
+CAUGHT gap and contradiction swapped 1132
+CAUGHT gap looks at the whole story 428
+CAUGHT "not already" is ignored 568
+CAUGHT two places allowed for one moment 1
+CAUGHT needs in the word list are skipped 1041
+CAUGHT query stops before the scene ends 1285
+CAUGHT order inside a scene is ignored by "within" 5
+CAUGHT "after" compares scene numbers only 20
+CAUGHT window one scene short 14

@@ -1,0 +1,21 @@
+== stories/riddle.story
+GAP            scene 4, the apprentice explains the riddle: rule 1 needs "the apprentice knows the riddle", which is first true from scene 6
+CONTRADICTION  scene 8, the apprentice explains the riddle: rule 1 needs "the apprentice knows the riddle", which ended in scene 7
+== stories/riddle-no-start.story
+GAP            scene 4, the apprentice explains the riddle: rule 1 needs "the apprentice knows the riddle", which is first true from scene 6
+GAP            scene 6, the baker tells the riddle to the apprentice: the word 'tell' needs "the baker knows the riddle", and nothing makes it true
+CONTRADICTION  scene 8, the apprentice explains the riddle: rule 1 needs "the apprentice knows the riddle", which ended in scene 7
+== stories/riddle-in-word.story
+GAP            scene 4, the apprentice explains the riddle: the word 'explain' needs "the apprentice knows the riddle", which is first true from scene 6
+CONTRADICTION  scene 8, the apprentice explains the riddle: the word 'explain' needs "the apprentice knows the riddle", which ended in scene 7
+== stories/riddle-in-word-no-start.story
+GAP            scene 4, the apprentice explains the riddle: the word 'explain' needs "the apprentice knows the riddle", which is first true from scene 6
+GAP            scene 6, the baker tells the riddle to the apprentice: the word 'tell' needs "the baker knows the riddle", and nothing makes it true
+CONTRADICTION  scene 8, the apprentice explains the riddle: the word 'explain' needs "the apprentice knows the riddle", which ended in scene 7
+== stories/account.story
+CONTRADICTION  step 3, the customer opens the wallet: rule 1 needs "the wallet is not locked", but "the wallet is locked" has been true since step 2
+CONTRADICTION  step 6, the admin unlocks the wallet: the word 'unlock' needs "the wallet is locked", which ended in step 4
+== riddle, true at the end of scene 6
+True at the end of scene 6:
+  the apprentice knows the riddle
+  the baker knows the riddle

@@ -1,0 +1,19 @@
+ok   ending comes before starting: a thief robs themself 
+ok   "ends every": the king loses it 
+ok   giving moves a fact 
+ok   two rooms, fixed, two rooms again: reported twice 
+ok   "every" at the start 
+ok   already sealed, as a rule 
+ok   claims 
+ok   order inside a scene, and a window after a death 
+ok   refused: no moment -- line 27: a fact needs a moment: "When ..., ... must already ..."
+ok   refused: two characters, "the character" -- line 27: 'the character' has 2 antecedents here
+ok   refused: wrong kind in a scene -- line 27: this takes a relic, and the hall is a room
+ok   refused: wrong kind in a rule -- line 27: this rule puts a room where a relic belongs
+ok   refused: scenes out of order -- line 28: scene 1 comes after scene 3
+ok   refused: unknown word -- line 27: 'sings' is not in the language or the world file
+ok   refused: wrong preposition -- line 27: 'give' goes with 'to', not 'from'
+ok   refused: adopted rule 4 still holds -- line 27: 'within' before 'must not' can sound like a deadline for stopping. Write: When a character dies, during the 12 scenes after the death, the character must not enter any room.
+ok   refused: a starting fact as a rule -- line 27: this line describes the story; it is not a claim to check
+ok   refused: negative start -- line 27: a fact is false until something starts it, so leave this out
+grammar rules used by all tests: 104 of 104 []
