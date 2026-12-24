@@ -1,0 +1,52 @@
+∀r:request. ∃a:answer. 0 ≤ τ(a) − τ(r) ≤ 200 ∧ of(a) = r ∧ by(a) = server
+∀m:maintenance. ¬(∃r:request. ∃a:answer. a during m ∧ of(a) = r ∧ by(a) = server)
+∀r:request. ¬(∃m:maintenance. r during m) → ∃a:answer. 0 ≤ τ(a) − τ(r) ≤ 200 ∧ of(a) = r ∧ by(a) = server
+∀a:answer. 20 ≤ τ(a) − τ(of(a))
+∀a:answer. 0 ≤ τ(a) − τ(of(a)) ≤ 200
+∀r:request. ∀f:failure. of(f) = r → #{r2:retry | 0 ≤ τ(r2) − τ(f) ≤ 10000 ∧ of(r2) = r ∧ by(r2) = sender(r)} = 3
+∀r:request. ∀f:failure. of(f) = r → #{r2:retry | 0 ≤ τ(r2) − τ(f) ≤ 10000 ∧ of(r2) = r ∧ by(r2) = sender(r)} ≥ 1
+∀r:request. ∀f:failure. of(f) = r → ¬(∃a:answer. 0 ≤ τ(a) − τ(f) ≤ 200 ∧ of(a) = r ∧ by(a) = server)
+∀r:retry. ∀r2:retry. r ≠ r2 ∧ of(r) = of(r2) → |τ(r) − τ(r2)| ≥ 6000
+∀d:deploy. ∃a:admin. ∃a2:approval. by(a2) = a ∧ of(a2) = d
+∃X:admin. ∀d:deploy. ∃a:approval. of(a) = d ∧ by(a) = X
+∀d:deploy. #{a:admin | ∃a2:approval. by(a2) = a ∧ of(a2) = d} ≥ 2
+∀d:deploy. ∀a:admin. ∃a2:approval. by(a2) = a ∧ of(a2) = d
+#{a:admin | ∃d:deploy. ∃a2:approval. of(a2) = d ∧ by(a2) = a} ≥ 2
+#{a:admin | ¬(∃d:deploy. ∃a2:approval. of(a2) = d ∧ by(a2) = a)} = 1
+#{d:deploy | ∃a:admin. ∃a2:approval. by(a2) = a ∧ of(a2) = d} ≤ 1
+∀s:service. #{o:owner | owned(s, o)} = 1
+∀s:service. (∃t:token. owned(s, t)) → #{o:owner | owned(s, o)} = 1
+∀s:service. ∀t:token. owned(s, t)
+∀t:token. #{s:span | covers(s, t)} = 1
+¬(∃c:client. ∃r:request. ∃r2:retry. 0 ≤ τ(r2) − τ(r) ≤ 6000 ∧ of(r2) = r ∧ by(r2) = c)
+∀m:maintenance. ¬(∃s:server. ∃r:request. ∃a:answer. a during m ∧ of(a) = r ∧ by(a) = s)
+¬(∃r:request. ∃l:log. of(l) = r ∧ by(l) = server)
+∀r:request. #{l:log | of(l) = r ∧ by(l) = server} ≤ 1
+∀r:request. #{l:log | 0 ≤ τ(l) − τ(r) ≤ 200 ∧ of(l) = r ∧ by(l) = server} = 1
+∀r:request. #{l:log | 0 ≤ τ(l) − τ(r) ≤ 200 ∧ of(l) = r ∧ by(l) = server} = 1
+∀c:client. ∀r:request. #{r2:retry | of(r2) = r ∧ by(r2) = c} ≤ 2
+∀r:request. ∃a:answer. (∃m:maintenance. a during m) ∧ 0 ≤ τ(a) − τ(r) ≤ 200 ∧ of(a) = r ∧ by(a) = server
+#{r:request | ∃a:answer. (∃m:maintenance. a during m) ∧ of(a) = r ∧ by(a) = server} ≥ 2
+∀r:request. (∃t:token. owned(r, t)) → ∃l:log. of(l) = r ∧ by(l) = server
+∃X:token. ∀r:request. owned(r, X) → ∃l:log. of(l) = r ∧ by(l) = server
+∃X:request. ¬(∃a:answer. of(a) = X ∧ by(a) = server)
+∃r:request. ∃l:log. 0 ≤ τ(l) − τ(r) ≤ 200 ∧ of(l) = r ∧ by(l) = server
+∀X:maintenance. ¬(∃r:request. ∃a:answer. a during X ∧ of(a) = r ∧ by(a) = server)
+¬(∃r:request. ∃a:answer. (∃m:maintenance. a during m) ∧ of(a) = r ∧ by(a) = server)
+¬(∃a:answer. by(a) = server ∧ (∃m:maintenance. a during m))
+¬(∃r:request. (∃m:maintenance. r during m) ∧ (∃a:answer. of(a) = r ∧ by(a) = server))
+¬(∃r:request. (∃m:maintenance. r during m) ∧ (∃a:answer. of(a) = r ∧ by(a) = server))
+∀r:request. (#{l:log | of(l) = r ∧ by(l) = server} = 1 ∧ ¬(∃l2:log. ¬(0 ≤ τ(l2) − τ(r) ≤ 200) ∧ of(l2) = r ∧ by(l2) = server))
+∀r:request. (#{l:log | of(l) = r ∧ by(l) = server} = 2 ∧ ¬(∃l2:log. ¬(∃m:maintenance. l2 during m) ∧ of(l2) = r ∧ by(l2) = server))
+∃m:maintenance. #{r:request | ∃a:answer. a during m ∧ of(a) = r ∧ by(a) = server} ≥ 2
+∃X:maintenance. #{r:request | ∃a:answer. a during X ∧ of(a) = r ∧ by(a) = server} ≥ 2
+∃X:maintenance. #{r:request | r during X ∧ (∃a:answer. of(a) = r ∧ by(a) = server)} ≥ 2
+#{r:request | ∃a:answer. (∃m:maintenance. of(a) during m) ∧ of(a) = r ∧ by(a) = server} ≥ 2
+∀r:request. ¬(∃m:maintenance. r during m) → ∃a:answer. 0 ≤ τ(a) − τ(r) ≤ 200 ∧ of(a) = r ∧ by(a) = server
+∀r:request. ∃a:answer. ¬(∃m:maintenance. a during m) ∧ of(a) = r ∧ by(a) = server
+∀r:request. ∀f:failure. of(f) = r → ∃l:log. 0 ≤ τ(l) − τ(f) ≤ 10000 ∧ of(l) = r ∧ by(l) = server
+∀r:request. (∃t:token. owned(r, t)) → ∃m:maintenance. ∃l:log. l during m ∧ of(l) = r ∧ by(l) = server
+∀r:request. ∀f:failure. of(f) = r → ¬(∃m:maintenance. ∃l:log. l during m ∧ of(l) = r ∧ by(l) = server)
+∀r:request. ∀f:failure. of(f) = r → ¬(∃r2:request. 0 ≤ τ(r2) − τ(f) ≤ 10000 ∧ (∃l:log. of(l) = r2 ∧ by(l) = server))
+∀r:request. ∀f:failure. of(f) = r → ¬(∃l:log. 0 ≤ τ(l) − τ(f) ≤ 10000 ∧ of(l) = r ∧ by(l) = server)
+sentences 51 rules used 73 of 73

@@ -1,0 +1,156 @@
+ 1 true 35.0%  ok   The server must answer every request within 200 ms after the request.
+ 2 true 79.2%  ok   During every maintenance, the server must not answer any request.
+ 3 true 42.7%  ok   The server must answer every request that arrives outside every maintenance within 200 ms after the request.
+ 4 true 64.7%  ok   Every answer must be at least 20 ms after the request of the answer.
+ 5 true 43.2%  ok   Every answer must be at most 200 ms after the request of the answer.
+ 6 true 72.8%  ok   When a request fails, the sender of the request must retry the request within 10 s after the failure, exactly 3 times in that period.
+ 7 true 87.7%  ok   When a request fails, the sender of the request must retry the request at least 1 time within 10 s after the failure.
+ 8 true 92.8%  ok   When a request fails, the server must not answer the request within 200 ms after the failure.
+ 9 true 79.3%  ok   Every 2 retries of the same request must be at least 6 s apart.
+10 true 83.3%  ok   Every deploy must be approved by an admin.
+11 true 30.5%  ok   There is an admin X such that X must approve every deploy.
+12 true 62.7%  ok   Every deploy must be approved by at least 2 admins.
+13 true 74.2%  ok   Every deploy must be approved by every admin.
+14 true 13.9%  ok   At least 2 admins must approve a deploy.
+15 true 13.8%  ok   Exactly 1 admin must approve no deploy.
+16 true 89.9%  ok   At most 1 deploy must be approved by an admin.
+17 true 70.3%  ok   Every service has exactly 1 owner.
+18 true 83.2%  ok   Every service that has a token has exactly 1 owner.
+19 true 75.6%  ok   Every service has every token.
+20 true 69.3%  ok   Every token must be covered by exactly 1 span.
+21 true 76.5%  ok   No client may retry any request within 6 s after the request.
+22 true 78.7%  ok   During every maintenance, no server may answer any request.
+23 true 21.8%  ok   The server must log no request.
+24 true 53.6%  ok   The server must log every request at most 1 time.
+25 true 19.3%  ok   The server must log every request within 200 ms after the request, exactly 1 time in that period.
+26 true 19.3%  ok   The server must log every request within 200 ms after the request, exactly 1 time in that period.
+27 true 87.8%  ok   Every client must retry every request at most 2 times.
+28 true 10.7%  ok   The server must answer every request within 200 ms after the request, each answer during a maintenance.
+29 true  2.7%  ok   The server must answer at least 2 requests, each answer during a maintenance.
+30 true 86.7%  ok   The server must log every request that has a token.
+31 true 33.1%  ok   There is a token X such that the server must log every request that has X.
+32 true 45.6%  ok   There is a request X such that the server must not answer X.
+33 true 56.4%  ok   The server must log a request within 200 ms after the request.
+34 true 79.2%  ok   For every maintenance X, during X, the server must not answer any request.
+35 true 79.2%  ok   The server must not answer any request with an answer X such that X happens during any maintenance.
+36 true 79.2%  ok   No answer by the server may happen during any maintenance.
+37 true 84.8%  ok   The server must not answer any request that arrives during any maintenance.
+38 true 84.8%  ok   The server must not answer any request X such that X arrives during any maintenance.
+39 true 10.2%  ok   The server must log every request exactly 1 time in total, within 200 ms after the request.
+40 true  5.2%  ok   The server must log every request exactly 2 times in total, each log during a maintenance.
+41 true  1.9%  ok   There is a maintenance during which the server must answer at least 2 requests.
+42 true  1.9%  ok   There is a maintenance X such that during X, the server must answer at least 2 requests.
+43 true  1.7%  ok   There is a maintenance X such that the server must answer at least 2 requests that arrive during X.
+44 true  2.1%  ok   The server must answer at least 2 requests, each request arriving during a maintenance.
+45 true 42.7%  ok   The server must answer every request X such that X arrives outside every maintenance within 200 ms after the request.
+46 true 47.7%  ok   The server must answer every request with an answer X such that X happens outside every maintenance.
+47 true 82.0%  ok   When a request fails, within 10 s after the failure, the server must log the request.
+48 true 72.6%  ok   The server must log every request that has a token during a maintenance.
+49 true 97.5%  ok   When a request fails, the server must not log the request during any maintenance.
+50 true 92.7%  ok   When a request fails, the server must not log any request that arrives within 10 s after the failure.
+51 true 86.3%  ok   When a request fails, during the 10 s after the failure, the server must not log the request.
+comparisons 357000 seconds 172
+ 1 true 34.1%  ok   The server must answer every request within 200 ms after the request.
+ 2 true 79.2%  ok   During every maintenance, the server must not answer any request.
+ 3 true 42.0%  ok   The server must answer every request that arrives outside every maintenance within 200 ms after the request.
+ 4 true 65.9%  ok   Every answer must be at least 20 ms after the request of the answer.
+ 5 true 43.3%  ok   Every answer must be at most 200 ms after the request of the answer.
+ 6 true 73.4%  ok   When a request fails, the sender of the request must retry the request within 10 s after the failure, exactly 3 times in that period.
+ 7 true 87.7%  ok   When a request fails, the sender of the request must retry the request at least 1 time within 10 s after the failure.
+ 8 true 92.5%  ok   When a request fails, the server must not answer the request within 200 ms after the failure.
+ 9 true 79.5%  ok   Every 2 retries of the same request must be at least 6 s apart.
+10 true 83.5%  ok   Every deploy must be approved by an admin.
+11 true 30.4%  ok   There is an admin X such that X must approve every deploy.
+12 true 62.8%  ok   Every deploy must be approved by at least 2 admins.
+13 true 74.4%  ok   Every deploy must be approved by every admin.
+14 true 14.7%  ok   At least 2 admins must approve a deploy.
+15 true 14.2%  ok   Exactly 1 admin must approve no deploy.
+16 true 90.3%  ok   At most 1 deploy must be approved by an admin.
+17 true 70.0%  ok   Every service has exactly 1 owner.
+18 true 83.0%  ok   Every service that has a token has exactly 1 owner.
+19 true 75.0%  ok   Every service has every token.
+20 true 69.3%  ok   Every token must be covered by exactly 1 span.
+21 true 76.3%  ok   No client may retry any request within 6 s after the request.
+22 true 78.8%  ok   During every maintenance, no server may answer any request.
+23 true 22.3%  ok   The server must log no request.
+24 true 53.4%  ok   The server must log every request at most 1 time.
+25 true 19.6%  ok   The server must log every request within 200 ms after the request, exactly 1 time in that period.
+26 true 19.6%  ok   The server must log every request within 200 ms after the request, exactly 1 time in that period.
+27 true 87.8%  ok   Every client must retry every request at most 2 times.
+28 true 10.5%  ok   The server must answer every request within 200 ms after the request, each answer during a maintenance.
+29 true  2.7%  ok   The server must answer at least 2 requests, each answer during a maintenance.
+30 true 86.6%  ok   The server must log every request that has a token.
+31 true 33.2%  ok   There is a token X such that the server must log every request that has X.
+32 true 45.5%  ok   There is a request X such that the server must not answer X.
+33 true 56.4%  ok   The server must log a request within 200 ms after the request.
+34 true 79.2%  ok   For every maintenance X, during X, the server must not answer any request.
+35 true 79.2%  ok   The server must not answer any request with an answer X such that X happens during any maintenance.
+36 true 79.2%  ok   No answer by the server may happen during any maintenance.
+37 true 84.2%  ok   The server must not answer any request that arrives during any maintenance.
+38 true 84.2%  ok   The server must not answer any request X such that X arrives during any maintenance.
+39 true 10.4%  ok   The server must log every request exactly 1 time in total, within 200 ms after the request.
+40 true  5.3%  ok   The server must log every request exactly 2 times in total, each log during a maintenance.
+41 true  2.0%  ok   There is a maintenance during which the server must answer at least 2 requests.
+42 true  2.0%  ok   There is a maintenance X such that during X, the server must answer at least 2 requests.
+43 true  1.5%  ok   There is a maintenance X such that the server must answer at least 2 requests that arrive during X.
+44 true  2.1%  ok   The server must answer at least 2 requests, each request arriving during a maintenance.
+45 true 42.0%  ok   The server must answer every request X such that X arrives outside every maintenance within 200 ms after the request.
+46 true 48.0%  ok   The server must answer every request with an answer X such that X happens outside every maintenance.
+47 true 81.9%  ok   When a request fails, within 10 s after the failure, the server must log the request.
+48 true 73.1%  ok   The server must log every request that has a token during a maintenance.
+49 true 97.2%  ok   When a request fails, the server must not log the request during any maintenance.
+50 true 92.9%  ok   When a request fails, the server must not log any request that arrives within 10 s after the failure.
+51 true 86.6%  ok   When a request fails, during the 10 s after the failure, the server must not log the request.
+comparisons 357000 seconds 169
+ 1 true 34.4%  ok   The server must answer every request within 200 ms after the request.
+ 2 true 79.2%  ok   During every maintenance, the server must not answer any request.
+ 3 true 42.0%  ok   The server must answer every request that arrives outside every maintenance within 200 ms after the request.
+ 4 true 65.7%  ok   Every answer must be at least 20 ms after the request of the answer.
+ 5 true 42.0%  ok   Every answer must be at most 200 ms after the request of the answer.
+ 6 true 73.8%  ok   When a request fails, the sender of the request must retry the request within 10 s after the failure, exactly 3 times in that period.
+ 7 true 88.2%  ok   When a request fails, the sender of the request must retry the request at least 1 time within 10 s after the failure.
+ 8 true 93.1%  ok   When a request fails, the server must not answer the request within 200 ms after the failure.
+ 9 true 79.5%  ok   Every 2 retries of the same request must be at least 6 s apart.
+10 true 83.6%  ok   Every deploy must be approved by an admin.
+11 true 30.6%  ok   There is an admin X such that X must approve every deploy.
+12 true 62.8%  ok   Every deploy must be approved by at least 2 admins.
+13 true 74.6%  ok   Every deploy must be approved by every admin.
+14 true 14.5%  ok   At least 2 admins must approve a deploy.
+15 true 13.5%  ok   Exactly 1 admin must approve no deploy.
+16 true 89.8%  ok   At most 1 deploy must be approved by an admin.
+17 true 70.5%  ok   Every service has exactly 1 owner.
+18 true 83.2%  ok   Every service that has a token has exactly 1 owner.
+19 true 75.7%  ok   Every service has every token.
+20 true 69.8%  ok   Every token must be covered by exactly 1 span.
+21 true 76.5%  ok   No client may retry any request within 6 s after the request.
+22 true 79.0%  ok   During every maintenance, no server may answer any request.
+23 true 21.5%  ok   The server must log no request.
+24 true 53.2%  ok   The server must log every request at most 1 time.
+25 true 18.7%  ok   The server must log every request within 200 ms after the request, exactly 1 time in that period.
+26 true 18.7%  ok   The server must log every request within 200 ms after the request, exactly 1 time in that period.
+27 true 88.1%  ok   Every client must retry every request at most 2 times.
+28 true 10.0%  ok   The server must answer every request within 200 ms after the request, each answer during a maintenance.
+29 true  2.9%  ok   The server must answer at least 2 requests, each answer during a maintenance.
+30 true 86.9%  ok   The server must log every request that has a token.
+31 true 33.7%  ok   There is a token X such that the server must log every request that has X.
+32 true 46.3%  ok   There is a request X such that the server must not answer X.
+33 true 56.6%  ok   The server must log a request within 200 ms after the request.
+34 true 79.2%  ok   For every maintenance X, during X, the server must not answer any request.
+35 true 79.2%  ok   The server must not answer any request with an answer X such that X happens during any maintenance.
+36 true 79.2%  ok   No answer by the server may happen during any maintenance.
+37 true 84.6%  ok   The server must not answer any request that arrives during any maintenance.
+38 true 84.6%  ok   The server must not answer any request X such that X arrives during any maintenance.
+39 true 10.4%  ok   The server must log every request exactly 1 time in total, within 200 ms after the request.
+40 true  4.9%  ok   The server must log every request exactly 2 times in total, each log during a maintenance.
+41 true  2.0%  ok   There is a maintenance during which the server must answer at least 2 requests.
+42 true  2.0%  ok   There is a maintenance X such that during X, the server must answer at least 2 requests.
+43 true  1.5%  ok   There is a maintenance X such that the server must answer at least 2 requests that arrive during X.
+44 true  1.9%  ok   The server must answer at least 2 requests, each request arriving during a maintenance.
+45 true 42.0%  ok   The server must answer every request X such that X arrives outside every maintenance within 200 ms after the request.
+46 true 47.6%  ok   The server must answer every request with an answer X such that X happens outside every maintenance.
+47 true 82.1%  ok   When a request fails, within 10 s after the failure, the server must log the request.
+48 true 73.3%  ok   The server must log every request that has a token during a maintenance.
+49 true 97.5%  ok   When a request fails, the server must not log the request during any maintenance.
+50 true 93.1%  ok   When a request fails, the server must not log any request that arrives within 10 s after the failure.
+51 true 86.8%  ok   When a request fails, during the 10 s after the failure, the server must not log the request.
+comparisons 357000 seconds 174

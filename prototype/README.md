@@ -1,0 +1,46 @@
+# Prototype
+
+The throwaway prototype behind the [design draft](../docs/design-draft.md). Run every script from this folder. Scripts marked Z3 need `z3-solver` (see `requirements.txt`).
+
+## The language
+
+| File | What it does |
+| --- | --- |
+| `core.py` | Typed lambda terms, normal forms, antecedent resolution, printing |
+| `lang.py` | The grammar, version 2: 73 rules with one meaning each, labels, and the four adopted rules that refuse two readings. `pin()` in it is only a proposal |
+| `lang_v1.py` | The first version, 48 rules, kept for comparison (`features.py` uses it) |
+| `log.py` | Evaluates a claim on a small log and returns a counterexample |
+| `check.py` (Z3) | Bounded checks: consistency and trap search |
+
+## Tests and trials
+
+| Command | What it checks | Recorded output |
+| --- | --- | --- |
+| `python3 t1.py` | Accepted and refused sentences | |
+| `python3 deriv.py` | Prints one typed derivation | |
+| `python3 scope.py` | Which determiner orders change meaning under inverse scope | |
+| `python3 suite.py` | The 51 test sentences compile and use every rule | `results-sentences.txt` |
+| `python3 ambig.py 16` | Independent search for duplicate derivations, up to 16 tokens | `results-ambiguity.txt` |
+| `python3 features.py` | A feature-based restatement of the first grammar | `results-features.txt` |
+| `python3 labels_test.py` | Adopted wordings, refusals and pins | `results-labels.txt` |
+| `python3 labels_ambig.py 16` | The same search as `ambig.py`, through `labels.py` | |
+| `python3 histories.py 7000 250 SEED` (Z3) | Log checker and solver against the answer key on random histories. Use `0` in place of `250` to skip the solver | `results-histories.txt` (seeds 1, 2 and 3) |
+| `python3 mutants.py PART 4 2500` | Whether the histories expose 19 planted errors, in four parts, 0 to 3 | `results-planted-errors.txt` |
+| `python3 unclear.py` | How often the readings the key's author found unclear change the verdict | `results-unclear-readings.txt` |
+| `python3 morph.py` | Word forms accepted today, and a trial of the proposed spelling rules | |
+| `python3 check.py` (Z3) | The draft's contradiction and trap results | `results-checks.txt` |
+| `python3 labels_trap.py`, `labels_retry.py` (Z3) | The same traps in the adopted wordings | `results-labels-trap.txt` |
+| `python3 retry2.py` (Z3) | Variants of the retry rule | |
+| `python3 sorts.py` (Z3) | Small checks behind the proposed sort hierarchy | |
+
+Supporting files: `labels.py` is an alias of `lang.py` from before the rules were adopted. `worlds.py` makes the random histories, and `z3fixed.py` runs the solver on one fixed history.
+
+## The answer key
+
+`oracle.py` holds the expected answers for 33 sentences. A separate agent wrote it from `READING_RULES.md`, `HISTORY_FORMAT.md` and the sentences alone, and was told not to open the prototype. The checks for the other 18 sentences are in `suite.py`, written by hand by the prototype's author, which is weaker evidence.
+
+## Notes on the recorded output
+
+- Some lists come from Python sets, so their order can change between runs: the sample strings in `results-features.txt`, and which unused label is named near the end of `results-labels.txt`. Setting `PYTHONHASHSEED` fixes it.
+- In `results-planted-errors.txt`, the line for "outside every" was recorded with 300 histories and the others with 2,500.
+- The examples that `oracle.py` checks itself against when run directly aren't in this folder, so only its import works.
