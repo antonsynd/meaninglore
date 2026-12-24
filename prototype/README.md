@@ -7,7 +7,7 @@ The throwaway prototype behind the [design draft](../docs/design-draft.md). Run 
 | File | What it does |
 | --- | --- |
 | `core.py` | Typed lambda terms, normal forms, antecedent resolution, printing |
-| `lang.py` | The grammar, version 2: 73 rules with one meaning each, labels, and the four adopted rules that refuse two readings. `pin()` in it is only a proposal |
+| `lang.py` | The grammar, version 2: 75 rules with one meaning each, labels, and the five adopted rules that refuse two readings. `pin()` in it is only a proposal |
 | `lang_v1.py` | The first version, 48 rules, kept as it was for comparison (`features.py` uses it), without the bug fixes made in `lang.py` |
 | `log.py` | Evaluates a claim on a small log and returns a counterexample |
 | `check.py` (Z3) | Bounded checks: consistency and trap search |
@@ -19,8 +19,8 @@ The throwaway prototype behind the [design draft](../docs/design-draft.md). Run 
 | `python3 t1.py` | Accepted and refused sentences | |
 | `python3 deriv.py` | Prints one typed derivation | |
 | `python3 scope.py` | Which determiner orders change meaning under inverse scope | |
-| `python3 regress.py` | One check per bug found in the first code review. The solver checks in it run only if Z3 is installed | |
-| `python3 suite.py` | The 51 test sentences compile and use every rule | `results-sentences.txt` |
+| `python3 regress.py` | One check per bug found in the first code reviews. The solver checks in it run only if Z3 is installed | |
+| `python3 suite.py` | The 54 test sentences compile and use every rule | `results-sentences.txt` |
 | `python3 ambig.py 16` | Independent search for duplicate derivations, up to 16 tokens | `results-ambiguity.txt` |
 | `python3 features.py` | A feature-based restatement of the first grammar | `results-features.txt` |
 | `python3 labels_test.py` | Adopted wordings, refusals and pins | `results-labels.txt` |
@@ -37,10 +37,9 @@ Supporting files: `worlds.py` makes the random histories, and `z3fixed.py` runs 
 
 ## The answer key
 
-`oracle.py` holds the expected answers for 33 sentences. A separate agent wrote it from `READING_RULES.md`, `HISTORY_FORMAT.md` and the sentences alone, and was told not to open the prototype. The checks for the other 18 sentences are in `suite.py`, written by hand by the prototype's author, which is weaker evidence.
+`oracle.py` holds the expected answers for 33 sentences. A separate agent wrote it from `READING_RULES.md`, `HISTORY_FORMAT.md` and the sentences alone, and was told not to open the prototype. The checks for the other 21 sentences are in `suite.py`, written by hand by the prototype's author, which is weaker evidence.
 
 ## Notes on the recorded output
 
 - Some lists come from Python sets, so their order can change between runs: the sample strings in `results-features.txt`, and which unused label is named near the end of `results-labels.txt`. Setting `PYTHONHASHSEED` fixes it.
-- In `results-planted-errors.txt`, the line for "outside every" was recorded with 300 histories and the others with 2,500.
 - The examples that `oracle.py` checks itself against when run directly aren't in this folder, so only its import works.

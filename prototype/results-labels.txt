@@ -1,4 +1,4 @@
-rules 73 states 383 conflicts 0
+rules 75 states 413 conflicts 0
 
 [1 answer in maintenance]
    During every maintenance, the server must not answer any request. 
@@ -138,7 +138,7 @@ old wordings
 misuse
   refused When a deploy fails, within 10 s after the failure, the server must not answer any request. -- 'within' before 'must not' can sound like a deadline for stopping. Write: When a deploy fails, during the 10 s after the failure, the server
   refused The server must answer every request X within 200 ms after the request. -- the label X is never used
-  refused The server must not answer any request X such that Y arrives during any maintenance. -- the label Y is never used
+  refused The server must not answer any request X such that Y arrives during any maintenance. -- the label X is never used
   refused There is a maintenance X such that the server must answer at least 2 requests during X. -- unexpected 'X' (label); allowed here: a
   refused No answer X by the server may happen during any maintenance. -- the label X is never used
   refused The server must not answer any request with a log X such that X happens during any maintenance. -- the action here is 'answer', not 'log'

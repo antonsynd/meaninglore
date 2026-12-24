@@ -21,7 +21,9 @@ def ev(t,W,g):
 def term(t,W,g):
     if t[0]=='v': return g[t[1]]
     if t[0]=='name': return {'id':t[1]}
-    i=term(t[2],W,g)[t[1]]
+    o=term(t[2],W,g)
+    if t[1] in('start','end'): return {'id':(t[1],o['id']),'t':o['t' if t[1]=='start' else 'end']}
+    i=o[t[1]]
     return W['@'].get(i,{'id':i})
 def cex(t,W,g={}):
     """walk the leading universals to the first failing binding"""

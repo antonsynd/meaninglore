@@ -10,8 +10,8 @@
 10 161 duplicates 0
 11 222 duplicates 0
 12 359 duplicates 0
-13 647 duplicates 0
-14 1029 duplicates 0
-15 1596 duplicates 0
-16 2657 duplicates 0
-total derivations 6830
+13 649 duplicates 0
+14 1041 duplicates 0
+15 1625 duplicates 0
+16 2708 duplicates 0
+total derivations 6924

@@ -48,6 +48,7 @@ class World:
         if t[0]=='fun':
             out=[]
             for c,o in s.term(t[2],g):
+                if t[1] in('start','end'): out.append((c,{'id':(t[1],o['id']),'t':o['t' if t[1]=='start' else 'end']}));continue
                 to,v=o[t[1]]
                 for j,x in enumerate(to): out.append((z3.And(c,v==j),x))
             return out

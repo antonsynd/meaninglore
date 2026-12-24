@@ -26,6 +26,9 @@ X=[
 ("When a request fails, the server must not log the request during any maintenance.",lambda W:not any(am(W,l) for r in R(W) if fl(W,r) for l in L(W,r))),
 ("When a request fails, the server must not log any request that arrives within 10 s after the failure.",lambda W:not any(ot(f,q,10000) and L(W,q) for r in R(W) for f in fl(W,r) for q in R(W))),
 ("When a request fails, during the 10 s after the failure, the server must not log the request.",lambda W:not any(ot(f,l,10000) for r in R(W) for f in fl(W,r) for l in L(W,r))),
+("There is a maintenance X such that the server must not answer any request that arrives within 200 ms after the end of X.",lambda W:any(not any(0<=r['t']-m['end']<=200 and A(W,r) for r in R(W)) for m in W['maintenance'])),
+("There is a maintenance X such that the server must not answer any request that arrives within 200 ms after the start of X.",lambda W:any(not any(ot(m,r) and A(W,r) for r in R(W)) for m in W['maintenance'])),
+("During every maintenance, the server must log every request with a log X such that X happens within 100 ms after the start of the maintenance.",lambda W:all(any(inm(l,m) and ot(m,l,100) for l in L(W,r)) for m in W['maintenance'] for r in R(W))),
 ]
 S=[
 "The server must answer every request within 200 ms after the request.",

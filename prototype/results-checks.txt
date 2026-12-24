@@ -1,4 +1,4 @@
-LR(1) states 383 conflicts 0 rules 73
+LR(1) states 413 conflicts 0 rules 75
 The server must answer every request within 200 ms after the request. 
     ∀r:request. ∃a:answer. 0 ≤ τ(a) − τ(r) ≤ 200 ∧ of(a) = r ∧ by(a) = server
 During every maintenance, the server must not answer any request. 

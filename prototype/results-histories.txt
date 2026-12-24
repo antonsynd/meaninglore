@@ -49,7 +49,10 @@
 49 true 97.5%  ok   When a request fails, the server must not log the request during any maintenance.
 50 true 92.7%  ok   When a request fails, the server must not log any request that arrives within 10 s after the failure.
 51 true 86.3%  ok   When a request fails, during the 10 s after the failure, the server must not log the request.
-comparisons 357000 seconds 172
+52 true 60.6%  ok   There is a maintenance X such that the server must not answer any request that arrives within 200 ms after the end of X.
+53 true 57.8%  ok   There is a maintenance X such that the server must not answer any request that arrives within 200 ms after the start of X.
+54 true 37.4%  ok   During every maintenance, the server must log every request with a log X such that X happens within 100 ms after the start of the maintenance.
+comparisons 378000 seconds 38
  1 true 34.1%  ok   The server must answer every request within 200 ms after the request.
  2 true 79.2%  ok   During every maintenance, the server must not answer any request.
  3 true 42.0%  ok   The server must answer every request that arrives outside every maintenance within 200 ms after the request.
@@ -101,7 +104,10 @@ comparisons 357000 seconds 172
 49 true 97.2%  ok   When a request fails, the server must not log the request during any maintenance.
 50 true 92.9%  ok   When a request fails, the server must not log any request that arrives within 10 s after the failure.
 51 true 86.6%  ok   When a request fails, during the 10 s after the failure, the server must not log the request.
-comparisons 357000 seconds 169
+52 true 61.7%  ok   There is a maintenance X such that the server must not answer any request that arrives within 200 ms after the end of X.
+53 true 59.0%  ok   There is a maintenance X such that the server must not answer any request that arrives within 200 ms after the start of X.
+54 true 36.8%  ok   During every maintenance, the server must log every request with a log X such that X happens within 100 ms after the start of the maintenance.
+comparisons 378000 seconds 32
  1 true 34.4%  ok   The server must answer every request within 200 ms after the request.
  2 true 79.2%  ok   During every maintenance, the server must not answer any request.
  3 true 42.0%  ok   The server must answer every request that arrives outside every maintenance within 200 ms after the request.
@@ -153,4 +159,7 @@ comparisons 357000 seconds 169
 49 true 97.5%  ok   When a request fails, the server must not log the request during any maintenance.
 50 true 93.1%  ok   When a request fails, the server must not log any request that arrives within 10 s after the failure.
 51 true 86.8%  ok   When a request fails, during the 10 s after the failure, the server must not log the request.
-comparisons 357000 seconds 174
+52 true 60.5%  ok   There is a maintenance X such that the server must not answer any request that arrives within 200 ms after the end of X.
+53 true 57.9%  ok   There is a maintenance X such that the server must not answer any request that arrives within 200 ms after the start of X.
+54 true 37.6%  ok   During every maintenance, the server must log every request with a log X such that X happens within 100 ms after the start of the maintenance.
+comparisons 378000 seconds 40

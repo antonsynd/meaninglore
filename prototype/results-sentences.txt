@@ -49,4 +49,7 @@
 ∀r:request. ∀f:failure. of(f) = r → ¬(∃m:maintenance. ∃l:log. l during m ∧ of(l) = r ∧ by(l) = server)
 ∀r:request. ∀f:failure. of(f) = r → ¬(∃r2:request. 0 ≤ τ(r2) − τ(f) ≤ 10000 ∧ (∃l:log. of(l) = r2 ∧ by(l) = server))
 ∀r:request. ∀f:failure. of(f) = r → ¬(∃l:log. 0 ≤ τ(l) − τ(f) ≤ 10000 ∧ of(l) = r ∧ by(l) = server)
-sentences 51 rules used 73 of 73
+∃X:maintenance. ¬(∃r:request. 0 ≤ τ(r) − τ(end(X)) ≤ 200 ∧ (∃a:answer. of(a) = r ∧ by(a) = server))
+∃X:maintenance. ¬(∃r:request. 0 ≤ τ(r) − τ(start(X)) ≤ 200 ∧ (∃a:answer. of(a) = r ∧ by(a) = server))
+∀m:maintenance. ∀r:request. ∃l:log. l during m ∧ 0 ≤ τ(l) − τ(start(m)) ≤ 100 ∧ of(l) = r ∧ by(l) = server
+sentences 54 rules used 75 of 75
