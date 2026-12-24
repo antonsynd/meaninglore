@@ -1,5 +1,4 @@
 """Random small histories, with times drawn near the limits the sentences mention."""
-import random
 OFF=[-5000,-200,-1,0,1,19,20,21,199,200,201,5999,6000,6001,9999,10000,10001,12000]
 def make(rng):
     W={}

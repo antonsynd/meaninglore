@@ -1,5 +1,5 @@
 """Checks behind the draft's sort-hierarchy proposal. Not part of the prototype's parser."""
-import z3, itertools
+import z3
 from lang import compile_, pretty
 print('--- does the parser check what a verb applies to?')
 for s in ["The server must answer every deploy within 200 ms after the deploy.","Every dog must be an animal."]:

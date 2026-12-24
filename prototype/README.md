@@ -8,7 +8,7 @@ The throwaway prototype behind the [design draft](../docs/design-draft.md). Run 
 | --- | --- |
 | `core.py` | Typed lambda terms, normal forms, antecedent resolution, printing |
 | `lang.py` | The grammar, version 3: 101 rules with one meaning each, labels, the four adopted rules that refuse two readings, facts that last and the lines of a story file. `pin()` in it is only a proposal |
-| `lang_v1.py` | The first version, 48 rules, kept for comparison (`features.py` uses it) |
+| `lang_v1.py` | The first version, 48 rules, kept as it was for comparison (`features.py` uses it), without the bug fixes made in `lang.py` |
 | `log.py` | Evaluates a claim on a small log and returns a counterexample |
 | `facts.py` | Reads a story file and reports gaps, contradictions and broken rules. With `--at 6` it lists what's true at the end of scene 6 |
 | `stories/` | A riddle example four ways and an account that locks, all made up |
@@ -21,11 +21,11 @@ The throwaway prototype behind the [design draft](../docs/design-draft.md). Run 
 | `python3 t1.py` | Accepted and refused sentences | |
 | `python3 deriv.py` | Prints one typed derivation | |
 | `python3 scope.py` | Which determiner orders change meaning under inverse scope | |
+| `python3 regress.py` | One check per bug found in the first code review. The solver checks in it run only if Z3 is installed | |
 | `python3 suite.py` | The 54 test sentences compile. It also lists the rules they don't use, which are the ones for stories | `results-sentences.txt` |
 | `python3 ambig.py 14` | Independent search for duplicate derivations, up to 14 tokens | `results-ambiguity.txt` |
 | `python3 features.py` | A feature-based restatement of the first grammar | `results-features.txt` |
 | `python3 labels_test.py` | Adopted wordings, refusals and pins | `results-labels.txt` |
-| `python3 labels_ambig.py 14` | The same search as `ambig.py`, through `labels.py` | |
 | `python3 histories.py 6000 200 SEED` (Z3) | Log checker and solver against the answer key on random histories. Use `0` in place of `200` to skip the solver | `results-histories.txt` (seeds 1, 2 and 3) |
 | `python3 mutants.py PART 4 700` | Whether the histories expose 19 planted errors, in four parts, 0 to 3 | `results-planted-errors.txt` |
 | `python3 facts.py stories/NAME.story` | Reports for each example story | `results-story-examples.txt` |
@@ -39,7 +39,7 @@ The throwaway prototype behind the [design draft](../docs/design-draft.md). Run 
 | `python3 retry2.py` (Z3) | Variants of the retry rule | |
 | `python3 sorts.py` (Z3) | Small checks behind the proposed sort hierarchy | |
 
-Supporting files: `labels.py` is an alias of `lang.py` from before the rules were adopted. `worlds.py` makes the random histories, and `z3fixed.py` runs the solver on one fixed history.
+Supporting files: `worlds.py` makes the random histories, and `z3fixed.py` runs the solver on one fixed history.
 
 ## The answer keys
 

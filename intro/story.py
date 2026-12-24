@@ -1,11 +1,11 @@
 """Runs behind the "101" intro page. Uses an unmodified copy of ../prototype (path in argv[1]); only the word list is swapped.
 Usage: python3 story.py ../prototype > results.txt   (needs z3-solver)"""
 import sys, json; sys.path.insert(0,sys.argv[1])
-import lang, check, log, z3
+import check
 from lang import LEX, PLUR, EVN, UN, compile_, pretty, Err
 from log import cex, world
 # ---- extra vocabulary: story, club. Grammar and meaning rules are untouched.
-LEX['nouns'].update(character='thing',town='thing',ruler='thing',guard='thing',gate='thing',officer='thing',scene='thing',
+LEX['nouns'].update(character='thing',town='thing',ruler='thing',guard='thing',gate='thing',officer='thing',chapter='thing',
                     secret='event',change='event',expense='event')
 LEX['verbs'].update({
  'visit':('visits','visited','visit','by','of'),'reveal':('reveals','revealed','revelation','by','of'),
@@ -13,10 +13,10 @@ LEX['verbs'].update({
  'watch':('watches','watched','watch','by','of'),'die':('dies',None,'death','of',None)})
 EVN.update(v[2] for v in LEX['verbs'].values())
 PLUR.update(officers='officer',secrets='secret',guards='guard',towns='town',characters='character',rulers='ruler',revelations='revelation',mentions='mention')
-UN.update(scene=1,scenes=1)
+UN.update(scene=1,scenes=1)   # "scene" is a unit of time here; "chapter" stands for the thing that explains a change
+LEX['roles'].update(secret={},change={},expense={},visit={'by':('character',),'of':('town',)},revelation={'by':('character',),'of':('secret',)},
+ mention={'by':('character',),'of':('revelation',)},explanation={'by':('chapter',),'of':('change',)},watch={'by':('guard',),'of':('gate',)},death={'of':('character',)})
 LEX['control'].update(secret='env',death='env',change='env',visit='sys',revelation='sys',mention='sys')
-UN_NOUN=LEX['nouns'].pop('scene')   # "scene" is a unit of time here; "chapter" stands for the thing that explains a change
-LEX['nouns']['chapter']='thing'
 def run(s,W=None):
     try: f=compile_(s)
     except (Err,AssertionError,TypeError) as e: return 'REFUSED: %s'%e
@@ -77,13 +77,7 @@ if __name__=='__main__':
       "Every request must be answered by the server quickly.","No secret may be revealed by a character.","A character must reveal every secret.",
       "Every town had exactly 1 ruler."]: print(s,'\n   ',run(s))
     # ---- solver
-    class W2(check.World):
-        def __init__(s,sizes,tag):
-            super().__init__(sizes,tag)
-            for so in('character',):
-                for o in s.obj.get(so,[]): s.wf['env'].append(o['p'])
-    check.World=W2
-    check.ROLE.update(secret={},revelation={'by':'character','of':'secret'})
+    check.PRESENT.add('character')
     say('software: N retries in 10 s, G s apart. 1 = one failure is a trap')
     out={}
     for n in range(1,5):

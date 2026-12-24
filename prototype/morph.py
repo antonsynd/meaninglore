@@ -1,6 +1,6 @@
 """Word forms: what the prototype accepts, and a test of the proposed 'one lemma plus fixed rules' lexicon."""
-import re, lang
-from lang import compile_, LEX, PLUR, ACT, NT, EVN
+import re
+from lang import compile_, LEX, PLUR, ACT
 def t(s):
     try: compile_(s); return 'accepted'
     except Exception as e: return 'REFUSED: '+str(e)[:110]

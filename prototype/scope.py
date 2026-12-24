@@ -1,6 +1,5 @@
 # For subject Q1, object Q2 (and optional not): compare surface scope with the other orders over all relations on 3x3
 import itertools
-from fractions import Fraction
 N=3
 QS={'every':lambda S,n:len(S)==n,'a':lambda S,n:len(S)>=1,'no':lambda S,n:len(S)==0,'exactly 1':lambda S,n:len(S)==1,'at least 2':lambda S,n:len(S)>=2,'at most 1':lambda S,n:len(S)<=1}
 def rels(a,b):

@@ -16,8 +16,7 @@ def seq(r,n):
     if len(r)==1: return gen(r[0],n)
     out=[]
     for k in range(0,n+1):
-        if r[0]==r[-1] and k==n and r[0] in NT and len(r)==1: continue
-        a=gen(r[0],k) if not(r[0] in('AS','ASN') and False) else []
+        a=gen(r[0],k)
         if a:
             b=seq(r[1:],n-k); out+=[x+y for x in a for y in b]
     return out

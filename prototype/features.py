@@ -1,52 +1,13 @@
 """Does a feature-based (GPSG/HPSG-style) statement of the grammar keep the one-parse guarantee?
 Schemas with a finite feature are expanded to a plain CFG, then compared with the hand-written 48 rules."""
 import lang_v1 as lang
+from lang import lr1
 from collections import Counter
 from functools import lru_cache
 import sys
 sys.setrecursionlimit(100000)
 def conflicts(R):
-    NT={l for l,_ in R}
-    first={n:set() for n in NT};nul=set();ch=True
-    while ch:
-        ch=False
-        for l,r in R:
-            ok=True
-            for s in r:
-                f=first[s] if s in NT else {s}
-                if not f<=first[l]: first[l]|=f;ch=True
-                if s not in nul: ok=False;break
-            if ok and l not in nul: nul.add(l);ch=True
-    def fst(seq,la):
-        o=set()
-        for s in seq:
-            o|=first[s] if s in NT else {s}
-            if s not in nul: return o
-        return o|{la}
-    by={}
-    for j,(l,_) in enumerate(R): by.setdefault(l,[]).append(j)
-    def clos(I):
-        I=set(I);st=list(I)
-        while st:
-            i,d,la=st.pop();r=R[i][1]
-            if d<len(r) and r[d] in NT:
-                for b in fst(r[d+1:],la):
-                    for j in by[r[d]]:
-                        if (j,0,b) not in I: I.add((j,0,b));st.append((j,0,b))
-        return frozenset(I)
-    s0=clos([(0,0,'$')]);S={s0};todo=[s0];bad=set()
-    while todo:
-        I=todo.pop();mv={};red={}
-        for i,d,la in I:
-            r=R[i][1]
-            if d<len(r): mv.setdefault(r[d],[]).append((i,d+1,la))
-            else: red.setdefault(la,set()).add(i)
-        for la,rs in red.items():
-            if len(rs)>1 or la in mv: bad.add((la,tuple(sorted(R[i] and (R[i][0],R[i][1]) for i in rs)),la in mv))
-        for k in mv.values():
-            J=clos(k)
-            if J not in S: S.add(J);todo.append(J)
-    return bad,len(S)
+    _,_,conf,states=lr1([(l,r,None) for l,r in R]); return conf,states
 def strings(R,n):
     NT={l for l,_ in R}
     @lru_cache(None)
@@ -67,7 +28,6 @@ def strings(R,n):
 ORIG=[(l,tuple(r)) for l,r,_ in lang.G]
 # x: which determiners the context licenses. full = any order; low = no 'every'; neg = under negation
 def schemas(strict=True,extra=()):
-    lic={'every':'full','a':'full low','NUM':'full low','no':'full low','any':'neg'}
     S=[ # (template lhs, rhs, list of feature values)
      ('S','C .',['']),('C','M',['']),('C','when a n vi3 , M',['']),('C','thereis a n label suchthat M',['']),
      ('C','every2 npl ofsame n must be cmp DUR apart',['']),

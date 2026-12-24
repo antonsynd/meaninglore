@@ -54,7 +54,7 @@ if __name__=='__main__':
     refused('scenes out of order','SCENES\n3 the king dies\n1 the thief dies\n','comes after')
     refused('unknown word','SCENES\n1 the king sings\n','not in the language')
     refused('wrong preposition','SCENES\n1 the king gives the crown from the thief\n',"goes with 'to'")
-    refused('adopted rule 4 still holds','RULES\nWhen a character dies, within 12 scenes after the death, the character must not enter any room.\n','deadline')
+    refused('adopted rule 4 still holds','RULES\nWhen a character dies, within 12 scenes after the death, the character must not enter any room.\nSCENES\n1 the king dies\n','deadline')
     refused('a starting fact as a rule','RULES\nAt the start, the king holds the crown.\n','not a claim')
     refused('negative start','START\nAt the start, the king does not hold the crown.\n','leave this out')
     rng=random.Random(1)

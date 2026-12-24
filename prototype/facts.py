@@ -15,7 +15,7 @@ def restore():
 class Story:
     def __init__(s,text):
         s.kind={};s.members={};s.facts={};s.verbs={};s.start=[];s.rules=[];s.lines=[];s.unit='scene'
-        for k in('nouns','verbs','rels','passrel','funs','control'): lang.LEX[k].clear()
+        for k in('nouns','verbs','rels','passrel','funs','control','roles'): lang.LEX[k].clear()
         lang.LEX['unique'].clear();lang.PLUR.clear();lang.EVN.clear()
         for k in('facts','factbase','factneg','prep'): lang.LEX[k].clear()
         lang.LEX['adj'].clear()
@@ -88,6 +88,7 @@ class Story:
         if len({p for p,_ in part})<len(part): raise Err('give each participant its own name, like teller (character)')
         roles=['of'] if len(part)==1 else ['by','of','to'][:len(part)]
         lang.LEX['verbs'][b]=(v3,None if pp=='-' else pp,n,'by' if len(part)>1 else 'of','of' if len(part)>1 else None); lang.EVN.add(n)
+        lang.LEX['roles'][n]={r:(k,) for (_,k),r in zip(part,roles)}
         s.verbs[b]=dict(noun=n,v3=v3,part={p:r for (p,_),r in zip(part,roles)},kinds={r:k for (_,k),r in zip(part,roles)},needs=[],starts=[],ends=[]); return s.verbs[b]
     def effect(s,ev,what,ph):
         if ev is None: raise Err("'%s' has to come under an event"%what)
