@@ -1,6 +1,6 @@
 """Bounded checking with Z3, and evaluation over a concrete log."""
 from lang import *
-import z3
+import itertools, z3
 CONTROL=LEX['control']
 ROLE=LEX['roles']   # event sort -> {role: the sorts that can fill it}
 def roles_in(rules): # the declared roles, widened by what the rules say, so "answer every deploy" lets an answer be of a deploy
@@ -63,7 +63,7 @@ class World:
             if t[1]=='ex': return z3.Or([z3.And(p,b) for p,b in bs])
             n=z3.Sum([z3.If(z3.And(p,b),1,0) for p,b in bs]);m=t[1][1]
             return {'=':n==m,'<=':n<=m,'>=':n>=m}[t[1][0]]
-        two=lambda a,b,f:z3.Or([z3.And(c,d,f(x,y)) for c,x in s.term(a,g) for d,y in s.term(b,g)])
+        two=lambda a,b,f:z3.Or([z3.And(c,d,f(x,y)) for (c,x),(d,y) in itertools.product(s.term(a,g),s.term(b,g))])
         if k=='eq': return two(t[1],t[2],lambda x,y:x['id']==y['id'])
         if k=='neq': return two(t[1],t[2],lambda x,y:x['id']!=y['id'])
         if k=='win': return two(t[3],t[4],lambda x,y:z3.And(t[1]<=x['t']-y['t'],True if t[2] is None else x['t']-y['t']<=t[2]))
