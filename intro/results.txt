@@ -1,0 +1,105 @@
+
+== story rules, compiled
+When a character dies, the character must not visit any town within 12 scenes after the death. 
+    ∀c:character. ∀d:death. of(d) = c → ¬(∃t:town. ∃v:visit. 0 ≤ τ(v) − τ(d) ≤ 12 ∧ of(v) = t ∧ by(v) = c)
+Every secret must be revealed by a character. 
+    ∀s:secret. ∃c:character. ∃r:revelation. by(r) = c ∧ of(r) = s
+Every mention must be at least 1 scene after the revelation of the mention. 
+    ∀m:mention. 1 ≤ τ(m) − τ(of(m))
+
+== story as written
+breaks at ['Oren', 'd1'] | When a character dies, the character must not visit any town within 12 scenes after the death.
+breaks at ['letter'] | Every secret must be revealed by a character.
+breaks at ['m1'] | Every mention must be at least 1 scene after the revelation of the mention.
+
+== story repaired: death in 11, mention in 9, letter opened in 12
+holds | When a character dies, the character must not visit any town within 12 scenes after the death.
+holds | Every secret must be revealed by a character.
+holds | Every mention must be at least 1 scene after the revelation of the mention.
+
+== all 288 settings of the page controls; 1 = breaks
+{"dead": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0], "know": [1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0], "pay": [1, 0]} mismatches 0
+
+== two readings
+A guard must watch every gate. 
+    REFUSED: unexpected 'a' (a); allowed here: cmp, during, every, every2, forevery, label, no, the, thereis, when 
+    Ana north, Bo south: REFUSED: unexpected 'a' (a); allowed here: cmp, during, every, every2, forevery, label, no, the, thereis, when
+Every gate must be watched by a guard. 
+    ∀g:gate. ∃g2:guard. ∃w:watch. by(w) = g2 ∧ of(w) = g 
+    Ana north, Bo south: holds
+There is a guard X such that X must watch every gate. 
+    ∃X:guard. ∀g:gate. ∃w:watch. of(w) = g ∧ by(w) = X 
+    Ana north, Bo south: breaks at []
+
+== one sentence shape, three subjects
+breaks at ['letter'] | Every secret must be revealed by a character.
+breaks at ['r2'] | Every request must be answered by the server.
+breaks at ['banner'] | Every expense must be approved by at least 2 officers.
+
+== false alarm: rule passes to an heir in scene 7, but "has" is timeless
+∀t:town. #{r:ruler | owned(t, r)} = 1 | breaks at ['Saltmere']
+
+== missed hole: Vale tells Mira in scene 8; Tomas, who was not there, uses it in scene 9
+holds
+
+== change with a recorded cause
+∀c:change. ∃c2:chapter. ∃e:explanation. by(e) = c2 ∧ of(e) = c | breaks at ['mill rebuilt']
+explained by something recorded five scenes later: holds
+
+== passes for nothing: a story with no secrets
+holds
+
+== letter of the rule: dead Oren writes a letter instead of visiting
+holds
+
+== refused or accepted?
+Oren must not visit any town within 12 scenes after the death. 
+    REFUSED: 'Oren' is not in the language or the world file
+No character may visit any town after the death. 
+    REFUSED: unexpected 'after' (after); allowed here: ., during, label, that, with, within
+When a character dies, the character must not visit any town after the death. 
+    REFUSED: unexpected 'after' (after); allowed here: ., during, label, that, with, within
+When a character dies, the character must not visit any town. 
+    REFUSED: a When-claim needs a time phrase
+No character may mention any secret before the revelation. 
+    REFUSED: 'before' is not in the language or the world file
+Every town must be ruled by a ruler because the queen dies. 
+    REFUSED: 'ruled' is not in the language or the world file
+Mira knows the secret. 
+    REFUSED: 'Mira' is not in the language or the world file
+Every character must know the secret. 
+    REFUSED: 'know' is not in the language or the world file
+Secrets are revealed. 
+    REFUSED: 'are' is not in the language or the world file
+Secrets must be revealed by a character. 
+    REFUSED: unexpected 'secret' (npl); allowed here: cmp, during, every, every2, forevery, label, no, the, thereis, when
+The character must reveal every secret. 
+    REFUSED: 'the character' has no antecedents here
+Every secret should be revealed by a character. 
+    REFUSED: 'should' is not in the language or the world file
+Every secret must be revealed soon. 
+    REFUSED: 'soon' is not in the language or the world file
+Every town must be visited by a character in scene 7. 
+    REFUSED: 'in' is not in the language or the world file
+When a character dies, it must not visit any town within 12 scenes after the death. 
+    REFUSED: 'it' is not in the language or the world file
+Every character must visit every secret. 
+    ∀c:character. ∀s:secret. ∃v:visit. of(v) = s ∧ by(v) = c
+Every request must be answered by the server quickly. 
+    REFUSED: 'quickly' is not in the language or the world file
+No secret may be revealed by a character. 
+    REFUSED: unexpected 'be' (be); allowed here: vt
+A character must reveal every secret. 
+    REFUSED: unexpected 'a' (a); allowed here: cmp, during, every, every2, forevery, label, no, the, thereis, when
+Every town had exactly 1 ruler. 
+    REFUSED: 'had' is not in the language or the world file
+
+== software: N retries in 10 s, G s apart. 1 = one failure is a trap
+{'plain': 'sat', 'trap': 'sat', 'env': ['request at 0', 'failure at 0'], 'core': [0, 1]}
+{"1": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "2": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "3": [0, 0, 0, 0, 0, 1, 1, 1, 1, 1], "4": [0, 0, 0, 1, 1, 1, 1, 1, 1, 1]} plain consistency passes in all 40
+
+== the same search on two story rules
+∀s:secret. ∃c:character. ∃r:revelation. 0 ≤ τ(r) − τ(s) ≤ 3 ∧ by(r) = c ∧ of(r) = s 
+ ¬(∃c:character. ∃s:secret. ∃r:revelation. 0 ≤ τ(r) − τ(s) ≤ 5 ∧ of(r) = s ∧ by(r) = c)
+{'plain': 'sat', 'trap': 'sat', 'env': ['secret at 0'], 'core': [0, 1]}
+with 2 scenes: {'plain': 'sat', 'trap': 'unsat', 'env': None, 'core': None}

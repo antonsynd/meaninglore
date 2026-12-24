@@ -1,0 +1,153 @@
+rules 75 states 413 conflicts 0
+
+[1 answer in maintenance]
+   During every maintenance, the server must not answer any request. 
+        ∀m:maintenance. ¬(∃r:request. ∃a:answer. a during m ∧ of(a) = r ∧ by(a) = server)
+   For every maintenance X, during X, the server must not answer any request. 
+        ∀X:maintenance. ¬(∃r:request. ∃a:answer. a during X ∧ of(a) = r ∧ by(a) = server)
+   The server must not answer any request with an answer X such that X happens during any maintenance. 
+        ¬(∃r:request. ∃a:answer. (∃m:maintenance. a during m) ∧ of(a) = r ∧ by(a) = server)
+   No answer by the server may happen during any maintenance. 
+        ¬(∃a:answer. by(a) = server ∧ (∃m:maintenance. a during m))
+   same formula: [True, True, False, False]
+
+[1 request in maintenance]
+   The server must not answer any request that arrives during any maintenance. 
+        ¬(∃r:request. (∃m:maintenance. r during m) ∧ (∃a:answer. of(a) = r ∧ by(a) = server))
+   The server must not answer any request X such that X arrives during any maintenance. 
+        ¬(∃r:request. (∃m:maintenance. r during m) ∧ (∃a:answer. of(a) = r ∧ by(a) = server))
+   same formula: [True, True]
+
+[2 count in the window]
+   The server must log every request within 200 ms after the request, exactly 1 time in that period. 
+        ∀r:request. #{l:log | 0 ≤ τ(l) − τ(r) ≤ 200 ∧ of(l) = r ∧ by(l) = server} = 1
+   same formula: [True]
+
+[2 count of all]
+   The server must log every request exactly 1 time in total, within 200 ms after the request. 
+        ∀r:request. (#{l:log | of(l) = r ∧ by(l) = server} = 1 ∧ ¬(∃l2:log. ¬(0 ≤ τ(l2) − τ(r) ≤ 200) ∧ of(l2) = r ∧ by(l2) = server))
+   same formula: [True]
+
+[3 any, answers]
+   The server must answer at least 2 requests, each answer during a maintenance. 
+        #{r:request | ∃a:answer. (∃m:maintenance. a during m) ∧ of(a) = r ∧ by(a) = server} ≥ 2
+   same formula: [True]
+
+[3 one, answers]
+   There is a maintenance during which the server must answer at least 2 requests. 
+        ∃m:maintenance. #{r:request | ∃a:answer. a during m ∧ of(a) = r ∧ by(a) = server} ≥ 2
+   There is a maintenance X such that during X, the server must answer at least 2 requests. 
+        ∃X:maintenance. #{r:request | ∃a:answer. a during X ∧ of(a) = r ∧ by(a) = server} ≥ 2
+   same formula: [True, True]
+
+[3 any, requests]
+   The server must answer at least 2 requests, each request arriving during a maintenance. 
+        #{r:request | ∃a:answer. (∃m:maintenance. of(a) during m) ∧ of(a) = r ∧ by(a) = server} ≥ 2
+   same formula: [True]
+
+[3 one, requests]
+   There is a maintenance X such that the server must answer at least 2 requests that arrive during X. 
+        ∃X:maintenance. #{r:request | r during X ∧ (∃a:answer. of(a) = r ∧ by(a) = server)} ≥ 2
+   There is a maintenance X such that the server must answer at least 2 requests Y such that Y arrive during X. 
+        ∃X:maintenance. #{r:request | r during X ∧ (∃a:answer. of(a) = r ∧ by(a) = server)} ≥ 2
+   same formula: [True, True]
+
+[outside, request]
+   The server must answer every request that arrives outside every maintenance within 200 ms after the request. 
+        ∀r:request. ¬(∃m:maintenance. r during m) → ∃a:answer. 0 ≤ τ(a) − τ(r) ≤ 200 ∧ of(a) = r ∧ by(a) = server
+   The server must answer every request X such that X arrives outside every maintenance within 200 ms after the request. 
+        ∀r:request. ¬(∃m:maintenance. r during m) → ∃a:answer. 0 ≤ τ(a) − τ(r) ≤ 200 ∧ of(a) = r ∧ by(a) = server
+   same formula: [True, True]
+
+[outside, answer]
+   The server must answer every request with an answer X such that X happens outside every maintenance. 
+        ∀r:request. ∃a:answer. ¬(∃m:maintenance. a during m) ∧ of(a) = r ∧ by(a) = server
+   same formula: [True]
+
+[2 logs, all in maintenance]
+   The server must log every request exactly 2 times in total, each log during a maintenance. 
+        ∀r:request. (#{l:log | of(l) = r ∧ by(l) = server} = 2 ∧ ¬(∃l2:log. ¬(∃m:maintenance. l2 during m) ∧ of(l2) = r ∧ by(l2) = server))
+   same formula: [True]
+
+[at most 2 in total]
+   The server must log every request at most 2 times in total, within 200 ms after the request. 
+        ∀r:request. (#{l:log | of(l) = r ∧ by(l) = server} ≤ 2 ∧ ¬(∃l2:log. ¬(0 ≤ τ(l2) − τ(r) ≤ 200) ∧ of(l2) = r ∧ by(l2) = server))
+   same formula: [True]
+
+sparse set done, readings differ in: {'1 answer in maintenance / 1 request in maintenance': 0.1173, '2 count in the window / 2 count of all': 0.1014, '3 any, answers / 3 one, answers': 0.0004, '3 any, requests / 3 one, requests': 0.00055, 'outside, request / outside, answer': 0.28215}
+
+40000 random histories x 19 sentences; wrong verdicts: 0 {}
+reading true in (share): {'1 answer in maintenance': 0.7, '1 request in maintenance': 0.797, '2 count in the window': 0.132, '2 count of all': 0.053, '3 any, answers': 0.047, '3 one, answers': 0.033, '3 any, requests': 0.032, '3 one, requests': 0.022, 'outside, request': 0.475, 'outside, answer': 0.432, '2 logs, all in maintenance': 0.006, 'at most 2 in total': 0.395}
+readings differ in: {'1 answer in maintenance / 1 request in maintenance': 0.2252, '2 count in the window / 2 count of all': 0.07925, '3 any, answers / 3 one, answers': 0.01445, '3 any, requests / 3 one, requests': 0.00955, 'outside, request / outside, answer': 0.19675}
+
+old wordings
+  refused: The server must not answer any request during any maintenance. 
+     'during any maintenance' can describe the request or the answer.
+      [during -> answer] During every maintenance, the server must not answer any request.  ok
+      [during -> request] The server must not answer any request that arrives during any maintenance.  ok
+  refused: The server must log every request within 200 ms after the request exactly 1 time. 
+     the count can cover only the time limit, or everything.
+      [count -> in the time limit] The server must log every request within 200 ms after the request, exactly 1 time in that period.  ok
+      [count -> all] The server must log every request exactly 1 time in total, within 200 ms after the request.  ok
+  refused: The server must answer at least 2 requests during a maintenance. 
+     'during a maintenance' can describe the request or the answer, and can mean one maintenance or several.
+      [during -> answer, maintenance: any] The server must answer at least 2 requests, each answer during a maintenance.  ok
+      [during -> answer, maintenance: one] There is a maintenance during which the server must answer at least 2 requests.  ok
+      [during -> request, maintenance: any] The server must answer at least 2 requests, each request arriving during a maintenance.  ok
+      [during -> request, maintenance: one] There is a maintenance X such that the server must answer at least 2 requests that arrive during X.  ok
+  refused: The server must answer every request outside every maintenance within 200 ms after the request. 
+     'outside every maintenance' can describe the request or the answer.
+      [outside -> answer] The server must answer every request with an answer X such that X happens outside every maintenance within 200 ms after the request.  ok
+      [outside -> request] The server must answer every request that arrives outside every maintenance within 200 ms after the request.  ok
+  refused: The server must answer every request during a maintenance. 
+     'during a maintenance' can describe the request or the answer.
+      [during -> answer] The server must answer every request, each answer during a maintenance.  ok
+      [during -> request] The server must answer every request that arrives during a maintenance.  ok
+  refused: When a deploy fails, the server must not answer any request within 10 s after the failure. 
+     'within 10 s after the failure' can describe the request or the answer.
+      [within -> answer] When a deploy fails, during the 10 s after the failure, the server must not answer any request.  ok
+      [within -> request] When a deploy fails, the server must not answer any request that arrives within 10 s after the failure.  ok
+  refused: The server must log every request exactly 1 time within 200 ms after the request. 
+     the count can cover only the time limit, or everything.
+      [count -> in the time limit] The server must log every request within 200 ms after the request, exactly 1 time in that period.  ok
+      [count -> all] The server must log every request exactly 1 time in total, within 200 ms after the request.  ok
+  refused: The server must answer at least 2 requests that arrive during a maintenance. 
+     'during a maintenance' can mean one maintenance or several.
+      [any] The server must answer at least 2 requests, each request arriving during a maintenance.  ok
+      [one] There is a maintenance X such that the server must answer at least 2 requests that arrive during X.  ok
+  refused: The server must log every request exactly 2 times during a maintenance. 
+     'during a maintenance' can mean one maintenance or several.
+      [one maintenance] There is a maintenance during which the server must log every request exactly 2 times.  ok
+      [every log in some maintenance] The server must log every request exactly 2 times in total, each log during a maintenance.  ok
+      [during -> request] The server must log every request that arrives during a maintenance exactly 2 times.  ok
+  refused: At least 2 admins must approve a deploy during a maintenance. 
+     'during a maintenance' can describe the deploy or the approval, and can mean one maintenance or several.
+      [during -> approval, maintenance: any] At least 2 admins must approve a deploy, each approval during a maintenance.  ok
+      [during -> approval, maintenance: one] There is a maintenance during which at least 2 admins must approve a deploy.  ok
+      [during -> deploy, maintenance: any] At least 2 admins must approve a deploy, each deploy happening during a maintenance.  ok
+      [during -> deploy, maintenance: one] There is a maintenance X such that at least 2 admins must approve a deploy that happens during X.  ok
+  refused: No server may answer any request during any maintenance. 
+     'during any maintenance' can describe the request or the answer.
+      [during -> answer] During every maintenance, no server may answer any request.  ok
+      [during -> request] No server may answer any request that arrives during any maintenance.  ok
+  refused: The server must answer every request within 200 ms after the request during a maintenance. 
+     'during a maintenance' can describe the request or the answer.
+      [during -> answer] The server must answer every request within 200 ms after the request, each answer during a maintenance.  ok
+      [during -> request] The server must answer every request that arrives during a maintenance within 200 ms after the request.  ok
+
+misuse
+  refused When a deploy fails, within 10 s after the failure, the server must not answer any request. -- 'within' before 'must not' can sound like a deadline for stopping. Write: When a deploy fails, during the 10 s after the failure, the server
+  refused The server must answer every request X within 200 ms after the request. -- the label X is never used
+  refused The server must not answer any request X such that Y arrives during any maintenance. -- the label X is never used
+  refused There is a maintenance X such that the server must answer at least 2 requests during X. -- unexpected 'X' (label); allowed here: a
+  refused No answer X by the server may happen during any maintenance. -- the label X is never used
+  refused The server must not answer any request with a log X such that X happens during any maintenance. -- the action here is 'answer', not 'log'
+  refused During every maintenance, every service has exactly 1 owner. -- a time phrase needs an action, and this claim has none
+  refused There is a maintenance X such that the server must answer at least 2 requests X such that X arrive during a maintenance. -- the label X is given twice
+
+pins
+   The server must not answer any request during any maintenance. ['during -> answer'] same as the rewrite: True
+   The server must answer at least 2 requests during a maintenance. ['during -> request', 'maintenance: one'] same as the rewrite: True
+   The server must answer at least 2 requests during a maintenance. ['during -> request'] -- still open: during -> request, maintenance: any | during -> request, maintenance: one
+   The server must not answer any request that arrives during any maintenance. ['during -> answer'] -- nothing to pin: the sentence has one reading
+   The server must not answer any deploy during any maintenance. ['during -> request'] -- the pin ['during -> request'] fits none of the open choices: during -> answer | during -> deploy

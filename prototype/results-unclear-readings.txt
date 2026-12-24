@@ -1,0 +1,5 @@
+2 2247 of 20000 differ | the request, not the answer, is during the maintenance
+22 2360 of 20000 differ | the request, not the answer, is during the maintenance
+28 368 of 20000 differ | the request itself is during a maintenance
+29 13 of 20000 differ | both answers fall in the same maintenance
+26 1994 of 20000 differ | one log in the whole history, and it is on time
