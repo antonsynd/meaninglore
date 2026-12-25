@@ -20,6 +20,7 @@ It is an early experiment: a design draft and a throwaway prototype. It was call
 | Path | What it is |
 | --- | --- |
 | [`docs/design-draft.md`](docs/design-draft.md) | The design draft: grammar, meaning rules, choice of logic, checks, related work and open choices |
+| [`docs/brackets-and-types.md`](docs/brackets-and-types.md) | A trial of optional brackets, roles and tags, to catch attachment ambiguity without listed wordings |
 | [`prototype/`](prototype/) | A Python prototype: the grammar, a log checker, a story checker, a bounded solver check with Z3, and their tests |
 | [`intro/`](intro/) | "Meaninglore 101", a one-file web page with a story to repair, and the runs behind it. Open `intro/index.html` in a browser |
 
@@ -40,6 +41,7 @@ It is an early experiment: a design draft and a throwaway prototype. It was call
 - a rule for "it"
 - a hierarchy of sorts
 - making word forms from one entry per word
+- optional brackets, with roles and tags to discard impossible readings (a trial in `brackets.py`)
 - pins for text you can't reword (`pin()` in `lang.py` is a trial)
 - for stories, false beliefs and optional scenes
 

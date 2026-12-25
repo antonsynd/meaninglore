@@ -1,0 +1,35 @@
+--- 1. the accepted sentences
+ok   keep their formula 59 of 59
+--- 2. the sentences lang.py refuses for two readings
+   23 sentences
+ok   all are refused again 
+ok   every reading found but one (it is split by the count, so no bracket can hold it)
+ok   "after" a maintenance is still refused 
+--- 3. two sentences that lang.py accepts
+ok   three readings, each matching a check written by hand 
+       When a request fails, the server must log every request that arrives during a [maintenance within 10 s after the failure].
+       When a request fails, the server must log every request that [arrives [during a maintenance] within 10 s after the failure].
+       When a request fails, the server must log every [request that arrives during a maintenance] within 10 s after the failure.
+ok   'has' has no time, so one reading is left, with a note 
+--- 4. sweep: every combination of a small set of parts
+   lang.py -> brackets.py: many -> many 179, one -> many 84, one -> one 20, one -> scope 1, refused -> many 204, refused -> one 16, refused -> refused 396
+ok   nothing lang.py refuses for two readings is accepted 
+ok   every bracketing offered is accepted and gives its own reading 1680 bracketings
+   of the 467 refused for several readings, 180 include two that never differ on 3000 histories, and in 10 none of them ever differ
+--- 5. roles and tags
+ok   a role takes only what the word list says 
+ok   poop takes an animal 
+ok   one thing can have a tag of its own 
+ok   no tag means it does not fit 
+ok   two readings while nothing says who can hold things 
+       Every man must see a [dog with a telescope].
+       Every man must see [a dog] with a telescope.
+ok   a tag leaves one, and the author is told ['a dog is not a holder']
+ok   no tag settles this one, so it is refused 
+ok   written brackets settle it 
+ok   when no reading is possible, the reason is given a dog is not a holder
+--- 6. brackets as input
+ok   they can go anywhere a phrase does 
+ok   a bracket that fits no phrase is refused 
+ok   unbalanced brackets are refused 
+failed: 0
