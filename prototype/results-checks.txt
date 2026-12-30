@@ -1,0 +1,25 @@
+LR(1) states 413 conflicts 0 rules 75
+The server must answer every request within 200 ms after the request. 
+    ∀r:request. ∃a:answer. 0 ≤ τ(a) − τ(r) ≤ 200 ∧ of(a) = r ∧ by(a) = server
+During every maintenance, the server must not answer any request. 
+    ∀m:maintenance. ¬(∃r:request. ∃a:answer. a during m ∧ of(a) = r ∧ by(a) = server)
+The server must answer every request that arrives outside every maintenance within 200 ms after the request. 
+    ∀r:request. ¬(∃m:maintenance. r during m) → ∃a:answer. 0 ≤ τ(a) − τ(r) ≤ 200 ∧ of(a) = r ∧ by(a) = server
+Every answer must be at least 20 ms after the request of the answer. 
+    ∀a:answer. 20 ≤ τ(a) − τ(of(a))
+When a request fails, the sender of the request must retry the request within 10 s after the failure, exactly 3 times in that period. 
+    ∀r:request. ∀f:failure. of(f) = r → #{r2:retry | 0 ≤ τ(r2) − τ(f) ≤ 10000 ∧ of(r2) = r ∧ by(r2) = sender(r)} = 3
+Every 2 retries of the same request must be at least 6 s apart. 
+    ∀r:retry. ∀r2:retry. r ≠ r2 ∧ of(r) = of(r2) → |τ(r) − τ(r2)| ≥ 6000
+A {'plain': 'sat', 'trap': 'unsat', 'env': None, 'core': None}
+A+B {'plain': 'sat', 'trap': 'sat', 'env': ['request at 0', 'maintenance from 0 to 200'], 'core': [0, 1]}
+A2+B {'plain': 'sat', 'trap': 'unsat', 'env': None, 'core': None}
+A2+B+L {'plain': 'sat', 'trap': 'sat', 'env': ['request at 1', 'maintenance from 2 to 201'], 'core': [0, 1, 2]}
+A+L {'plain': 'sat', 'trap': 'unsat', 'env': None, 'core': None}
+C {'plain': 'sat', 'trap': 'unsat', 'env': None, 'core': None}
+C+D {'plain': 'sat', 'trap': 'sat', 'env': ['request at 0', 'failure at 0'], 'core': [0, 1]}
+C+D5 {'plain': 'sat', 'trap': 'unsat', 'env': None, 'core': None}
+A+B big {'plain': 'sat', 'trap': 'sat', 'env': ['request at 2', 'maintenance from 2 to 202'], 'core': [0, 1]}
+A2+B big {'plain': 'sat', 'trap': 'unsat', 'env': None, 'core': None}
+A2+B+L big {'plain': 'sat', 'trap': 'sat', 'env': ['request at 203', 'maintenance from 204 to 403'], 'core': [0, 1, 2]}
+A,B,C,D5 {'plain': 'sat', 'trap': 'sat', 'env': ['request at 10001', 'maintenance from 0 to 10201'], 'core': [0, 1]}

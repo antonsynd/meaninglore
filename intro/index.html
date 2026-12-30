@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Meaninglore 101</title>
+<meta name="claude:search" content="An introduction to Meaninglore, a small subset of English in which every sentence has one meaning, so a program can check rules for contradictions and gaps. Move events in a twelve-scene lighthouse mystery and see which story rules break, then try a retry rule from software. Also covers how to write a sentence, what is not built yet and what a passing check means. Other names: controlled English, story consistency checker, explainer.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Gabarito:wght@600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a1a20);--ink:light-dark(#10242b,#e9f3f4);--soft:light-dark(#4a5f66,#a9bec4);
+--sea:light-dark(#0f5a73,#0b3b4c);--lamp:#ffd75e;--pale:light-dark(#fff3cc,#2b2814);--red:#cf2338;--line:light-dark(#c9d5d8,#2a434c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Atkinson Hyperlegible",Verdana,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(36px,5vw,72px);padding-inline:max(5vw,16px)}
+.in{max-width:1120px;margin:auto}
+h1,h2,h3{font-family:Gabarito,"Trebuchet MS",sans-serif;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(40px,7vw,60px)}h2{font-size:clamp(29px,4.2vw,40px);margin-bottom:14px}h3{font-size:21px;line-height:1.2}
+p{margin:0 0 14px;max-width:66ch}
+.sea{background:var(--sea);color:#fff}.pale{background:var(--pale)}
+.small{font-size:15px;color:var(--soft)}.sea .small{color:#d3e6eb}
+.say{font-weight:700}
+.grid{display:grid;gap:28px;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}
+.v{display:inline-block;font-weight:700;font-size:15px;line-height:1.3;padding:4px 12px;border-radius:99px;background:var(--lamp);color:#10242b}
+.v.bad{background:var(--red);color:#fff}
+.hero{padding-block:0;overflow:hidden}
+.hero .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end;gap:24px}
+.hero .txt{padding-block:clamp(32px,5vw,64px)}.hero p{font-size:19px}
+.hero svg{display:block;width:100%;height:clamp(230px,34vw,390px)}
+#beam{opacity:0;transition:opacity .5s}.lit #beam{opacity:.85}#lamp{fill:#53707a;transition:fill .5s}.lit #lamp{fill:var(--lamp)}
+.row{padding-block:26px;border-top:1px solid #ffffff40}
+.row .what{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;margin-bottom:4px}.what span{color:#d3e6eb;font-size:15px}
+.track{container-type:inline-size;position:relative;padding-block:30px 28px}
+.cells{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:2px}
+.cells i{font-style:normal;text-align:center;height:44px;line-height:44px;background:#ffffff1f;font-size:14px;color:#d3e6eb}
+.cells i.on{background:#fff;color:#10242b;font-weight:700}
+.tag{position:absolute;white-space:nowrap;font-size:15px;line-height:1.3}.tag.up{top:4px;color:var(--lamp);font-weight:700}.tag.dn{bottom:2px}
+.track input{position:absolute;left:0;top:30px;width:100%;height:44px;margin:0;appearance:none;-webkit-appearance:none;background:none;cursor:grab;border-radius:6px}
+.track input::-webkit-slider-runnable-track{height:44px;background:none}
+.track input::-webkit-slider-thumb{-webkit-appearance:none;width:var(--w,calc(100cqw/12));height:44px;border:4px solid var(--lamp);border-radius:8px;background:#ffd75e33}
+.track input::-moz-range-track{background:none}
+.track input::-moz-range-thumb{box-sizing:border-box;width:var(--w,calc(100cqw/12));height:44px;border:4px solid var(--lamp);border-radius:8px;background:#ffd75e33}
+:focus-visible{outline:3px solid var(--lamp);outline-offset:3px}
+.tick{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer;color:var(--lamp);font-weight:700}
+.tick input{width:24px;height:24px;flex:none;accent-color:var(--lamp)}
+.res{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:8px}
+.row .say{margin:0;max-width:74ch}
+.sum{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;margin:0 0 22px}
+button{font-family:inherit;font-weight:700;font-size:16px;min-height:44px;padding:0 18px;border:2px solid currentColor;border-radius:99px;background:none;color:inherit;cursor:pointer}
+.no{font-size:clamp(21px,3vw,28px);font-weight:700;line-height:1.25;margin-bottom:10px}
+.pic{width:100%;height:auto;display:block;margin:0 0 12px;max-width:440px}
+.pic text{font:15px "Atkinson Hyperlegible",Verdana,sans-serif;fill:var(--ink)}
+.parts{display:grid;grid-template-columns:repeat(4,auto);gap:0 4px;justify-content:start;margin:22px 0 30px}
+.parts div{padding-right:14px}.parts b{display:block;font-size:19px;line-height:1.3;border-bottom:4px solid var(--red);padding-bottom:8px;margin-bottom:8px}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:12px 18px 12px 0;border-bottom:1px solid var(--line)}
+.pale td,.pale th{border-color:light-dark(#dccb8d,#574f22)}th{font-size:15px}
+.ctl{display:grid;gap:20px 36px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));margin:20px 0}
+.ctl label{display:block;font-weight:700}.ctl input{width:100%;height:44px;margin:0;accent-color:var(--lamp)}
+.sec{position:relative;height:104px;margin:8px 0 14px}
+.sec .win{position:absolute;left:0;top:26px;width:33.33%;height:44px;background:#ffffff30;border-right:3px solid #fff}
+.sec .bar{position:absolute;left:0;right:0;top:47px;height:2px;background:#ffffff80}
+.sec b{position:absolute;top:36px;width:24px;height:24px;margin-left:-2px;border-radius:50%;background:var(--lamp)}.sec b.late{background:var(--red);outline:2px solid #fff}
+.sec span{position:absolute;font-size:15px}
+.sketch{background:repeating-linear-gradient(135deg,transparent 0 11px,light-dark(#10242b0c,#ffffff0a) 11px 13px),var(--bg);border-top:3px dashed var(--line)}
+.sketch ol{padding-left:24px;margin:0;display:grid;gap:14px 48px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}.sketch li{padding-left:4px}
+.miss{margin-bottom:40px}.miss h3{margin-bottom:8px}.miss .v{margin-bottom:10px}
+@media(max-width:760px){.hero .in{grid-template-columns:minmax(0,1fr);gap:0}.hero .txt{padding-bottom:0}.parts{grid-template-columns:minmax(0,1fr);gap:14px}.parts b{font-size:18px}}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:12px;border-bottom:1px solid light-dark(#dccb8d,#574f22)}.stack td{border:0;padding:3px 0}.stack td::before{content:attr(data-l);display:block;font-size:14px;color:var(--soft);font-weight:400}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+
+<header class="band sea hero" id="hero"><div class="in">
+<div class="txt"><h1><span class="n">Meaninglore</span> 101</h1>
+<p style="margin-top:18px">Write your rules in English sentences that can each mean only one thing. A program can then check them for contradictions and gaps.</p>
+<p>The rules can be about a game’s story, a piece of software or a club’s spending.</p>
+<p class="small"><span class="n">Meaninglore</span> is an early experiment.</p></div>
+<svg viewBox="0 0 600 390" preserveAspectRatio="xMidYMax slice" role="img" aria-label="A lighthouse on a cliff. Its lamp is lit only when all three story rules below hold.">
+<defs><linearGradient id="bm" x1="1" x2="0"><stop offset="0" stop-color="#ffd75e"/><stop offset="1" stop-color="#ffd75e" stop-opacity="0"/></linearGradient><clipPath id="tw"><path d="M392 128h56l20 192h-96z"/></clipPath></defs>
+<polygon id="beam" points="420,100 0,10 0,205" fill="url(#bm)"/>
+<path d="M0 292Q80 276 160 292T320 292T480 292T640 292V390H0z" fill="#2c86a3"/>
+<path d="M0 326Q70 312 140 326T280 326T420 326T560 326T700 326V390H0z" fill="#1c6f8c"/>
+<path d="M300 390Q318 338 352 322L486 316Q540 322 600 300V390z" fill="#17343e"/><path d="M486 316Q540 322 600 300V390H520Q524 346 486 316z" fill="#0e252d"/>
+<g clip-path="url(#tw)"><path d="M360 120h120v210H360z" fill="#fff"/><path d="M360 160h120v40H360zM360 240h120v40H360z" fill="#cf2338"/><path d="M434 120h50v210h-34z" fill="#10242b" opacity=".2"/></g>
+<path d="M382 118h76v12h-76z" fill="#10242b"/><path d="M398 82h44v36h-44z" id="lamp"/><path d="M398 82h44v36h-44zM412 82v36M428 82v36" fill="none" stroke="#10242b" stroke-width="4"/><path d="M390 84Q420 44 450 84z" fill="#cf2338"/>
+<path d="M410 320v-26q10-14 20 0v26z" fill="#10242b"/>
+<path d="M96 306l66 0-10 20h-46z" fill="#10242b"/><path d="M130 302V240l34 56z" fill="#fff"/><path d="M125 302v-48l-24 44z" fill="#d3e6eb"/>
+</svg></div></header>
+
+<section class="band sea" style="padding-top:clamp(28px,4vw,48px)"><div class="in">
+<h2>Find the three plot holes</h2>
+<p>Here is a mystery in 12 scenes. The lamp has gone out in Saltmere, and Oren, the keeper, is about to die. Three rules guard the story, and as written it breaks all of them. Drag the yellow frames and tick the box until the lamp comes back on.</p>
+<div class="sum" aria-live="polite"><span class="v bad" id="tot">3 of 3 rules break</span><button id="reset" type="button">Start over</button></div>
+
+<div class="row"><div class="what"><h3>Oren</h3><span>looks for contradictions</span></div>
+<div class="track" id="t0"><span class="tag up" id="u0"></span><div class="cells"></div><input type="range" id="death" min="1" max="12" value="5" aria-label="Scene in which Oren dies"></div>
+<p class="say">When a character dies, the character must not visit any town within 12 scenes after the death.</p><div class="res" id="r0" aria-live="polite"></div></div>
+
+<div class="row"><div class="what"><h3>Who put out the lamp?</h3><span>looks for things used too early</span></div>
+<div class="track" id="t1"><span class="tag up" id="u1"></span><div class="cells"></div><input type="range" id="mention" min="1" max="12" value="6" aria-label="Scene in which Mira names the culprit"></div>
+<p class="say">Every mention must be at least 1 scene after the revelation of the mention.</p><div class="res" id="r1" aria-live="polite"></div></div>
+
+<div class="row"><div class="what"><h3>The sealed letter</h3><span>looks for gaps</span></div>
+<div class="track" id="t2"><span class="tag up" id="u2"></span><div class="cells"></div></div>
+<label class="tick"><input type="checkbox" id="letter">Mira opens the letter in scene 12</label>
+<p class="say" style="margin-top:8px">Every secret must be revealed by a character.</p><div class="res" id="r2" aria-live="polite"></div></div>
+<p class="small" style="margin:8px 0 0">The story is made up. Each verdict was recorded from the working prototype, which was run on all 288 settings of these controls.</p>
+</div></section>
+
+<section class="band"><div class="in">
+<h2>If a sentence can mean two things, it’s refused</h2>
+<p class="no">“A guard must watch every gate.”</p>
+<p>Is that one guard for all the gates, or a guard for each? Most people wouldn’t notice they had picked an answer. <span class="n">Meaninglore</span> refuses the sentence, and you write the one you mean.</p>
+<div class="grid" style="margin-top:28px"><div><svg class="pic" id="g1" viewBox="0 0 440 190" role="img" aria-label="Two gates, each watched by its own guard"></svg><p class="say">Every gate must be watched by a guard.</p></div>
+<div><svg class="pic" id="g2" viewBox="0 0 440 190" role="img" aria-label="Two gates, both watched by the same guard"></svg><p class="say">There is a guard X such that X must watch every gate.</p></div></div>
+<p style="margin-top:14px">The difference shows up in a check. If Ana watches the north gate and Bo the south, the first rule holds and the second one breaks.</p>
+</div></section>
+
+<section class="band pale"><div class="in">
+<h2>How to write a sentence</h2>
+<p>Start with a word list: the nouns and verbs your subject needs, each with one meaning. A word that isn’t on the list is refused. Then build each rule from a few fixed parts.</p>
+<div class="parts"><div><b>When a character dies,</b>which cases it covers</div><div><b>the character</b>who it binds</div><div><b>must not visit any town</b>what’s required</div><div><b>within 12 scenes after the death.</b>from when, until when</div></div>
+<table class="stack"><thead><tr><th>Refused</th><th>Why</th><th>Write this</th></tr></thead><tbody id="ref"></tbody></table>
+</div></section>
+
+<section class="band sea"><div class="in">
+<h2>Two software rules that can’t both be kept</h2>
+<p>These two lines could sit on different pages of the same documentation. Each one is reasonable alone.</p>
+<p class="say">When a request fails, the sender of the request must retry the request within 10 s after the failure, exactly <span id="s1">3 times</span> in that period.</p>
+<p class="say">Every 2 retries of the same request must be at least <span id="s2">6 s</span> apart.</p>
+<div class="ctl"><label for="n">Retries required: <span id="ln">3</span><input type="range" id="n" min="1" max="4" value="3"></label><label for="g">Seconds between retries: <span id="lg">6</span><input type="range" id="g" min="1" max="10" value="6"></label></div>
+<div class="sec" id="sec" role="img"></div>
+<div class="res" id="rs" aria-live="polite" style="margin-bottom:22px"></div>
+<p>A simple consistency check passes at every setting, because a world where nothing fails keeps both rules. So the prototype also asks a harder question: can something happen that leaves no way to keep them all? With 3 retries spaced 6 seconds apart, a single failure is enough.</p>
+<p>Story rules can trap you the same way. “Every secret must be revealed by a character within 3 scenes after the secret” clashes with “No character may reveal any secret within 5 scenes after the secret” as soon as the story has one secret. The prototype found that before any scene was written.</p>
+</div></section>
+
+<section class="band"><div class="in">
+<h2>Change the word list, keep the grammar</h2>
+<p>All three rules below went through the same grammar and the same checker. Only the words changed, and each check points at the item that breaks the rule.</p>
+<div class="grid" id="three" style="margin-top:24px"></div>
+</div></section>
+
+<section class="band sketch"><div class="in">
+<h2>What a story needs that isn’t built yet</h2>
+<p><span class="n">Meaninglore</span> started with software rules. It checks a list of events well, but it has no picture of the story at a given moment. Here are three cases it should handle, and the prototype gets all three wrong.</p>
+<div class="grid miss" id="miss" style="margin-top:26px"></div>
+<h3 style="margin-bottom:16px">What would fix that</h3>
+<ol>
+<li><b>Facts that start and stop.</b> “Rules Saltmere” should be true from one scene to another, so you can ask what’s true in scene 7.</li>
+<li><b>Who knows what.</b> Each character needs their own list of what they know, when they learned it and from whom. What they wrongly believe has to be kept apart.</li>
+<li><b>Causes and effects.</b> Each event says what must be true first and what it changes. Any change left over has no cause.</li>
+<li><b>A plain “after”.</b> Today “after” only works with a number, which is why the rule about Oren says “within 12 scenes”.</li>
+<li><b>Names.</b> A rule can say “the keeper” if that’s on the word list, but it can’t say “Oren”.</li>
+<li><b>Branches and mysteries.</b> Players skip scenes or reorder them, and some holes are there on purpose. Both need a way to be marked.</li>
+</ol>
+<p style="margin:28px 0 14px">With those in place, you could write “When the keeper mentions a secret, the keeper must already know the secret.” Today that sentence is refused.</p>
+<p style="margin:0">There’s an early sign that this can work. A separate trial script reads a list of scenes, along with what each event needs, starts and ends. It found all seven holes planted in a made-up story and reported nothing on the clean version. It doesn’t read <span class="n">Meaninglore</span> sentences yet.</p>
+</div></section>
+
+<section class="band sea"><div class="in">
+<h2>A pass isn’t proof that you wrote what you meant</h2>
+<div class="grid" style="margin-top:22px">
+<div><h3>It checks your words</h3><p style="margin-top:8px">The rule stops dead Oren from visiting towns. If he sends a letter instead, it still passes. Read each rule back and ask what it would let through.</p></div>
+<div><h3>It checks what you listed</h3><p style="margin-top:8px">An event that nobody wrote down can’t break a rule, and a wrong entry gives a wrong answer.</p></div>
+<div><h3>It can pass for nothing</h3><p style="margin-top:8px">“Every secret must be revealed” holds in a story with no secrets at all. A good report would say so.</p></div>
+</div>
+<p class="small" style="margin:22px 0 0">Sentences and results on this page come from a throwaway prototype run on December 24, 2026, on small made-up examples. The section with the striped background describes what isn’t built.</p>
+</div></section>
+
+<script>{
+const NAME='Meaninglore'; // to rename: change it here, in <title> and in the meta description
+document.querySelectorAll('.n').forEach(e=>e.textContent=NAME);document.title=NAME+' 101';
+const $=i=>document.getElementById(i);
+// recorded prototype verdicts, scene 1 to 12; 1 = breaks
+const T={dead:[1,1,1,1,1,1,1,1,1,1,0,0],know:[1,1,1,1,1,1,1,1,0,0,0,0],pay:[1,0]};
+const R={1:[0,0,0,0,0,0,0,0,0,0],2:[0,0,0,0,0,0,0,0,0,0],3:[0,0,0,0,0,1,1,1,1,1],4:[0,0,0,1,1,1,1,1,1,1]};
+const fixed=[{2:'visits Saltmere',10:'visits Saltmere'},{1:'lamp goes out',8:'Vale confesses'},{3:'arrives, sealed'}];
+const at=(e,s)=>{e.style.left=(s-.5)/12*100+'%';e.style.transform=`translateX(-${(s-1)/11*100}%)`};
+const cells=(i,extra)=>$('t'+i).querySelector('.cells').innerHTML=Array.from({length:12},(_,k)=>`<i${fixed[i][k+1]||extra===k+1?' class="on"':''}>${k+1}</i>`).join('');
+fixed.forEach((f,i)=>{cells(i);for(const s in f){const e=document.createElement('span');e.className='tag dn';e.textContent=f[s];at(e,+s);$('t'+i).append(e)}});
+const res=(i,bad,why)=>$(i).innerHTML=`<span class="v${bad?' bad':''}">${bad?'Breaks':'Holds'}</span><span>${why}</span>`;
+const wide=new ResizeObserver(es=>es.forEach(e=>e.target.style.setProperty('--w',e.contentRect.width/12+'px')));[0,1].forEach(i=>wide.observe($('t'+i)));
+const S0={d:5,m:6,l:false,n:3,g:6};let S={...S0};
+function draw(){
+  $('death').value=S.d;$('mention').value=S.m;$('letter').checked=S.l;$('n').value=S.n;$('g').value=S.g;
+  $('death').setAttribute('aria-valuetext','scene '+S.d);$('mention').setAttribute('aria-valuetext','scene '+S.m);
+  $('u0').textContent='Oren dies';at($('u0'),S.d);$('u1').textContent='Mira names Vale';at($('u1'),S.m);
+  $('u2').textContent=S.l?'Mira opens it':'';at($('u2'),12);cells(2,S.l?12:0);
+  const b=[T.dead[S.d-1],T.know[S.m-1],T.pay[+S.l]];
+  res('r0',b[0],b[0]?`The check names Oren and the death in scene ${S.d}.${S.d===10?' The scene of the death counts too.':''}`:'Both visits come before the death.');
+  res('r1',b[1],b[1]?(S.m===8?'Mira names Vale in the scene of the confession. The rule asks for a later one.':`Mira names Vale in scene ${S.m}, before the confession in scene 8.`):'The confession comes first.');
+  res('r2',b[2],b[2]?'The check names the letter. Nobody ever says what was in it.':'Both secrets are revealed.');
+  const k=b[0]+b[1]+b[2];$('tot').textContent=k?`${k} of 3 rules break`:'All 3 rules hold, and the lamp is lit';$('tot').className='v'+(k?' bad':'');$('hero').classList.toggle('lit',!k);
+  const {n,g}=S,trap=R[n][g-1],need=(n-1)*g,ts=n+(n>1?' times':' time');
+  $('s1').textContent=ts;$('s2').textContent=g+' s';$('ln').textContent=n;$('lg').textContent=g;
+  $('sec').innerHTML='<div class="win"></div><div class="bar"></div>'+Array.from({length:n},(_,i)=>`<b class="${i*g>10?'late':''}" style="left:calc((100% - 24px)*${i*g/30})"></b>`).join('')+'<span style="left:0;top:0">failure</span><span style="left:33.33%;top:0;transform:translateX(-50%)">10 s</span><span style="left:0;bottom:0">earliest possible retries</span>';
+  $('sec').setAttribute('aria-label',`Earliest possible retries, in seconds after the failure: ${Array.from({length:n},(_,i)=>i*g).join(', ')}. The limit is 10 seconds.`);
+  $('rs').innerHTML=`<span class="v${trap?' bad':''}">${trap?'Trap':'Can be kept'}</span><span>${trap?`One failure is enough. ${n} retries at ${g} s apart need ${need} s, and there are only 10.`:n===1?'One retry never has to wait for another.':`${n} retries at ${g} s apart need ${need} s, which fits in 10.`}</span>`;
+}
+const on=(id,k,f)=>$(id).addEventListener('input',e=>{S[k]=f(e.target);draw()});
+on('death','d',e=>+e.value);on('mention','m',e=>+e.value);on('letter','l',e=>e.checked);on('n','n',e=>+e.value);on('g','g',e=>+e.value);
+$('reset').addEventListener('click',()=>{S={...S,d:5,m:6,l:false};draw()});
+const gate=(x,t)=>`<path d="M${x-44} 150V78q44-46 88 0v72z" fill="#0f5a73"/><path d="M${x-28} 150V92q28-28 56 0v58z" fill="#10242b"/><path d="M${x-14} 82v68M${x} 76v74M${x+14} 82v68" stroke="#ffd75e" stroke-width="3"/><text x="${x}" y="176" text-anchor="middle">${t}</text>`;
+const man=(x,c)=>`<path d="M${x-17} 150q-3-48 17-48t17 48z" fill="${c}"/><circle cx="${x}" cy="90" r="13" fill="#e9b48a"/><path d="M${x-16} 86q16-26 32 0z" fill="${c}"/><path d="M${x+22} 150V70" stroke="#8a5a2b" stroke-width="4"/><path d="M${x+16} 72l6-18 6 18z" fill="#9fb3ba"/>`;
+$('g1').innerHTML=man(40,'#cf2338')+gate(130,'north')+man(268,'#cf2338')+gate(360,'south');
+$('g2').innerHTML=gate(80,'north')+gate(360,'south')+man(220,'#cf2338')+'<path d="M194 112H134M250 112H306" stroke="#cf2338" stroke-width="3" stroke-dasharray="7 6" fill="none"/>';
+$('ref').innerHTML=[
+['Secrets must be revealed by a character.','All of them, or most of them?','Every secret must be revealed by a character.'],
+['Every secret should be revealed by a character.','“Should” never says when a rule is broken.','Every secret must be revealed by a character.'],
+['Every secret must be revealed soon.','“Soon” isn’t a number.','Every secret must be revealed by a character within 3 scenes after the secret.'],
+['The server must not answer any request during any maintenance.','Does the answer fall in the maintenance, or the request?','For the answer: During every maintenance, the server must not answer any request.<br>For the request: The server must not answer any request that arrives during any maintenance.'],
+['When a character dies, it must not visit any town within 12 scenes after the death.','“It” could point at more than one thing, so pronouns aren’t accepted so far.','When a character dies, the character must not visit any town within 12 scenes after the death.']
+].map(r=>`<tr><td data-l="Refused">${r[0]}</td><td data-l="Why">${r[1]}</td><td data-l="Write this" class="say">${r[2]}</td></tr>`).join('');
+$('three').innerHTML=[
+['A story','Every secret must be revealed by a character.','Two secrets are planted, and one is revealed.','the letter'],
+['A service','Every request must be answered by the server.','Two requests arrive, and one gets an answer.','the second request'],
+['A club','Every expense must be approved by at least 2 officers.','Two officers approve the tent. Only Ana approves the banner.','the banner']
+].map(r=>`<div><h3>${r[0]}</h3><p class="say" style="margin-top:10px">${r[1]}</p><p>${r[2]}</p><span class="v bad">Breaks at ${r[3]}</span></div>`).join('');
+$('miss').innerHTML=[
+['A false alarm','The old queen rules Saltmere. In scene 7 the crown passes to her heir.','Every town has exactly 1 ruler.','Breaks at Saltmere','Nothing is wrong. The checker sees two rulers and can’t see that one followed the other.'],
+['A missed hole','Vale confesses to Mira alone. A scene later Tomas, who wasn’t there, names Vale.','Every mention must be at least 1 scene after the revelation of the mention.','Holds','How did Tomas know? The checker only sees that the confession came first.'],
+['A late cause','A bridge is gone in scene 4. The only explanation on record happens in scene 9.','Every change must be explained by a chapter.','Holds','It notices a change with no explanation at all, but not one that comes too late.']
+].map(r=>`<div><h3>${r[0]}</h3><p>${r[1]}</p><p class="say">${r[2]}</p><span class="v" style="background:none;color:inherit;border:2px solid currentColor">Prototype says: ${r[3]}</span><p>${r[4]}</p></div>`).join('');
+const h=window.claude?.hot;h?.snapshot?.(()=>S);
+const start=d=>{for(const k in S0)if(d&&typeof d[k]===typeof S0[k])S[k]=d[k];draw()};
+h?.ready?h.ready(start):start(h?.data);
+}</script></body></html>

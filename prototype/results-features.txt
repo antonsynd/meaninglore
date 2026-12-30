@@ -1,0 +1,7 @@
+hand-written: rules 48 conflicts 0 strings up to 20 tokens: 12001
+feature version: schemas 37 expanded rules 54 conflicts 0 strings 12001 same language up to 20 : True dups 0
+gaps closed: schemas 37 rules 59 conflicts 0 strings 12580 missing 0 dups 0
+   e.g. ['label mustnot be relpp by label .', 'label mustnot be vpp by label .', 'the n mustnot be vpp by label .', 'label mustnot be relpp by the n .']
+object relatives, no adverb inside : conflicts 0 ambiguous strings up to 17 tokens 0 | 
+object relatives, adverb allowed inside : conflicts 1 ambiguous strings up to 17 tokens 53 | label must vt every n that label vt3 within num unit after label .
+subject relatives with active verbs and adverb inside : conflicts 1 ambiguous strings up to 17 tokens 53 | label must vt every n that vt3 label within num unit after label .

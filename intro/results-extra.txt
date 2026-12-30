@@ -1,0 +1,30 @@
+In every scene, every town must have exactly 1 ruler. 
+    REFUSED: 'In' is not in the language or the world file
+No character may mention any secret before the character learns the secret. 
+    REFUSED: 'before' is not in the language or the world file
+Every change must be explained by a scene before the change. 
+    REFUSED: 'before' is not in the language or the world file
+Every secret must be revealed by a character within 3 scenes after the secret. 
+    ∀s:secret. ∃c:character. ∃r:revelation. 0 ≤ τ(r) − τ(s) ≤ 3 ∧ by(r) = c ∧ of(r) = s
+The Oren must not visit any town. 
+    REFUSED: 'Oren' is not in the language or the world file
+The server must not answer any request during any maintenance. 
+    REFUSED: 'during any maintenance' can describe the request or the answer.
+     during -> answer: During every maintenance, the server must not answer any request.
+     during -> request: The server must not answer any request that arrives during any maintenance.
+During every maintenance, the server must not answer any request. 
+    ∀m:maintenance. ¬(∃r:request. ∃a:answer. a during m ∧ of(a) = r ∧ by(a) = server)
+The server must not answer any request that arrives during any maintenance. 
+    ¬(∃r:request. (∃m:maintenance. r during m) ∧ (∃a:answer. of(a) = r ∧ by(a) = server))
+When a request fails, the sender of the request must retry the request exactly 3 times within 10 s after the failure. 
+    REFUSED: the count can cover only the time limit, or everything.
+     count -> in the time limit: When a request fails, the sender of the request must retry the request within 10 s after the failure, exactly 3 times in that period.
+     count -> all: When a request fails, the sender of the request must retry the request exactly 3 times in total, within 10 s after the failure.
+When a request fails, the sender of the request must retry the request within 10 s after the failure, exactly 3 times in that period. 
+    ∀r:request. ∀f:failure. of(f) = r → #{r2:retry | 0 ≤ τ(r2) − τ(f) ≤ 10000 ∧ of(r2) = r ∧ by(r2) = sender(r)} = 3
+Every 2 retries of the same request must be at least 6 s apart. 
+    ∀r:retry. ∀r2:retry. r ≠ r2 ∧ of(r) = of(r2) → |τ(r) − τ(r2)| ≥ 6000
+Every request must be answered by the server. 
+    ∀r:request. ∃a:answer. by(a) = server ∧ of(a) = r
+Every expense must be approved by at least 2 officers. 
+    ∀e:expense. #{o:officer | ∃a:approval. by(a) = o ∧ of(a) = e} ≥ 2
