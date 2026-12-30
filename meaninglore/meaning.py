@@ -242,6 +242,10 @@ class Meaning:
         if p[2] is None: raise Unclear("'at the %s' of what?" % p[1])
         return p[2]
     def period(self, p, k, c):
+        if p[0] == 'from':              # "from the locking until the opening" also says that the opening comes later
+            a, b = p[1:]; same = a[0] == b[0] == 'edge' and a[1] == 'start' and b[1] == 'end' and b[2] and b[2][0] == 'ref' and a[2] and (a[2][0] == 'v' or a[2][0] == 'np' and a[2][2][1] == b[2][1])
+            if not same and 'date' not in (a[0], b[0]) and not any(t[0] == 'edge' and t[2] and t[2][0] == 'unit' for t in (a, b)):
+                k0 = k; k = lambda per: AND(('window', per[2], per[1], 0, None, 'after'), k0(per))
         if p[0] == 'from' and p[1][0] == 'edge' and p[1][2] and p[1][2][:2] == ('np', 'every'): return self.thing(p[1][2], lambda y: self.point(p[2], lambda z: k(('from', ('edge', p[1][1], y), z)), c), c)
         if p[0] == 'next': return self.point(p[2], lambda y: k(('next', p[1], y)), c)
         if p[0] == 'from': return self.point(p[1], lambda y: self.point(p[2], lambda z: k(('from', y, z)), c), c)

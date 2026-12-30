@@ -168,6 +168,7 @@ In a condition, "a request" means every one, and so does "any request".
 - An action in a "When" rule needs a time limit.
 - "every" in a time phrase in front comes first: "At the end of every story night, there must be a guard in the vault" allows a different guard each night.
 - "within 10 s after the failure, exactly once in that period" counts only what falls inside the limit. "exactly once in total, within 10 s after the failure" allows nothing outside it either.
+- "from A until B" also says that B comes after A.
 - A rule that gives no order asks for none. "Every deploy must be approved by an admin" is kept by an approval that comes after the deploy.
 
 ## Reports

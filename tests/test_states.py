@@ -49,6 +49,8 @@ CHECKS = {
  "When the thief enters a room, Ana must then be in the vault.": lambda w: all(w.snap[i][2].get('Ana') == 'the vault' for i, p, _ in w.did('enter') if p == 'the thief'),
  "When a character leaves a room, the character must not already be in the kitchen.": lambda w: all(w.snap[i - 1][2].get(p) != 'the kitchen' for i, p, _ in w.did('leave')),
  "When the thief leaves the vault, the thief must then not be in the kitchen.".replace('must then not be', 'must not then be'): lambda w: all(w.snap[i][2].get('the thief') != 'the kitchen' for i, p, r in w.did('leave') if p == 'the thief' and r == 'the vault'),
+ "When the thief enters a room, the thief must then be in the vault.": lambda w: all(r == 'the vault' for _, p, r in w.did('enter') if p == 'the thief'),
+ "When a character unlocks a door, the door must be locked from the start of a story night until the unlocking.": lambda w: all(any(a < i and all(y in s[0] for s in w.snap[a:i]) for a, _ in w.nights()) for i, _, y in w.did('unlock')),
  "While the thief is in the vault, Ana must be awake.": lambda w: all('Ana' in s[1] for s in w.snap if s[2].get('the thief') == 'the vault'),
  "While the thief is in the vault, Ana must not enter the kitchen.": lambda w: not any(p == 'Ana' and r == 'the kitchen' and w.snap[i - 1][2].get('the thief') == 'the vault' for i, p, r in w.did('enter')),
  "While a door is locked, no character may open it.": lambda w: not any(y in w.snap[i - 1][0] for i, _, y in w.did('open')),

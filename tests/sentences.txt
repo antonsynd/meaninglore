@@ -428,3 +428,5 @@ At every moment, there must be a guard that is awake.
     = at every moment: there is a guard where the guard is awake at that moment
 Throughout every story night, Ana must not open any door.
     REFUSED 'open' happens; it doesn't hold at a moment. Say 'during ...', or 'within ... after ...'
+When a character unlocks a door, the door must be locked from the start of a story night until the unlocking.
+    = for every character: for every door: for every unlocking where the unlocking is by the character, and the unlocking is of the door: there is a story night where the unlocking is after the start of the story night or at the same time, and at every moment when it is in the time from the start of the story night until the unlocking: the door is locked at that moment
