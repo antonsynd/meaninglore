@@ -4,7 +4,7 @@
   follows   Does one rule already follow from the others?
 A "no" only covers worlds up to the size that was tried. A "yes" comes with an example history, which can be checked without the solver.
 Assumed of every world: a thing in a role exists; what an event is about isn't later than the event; two events that start and end
-the same state don't fall on the same moment. Scene numbers and dates aren't supported here."""
+the same state don't fall on the same moment; what lasts has some length. Scene numbers and dates aren't supported here."""
 import itertools, z3
 from .words import Problem, BUILTIN
 from .model import History, Event
@@ -25,7 +25,8 @@ def of_kinds(words, f):
     return out
 
 class World:
-    def __init__(self, doc, formulas, size=1, controls=(), tag='w', sizes=None):
+    def __init__(self, doc, formulas, size=1, controls=(), tag='w', ours=0):
+        # ours: how many extra events 'we' can use, so that a clash isn't just a lack of room
         self.doc, self.w, self.tag, self.controls = doc, doc.words, tag, controls; w = self.w; self.effects = doc.effects; self.verb = {v.kind: v for v in w.verbs.values()}
         self.vars = {'they': [], 'we': []}; self.wf = {'they': [], 'we': []}; self.bools = {}; self.obj = {}
         need = {}; facts = set()
@@ -52,27 +53,27 @@ class World:
             if k in ('event', 'lasting event', 'thing') or not any(w.is_a(k, n) and n not in ('thing', 'event', 'lasting event') or k == n for n in need): continue
             if w.is_a(k, 'event') and any(k != s and w.is_a(s, k) for s in w.kinds): continue        # only its subkinds happen
             self.sizes[k] = max([size] + [c for n, c in need.items() if w.is_a(k, n)])
-        self.sizes.update({k: n for k, n in (sizes or {}).items()})
         self.things = [dict(id=n, kinds=ks, p=z3.BoolVal(True)) for n, ks in w.names.items()]; self.events = []
         for k, n in self.sizes.items():
-            for i in range(n):
-                id = '%s %d' % (k, i + 1)
-                if not w.is_a(k, 'event'):
-                    if any(k in ks for ks in w.names.values()) and i >= n - sum(k in ks for ks in w.names.values()): continue      # the names count too
-                    self.things.append(dict(id=id, kinds=(k,), p=self.new('they', z3.Bool, id)))
-                else: self.events.append(dict(id=id, kinds=(k,), i=i))
-        for e in self.events:       # 'we' are the ones that have to keep the rules
-            k = e['kinds'][0]; e['cand'] = {r: [o for o in self.things + self.events if o is not e and w.fits(o['kinds'], ks)] for r, ks in w.event_roles.get(k, {}).items()}
-            by = e['cand'].get('by', ()); ours = [o for o in by if o['id'] in controls or any(w.is_a(x, c) for x in o['kinds'] for c in controls)]
-            e['side'] = 'we' if ours else 'they'; e['cand']['by'] = ours if ours else by
-            if 'by' not in w.event_roles.get(k, {}): del e['cand']['by']
-        for e in list(self.events):
-            if e['side'] == 'we' and len([o for o in self.things if w.fits(o['kinds'], w.event_roles[e['kinds'][0]]['by'])]) > len(e['cand']['by']):
-                rest = [o for o in self.things if w.fits(o['kinds'], w.event_roles[e['kinds'][0]]['by']) and o not in e['cand']['by']]
-                self.events.append(dict(id=e['id'] + ' (other)', kinds=e['kinds'], side='they', cand={**e['cand'], 'by': rest}, i=e['i']))
+            if not w.is_a(k, 'event'):
+                named = sum(k in ks for ks in w.names.values())         # the names count too
+                for i in range(n):
+                    if not named or i < n - named: id = '%s %d' % (k, i + 1); self.things.append(dict(id=id, kinds=(k,), p=self.new('they', z3.Bool, id)))
+        mine = lambda o: o['id'] in controls or any(w.is_a(x, c) for x in o['kinds'] for c in controls)
+        more = []
+        for k, n in self.sizes.items():
+            if not w.is_a(k, 'event'): continue
+            by = [o for o in self.things if w.fits(o['kinds'], w.event_roles.get(k, {}).get('by', ()))]; us = [o for o in by if mine(o)]; them = [o for o in by if not mine(o)]
+            for i in range(n):          # 'we' are the ones that have to keep the rules. What both can do gets events of each
+                if us: self.events.append(dict(id='%s %d' % (k, i + 1), kinds=(k,), side='we', by=us))
+                if them or not us: self.events.append(dict(id='%s %d%s' % (k, i + 1, ' (other)' if us else ''), kinds=(k,), side='they', by=them))
+            if us: more += [dict(id='%s %d' % (k, i + 1), kinds=(k,), side='we', by=us) for i in range(n, n + ours)]
+        self.events += more
+        for e in self.events:
+            e['cand'] = {r: e['by'] if r == 'by' else [o for o in self.things + self.events if o is not e and w.fits(o['kinds'], ks)] for r, ks in w.event_roles.get(e['kinds'][0], {}).items()}
         for e in self.events:
             s = e['side']; k = e['kinds'][0]; e['p'] = self.new(s, z3.Bool, e['id']); e['t'] = e['end'] = self.new(s, z3.Int, e['id'] + ' t'); self.wf[s].append(e['t'] >= 0)
-            if w.is_a(k, 'lasting event'): e['end'] = self.new(s, z3.Int, e['id'] + ' end'); self.wf[s].append(e['end'] >= e['t'])
+            if w.is_a(k, 'lasting event'): e['end'] = self.new(s, z3.Int, e['id'] + ' end'); self.wf[s].append(e['end'] > e['t'])
         for e in self.events:
             s = e['side']; e['roles'] = {}
             for r, os in e['cand'].items():
@@ -209,12 +210,25 @@ def trap(doc, rules, controls, size=1, limit=60):
     -> ('clash', history, the rules that clash) or ('none' or 'unknown', None, None)"""
     for c in controls:
         if c not in doc.words.names and c not in doc.words.kinds: raise Problem("'%s' is not a name or a kind in the word list" % c)
-    def go(fs):
-        w = World(doc, fs, size, controls); s = solver(limit); mine = [f for f in fs if ours(w, f)]; theirs = [f for f in fs if f not in mine]
+    def go(fs):                 # when a clash is found, see whether it goes away with more room for our own events
+        room = 0
+        while True:
+            r, h, theirs = attempt(fs, room)
+            if r != 'clash': return r, None
+            if not way_out(fs, 2 * room + 4, theirs): return r, h
+            room = 2 * room + 2
+            if room > 8: return 'unknown', None
+    def split(w, fs):
+        mine = [f for f in fs if ours(w, f)]; return mine, [f for f in fs if f not in mine]
+    def way_out(fs, room, theirs):      # can we keep all rules after all, against this very history?
+        w = World(doc, fs, size, controls, ours=room); s = solver(limit); values = dict(theirs); s.add(w.wf['they'] + w.wf['we'] + [w.true(f) for f in fs])
+        s.add([v == values[str(v)] for v in w.vars['they'] if str(v) in values]); return s.check() == z3.sat
+    def attempt(fs, room):
+        w = World(doc, fs, size, controls, ours=room); s = solver(limit); mine, theirs = split(w, fs)
         a = [w.true(f) for f in theirs]; good = z3.And(w.wf['we'] + [w.true(f) for f in mine]); s.add(w.wf['they'] + a)
         s.add(z3.ForAll(w.vars['we'], z3.Not(good)) if w.vars['we'] else z3.Not(good)); r = s.check()
-        if r != z3.sat: return 'none' if r == z3.unsat else 'unknown', None
-        m = s.model(); h = w.history(m); h.events = [e for e in h.events if next(x for x in w.events if x['id'] == e.id)['side'] == 'they']; return 'clash', h
+        if r != z3.sat: return 'none' if r == z3.unsat else 'unknown', None, None
+        m = s.model(); h = w.history(m); h.events = [e for e in h.events if next(x for x in w.events if x['id'] == e.id)['side'] == 'they']; return 'clash', h, [(str(v), m.eval(v, model_completion=True)) for v in w.vars['they']]
     r, h = go(rules)
     if r != 'clash': return r, None, None
     core = list(range(len(rules)))

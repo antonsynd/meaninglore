@@ -62,6 +62,7 @@ class Words:
             except Problem as e: raise Problem('line %d: %s' % (no, e)) from None
         for n in ('person', 'thing'):
             if (n,) not in self.forms.get('Noun.sg', {}): self.add_noun(n)
+        self.form('Noun.pl', 'people', 'person')
         self.clash = {b: ' '.join(k) for k, bs in self.forms.get('Vt.pp', {}).items() for b in bs if ' '.join(k) in {**self.states, **self.fixed}}
 
     # ---- forms: class -> {words: values}
@@ -71,13 +72,19 @@ class Words:
     def add_noun(self, noun, many=None):
         self.form('Noun.sg', noun, noun); self.form('Noun.pl', many or plural(noun), noun)
     def add_kind(self, line):
-        head, _, rest = line.partition(':'); names = [w.strip() for w in head.split(',')]; noun = names[0].lower()
+        head, _, rest = line.partition(':')
+        for one in head.split(','): self.one_kind(*self.with_plural(one), rest)
+    def with_plural(self, text):    # "child (children)"
+        m = re.fullmatch(r'\s*([^()]+?)\s*(?:\(([^()]+)\))?\s*', text)
+        if not m: raise Problem("write a kind as 'dog: animal', and an irregular plural as 'child (children): person'")
+        return m[1].lower(), m[2] and m[2].lower()
+    def one_kind(self, noun, many, rest):
         if noun in self.kinds and noun not in BUILTIN: raise Problem("'%s' is listed twice" % noun)
         parents, *roles = [p.strip() for p in rest.split(';')]
         ps = tuple(p.strip().lower() for p in parents.split(',') if p.strip()) or ('thing',)
         for p in ps:
             if p not in self.kinds: raise Problem("'%s' has to be listed before '%s'" % (p, noun))
-        self.kinds[noun] = ps; self.add_noun(noun, names[1].lower() if len(names) > 1 else None)
+        self.kinds[noun] = ps; self.add_noun(noun, many)
         if self.is_a(noun, 'event') and self.is_a(noun, 'thing'): raise Problem("'%s' can't be both an event and a thing" % noun)
         for r in roles:
             m = re.fullmatch(r'([\w ]+?) \(([\w ]+)\)', r)
@@ -139,10 +146,10 @@ class Words:
         while ws:
             if ws[0] not in PREPOSITIONS: raise Problem("expected a preposition at '%s'" % ' '.join(ws))
             p = ws[0]; n, ks, ws = self.take_arg(ws[1:]); roles[p] = ks; names[p] = n; self.form('Prep', p, p)
-        noun = o.get('noun'); kind = noun.split(',')[0].strip() if noun else b + '-event'
+        noun = o.get('noun'); kind, many = self.with_plural(noun) if noun else (b + '-event', None)
         if kind in self.kinds: raise Problem("'%s' is already a kind" % kind)
         self.kinds[kind] = ('lasting event' if o.get('lasting') else 'event',)
-        if noun: self.add_noun(kind, noun.split(',')[1].strip() if ',' in noun else None)
+        if noun: self.add_noun(kind, many)
         v = Verb(b, kind, roles, names, subject, bool(o.get('lasting'))); self.verbs[b] = v; self.event_roles[kind] = roles
         for r, n in names.items():
             if n: self.role_name(n, kind, r)

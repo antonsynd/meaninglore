@@ -39,5 +39,5 @@ def clash(d, a):
     r, h, core = solve.trap(d, [f for _, _, f in d.rules], a.who, a.size); who = ' and '.join(a.who)
     if r == 'none': print('No clash found with small numbers of everything (%d or more of each): %s can always keep the rules.' % (a.size, who)); return 0
     if r == 'unknown': print('The solver gave up before finding an answer.'); return 3
-    print('These rules clash:'); [print('  ' + d.rules[i][1]) for i in core]; print('When this happens, %s has no way to keep them all:' % who); [print('  ' + l) for l in solve.tell(d, h)]; return 1
+    print('These rules clash:' if len(core) > 1 else "%s can't always keep this rule:" % who); [print('  ' + d.rules[i][1]) for i in core]; print('When this happens, %s has no way to keep them all:' % who); [print('  ' + l) for l in solve.tell(d, h)]; return 1
 if __name__ == '__main__': sys.exit(main())

@@ -1,0 +1,60 @@
+# Decisions
+
+Started Dec 30, 2026. Each entry says what was decided, why, and how to undo it. They were made on the owner's behalf and can all be changed. "Restore from" names a commit in this repository.
+
+## The shape of the language
+
+1. **Brackets are optional and settle attachment only.** They are asked for when a sentence has several groupings. Requiring them everywhere would make plain sentences hard to read. To require them: refuse in `readings()` (`reading.py`) whenever more than one tree was found.
+2. **A loose grammar finds every reading, and types discard the impossible ones.** This replaces the list of known risky wordings, which missed cases. The cost is that a grammar gap can hide a reading, so the grammar should err on the loose side.
+3. **A refused wording still counts as a reading.** Otherwise "must not log any request during a maintenance" would quietly become "any [request during a maintenance]", because "a" isn't allowed after "not".
+4. **The first quantifier is the widest, and orders that readers turn round are refused.** Brackets don't change scope. The alternative is a mark for wide scope, which isn't English. See `scope_problem()` in `meaning.py`.
+5. **When in doubt, refuse with a suggestion.** Some refused sentences have an obvious meaning to most people. That is the conservative side, and a rule can be relaxed later without changing the meaning of accepted text.
+
+## What there is
+
+6. **Four basic kinds: entity, time, quantity and claim.** A state is a claim with its time left open, a question is a claim with an entity left open, a tag is a claim about an entity that never changes, and a location is an entity in a role.
+7. **Kinds and tags are the same thing.** A kind can have several parents, like a type with several traits. "Every animal" works because a tag is also a noun. There is no "must not have this tag".
+8. **Events are entities.** They can be counted and referred to: "3 retries", "the failure". A maintenance is a lasting event.
+9. **"By" is who does it and "of" is what it happens to.** All other roles are prepositions. An intransitive verb doesn't need marking as unergative or unaccusative: the word list says who can do it.
+10. **One word, one sense,** except that a participle can also be a state. Then "is locked" is the state, and the action needs "by".
+11. **States and fixed facts are separate sections.** "If" goes with fixed facts, "While" with states and "When" with events, so each word tells the reader which it is.
+12. **Names have exactly the kinds listed.** If the thief is a character and nothing more, then the thief isn't a guard.
+
+## Time
+
+13. **A state needs a time phrase,** and "during" isn't enough.
+14. **States change only at events.** A moment is a gap between two neighbouring points in time. "Already" is the gap just before the event and "then" the one just after.
+15. **In one event, endings come before starts,** so entering a room can end being in any room first.
+16. **An action after "When" needs a time limit.** Without one, a rule can't be broken by any log that is still running.
+17. **"At least 10 s after a ..." is refused.** One of them could be that far away, or all.
+18. **A time phrase with "a" in front is refused:** "After a failure, ..." can mean one of them or every one.
+
+## Reference and mood
+
+19. **"It" is allowed for things, never for people.** Every thing mentioned earlier that fits is a reading. "They" isn't allowed.
+20. **"The request" needs exactly one earlier request in the same sentence.** Two are told apart with labels: "a character X".
+21. **"Must" is a requirement and the past is a report,** with the same conditions for being true. The plain present is refused for actions.
+22. **"Anyone", "nobody" and so on are of the built-in kind `person`.**
+23. **Beliefs hold one plain fact,** with no "every" or "a" inside.
+
+## Checks
+
+24. **`clash` splits the world into those who keep the rules and everyone else.** Rules that only concern the others are assumed kept. Before reporting a clash, it tries again with more room for the first group, so that a clash isn't only a shortage of moves in a small world.
+25. **What the solver assumes** is listed at the top of `solve.py`, for example that nothing about a request happens before the request.
+26. **The answer keys written by others were kept** in `tests/keys/`. Four sentences of one key had to be reworded, because their own wording is now refused as having two meanings.
+27. **Python for now, Rust later.** The owner would prefer Rust. The wording rules still change often, and speed isn't a problem yet. Once they settle, a Rust version can be checked against the same keys and tests.
+
+## Removed
+
+All of it can be brought back from commit `b015b1b`, for example with `git checkout b015b1b -- prototype`.
+
+| What | Why |
+| --- | --- |
+| `prototype/` | Replaced by the `meaninglore/` package. Its answer keys moved to `tests/keys/` |
+| `prototype/brackets.py` and `docs/brackets-and-types.md` | The bracket trial became the language |
+| `intro/`, the "Meaninglore 101" page | It teaches the old wording and its results come from the old prototype. A new page can be written once the language settles |
+| `pin()`, the trial of pins for text that can't be reworded | Brackets do most of its work |
+| "with an answer X such that X happens ..." | Brackets, or "each answer ..." |
+| `THINGS` and `FACTS` in story files, and word forms listed one by one | `KINDS`, `NAMES`, `STATES` and `FIXED`, with regular forms worked out |
+
+[`design-draft.md`](design-draft.md) stays for its research: the choice of logic, related work and the reasons behind the first version. Where it differs from [the language](language.md), the language page is right.

@@ -2,6 +2,8 @@
 
 Dec 24, 2026 · First draft
 
+> **Superseded on Dec 30, 2026.** The language has changed since: see [the language](language.md) and [the decisions](decisions.md). This draft is kept for its research and reasons. The scripts it mentions are in commit `b015b1b`.
+
 **What it’s for:** writing down anything you want to check for gaps and contradictions. Two uses run through this draft: documentation about software, and the story of a video game, where every character, place and event should make sense at any moment and follow from what came before. The prototype can check timing rules for software, and who knows what in a story, scene by scene. False beliefs and optional scenes aren’t covered yet.
 
 **Recommendation:** compile a small English fragment into first-order logic over timestamped events, and refuse a risky sentence instead of silently picking a reading. This looks buildable. The grammar of a throwaway prototype, 104 rules, gives every accepted sentence one parse. It found two planted contradictions that an ordinary consistency check passes.

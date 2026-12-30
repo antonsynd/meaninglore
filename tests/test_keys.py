@@ -9,13 +9,13 @@ import random_logs, story_key
 from log_key import ORACLE
 from words import LOGS
 
-# sentence -> number in the key. Four sentences of the key are now refused as unclear; REWORDED says the reading the key took
+# number in the key -> the sentence. A few are reworded, because the key's own wording is now refused as having two meanings (14, 15, 16, 25)
 KEY = {1: "The server must answer every request within 200 ms after the request.", 2: "During every maintenance, the server must not answer any request.",
  3: "The server must answer every request that arrives outside every maintenance within 200 ms after the request.", 4: "Every answer must be at least 20 ms after the request of the answer.",
  5: "Every answer must be at most 200 ms after its request.", 6: "When a request fails, the sender of the request must retry it within 10 s after the failure, exactly 3 times in that period.",
  7: "When a request fails, its sender must retry the request at least once within 10 s after the failure.", 8: "When a request fails, the server must not answer it within 200 ms after the failure.",
  9: "Every two retries of the same request must be at least 6 s apart.", 10: "Every deploy must be approved by an admin.", 11: "There must be an admin that approves every deploy.",
- 12: "Every deploy must be approved by at least two admins.", 13: "Every deploy must be approved by every admin.", 14: "At least 2 admins must each approve a deploy.", 15: "Exactly 1 admin must approve no deploy.",
+ 12: "Every deploy must be approved by at least two admins.", 13: "Every deploy must be approved by every admin.", 14: "At least 2 admins must each approve a deploy.", 15: "There must be exactly 1 admin that approves no deploy.",
  16: "There must be at most 1 deploy that an admin approves.", 17: "Every service has exactly 1 owner.", 18: "If a service has a token, the service has exactly 1 owner.", 19: "Every service has every token.",
  20: "Every token must be covered by exactly 1 span.", 21: "No client may retry any request within 6 s after the request.", 22: "During every maintenance, no server may answer any request.", 23: "The server must log no request.",
  24: "The server must log every request at most once.", 25: "The server must log every request [exactly 1 time within 200 ms after the request].", 26: "The server must log every request within 200 ms after the request, exactly 1 time in that period.",

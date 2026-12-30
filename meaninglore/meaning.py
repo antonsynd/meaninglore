@@ -320,10 +320,12 @@ class Meaning:
                 n = p[1][1]
                 if n[1] == 'every': return self.thing(n, lambda x: rest(self.fronted(c, ('during', ('period', x), p[2]))), c)
                 raise Unclear("'During %s ...' in front can mean one or any. Say 'During every ...' or 'There is a ... during which ...'" % (n[1] if isinstance(n[1], str) else 'exactly 1' if n[1] == ('=', 1) else '(a number of)'))
-            if p[0] == 'between' or p[0] == 'throughout' and p[1][0] == 'from':     # "from the start of every call until the end of the call"
-                a, b = p[1:] if p[0] == 'between' else p[1][1:]
+            if p[0] in ('throughout', 'some'):      # it comes first, so "at least 1 guard" is chosen anew at every moment
+                v = self.var('moment', hidden=True); return self.period(p[1], lambda per: self.q('all' if p[0] == 'throughout' else 'ex', v, ('inside', ('v', v), per), self.used(('v', v), rest, c)), c)
+            if p[0] == 'between':       # "between the start of every call and the end of the call"
+                a, b = p[1:]
                 if a[0] == 'edge' and a[2] and a[2][:2] == ('np', 'every'):
-                    return self.thing(a[2], lambda x: rest(self.fronted(c, ('between', ('edge', a[1], x), b) if p[0] == 'between' else ('throughout', ('from', ('edge', a[1], x), b)))), c)
+                    return self.thing(a[2], lambda x: rest(self.fronted(c, ('between', ('edge', a[1], x), b))), c)
             if any(q == 'a' for q, _ in tp_quantifiers(p)): raise Unclear("a time phrase with 'a ...' in front can mean one of them or every one. Say 'When ..., ...' or 'For every ..., ...', or put it last")
             if p[0] == 'at' and p[1][2]: return self.thing(p[1][2], lambda x: self.used(('at', ('edge', p[1][1], x)), rest, c), c)
             return rest(self.fronted(c, p))
@@ -371,7 +373,7 @@ class Meaning:
         if f[0] == 'v': return ('v', m.get(f[1], f[1]))
         return tuple(self.rename(c, m) if isinstance(c, tuple) and c and isinstance(c[0], str) else c for c in f)
     def cores(self, v):
-        if v[0] == 'shared': return v[2:4]
+        if v[0] == 'shared': return list(v[2:4])
         if v[0] in ('and', 'or'): return self.cores(v[1]) + self.cores(v[2])
         if v[0] == 'adv': return self.cores(v[2])
         if v[0] in ('tp', 'count', 'frame', 'total', 'period', 'each', 'pp', 'not'): return self.cores(v[1])
@@ -455,11 +457,12 @@ def scope_problem(s, word=None):
         timed = {n for x in s[1:] for n in times(x)}
         for i, (q, n) in enumerate(qs):
             for r, m in qs[i + 1:]:
-                if q in ('a', 'count') and r == 'every': return "it isn't clear whether it's the same %s for every %s. Put 'every' first, or say 'There must be %s that ...'" % (n, m, an(n) if q == 'a' else 'at least 2 ...')
+                if q in ('a', 'count') and r == 'every': return "it isn't clear whether it's the same %s %s. For the same one, say 'There must be %s that ...'. Otherwise %s" % (n, 'all the time' if m == 'moment' else 'for every ' + m, an(n) if q == 'a' else 'at least ...', "start with 'At every moment, ...' or 'Throughout ..., ...'" if m == 'moment' else "put 'every %s' first" % m)
+                if q == 'count' and r == 'no' and s[0] in ('must', 'did'): return "it isn't clear whether that counts the %ss or rules out each %s. Say 'There must be ... that ...'" % (n, m)
                 if q == 'a' and r == 'count' and not (s[0] == 'did' and i < len(sq)): return "it isn't clear whether it's the same %s each time. Say 'There must be %s that ...', or give no number" % (n, an(n))
                 if q == 'no' and r == 'a' and i == 0 and s[0] in ('must', 'did'): return "after 'no ...', say 'any %s', not 'a %s'" % (m, m)
                 t_ = m in timed
-                if q in ('count', 'no') and r == 'a': return "it isn't clear whether that is one %s or several. For one, say %s. For several, say 'each': 'must each ...', or ', each ... during a ...'" % (m, "'There is %s during which ...'" % an(m) if t_ else "'There must be %s that ...'" % an(m))
+                if q in ('count', 'no') and r == 'a': return "it isn't clear whether that is one %s or several. For one, say %s. For several, say %s" % (m, *(("'There is %s during which ...'" % an(m), "', each ... during %s'" % an(m)) if t_ else ("'There must be %s that ...'" % an(m), "'must each ...'")))
                 if q in ('count', 'both') and r == 'count': return "it isn't clear whether the %s count together or each. Say 'must each ...', or 'There must be ... that ...'" % (n and n + 's' or 'two')
     if len(s) == 3 and s[0] == 'tp' and both_times(s): return "it isn't clear whether both happen in the same one. Say 'There is a ... during which ...'"
     if s and s[0] == 'only' and quantifiers(('state', '', s[1]))[:1] and quantifiers(('state', '', s[1]))[0][0] != 'a': return "after 'only', give a name or say 'a ...'"

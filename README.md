@@ -1,75 +1,69 @@
 # meaninglore
 
-Meaninglore is a small subset of English in which every accepted sentence has exactly one meaning. A program can then check rules written in it for contradictions, and check a log of events against them.
+Meaninglore is a part of English in which every accepted sentence has exactly one meaning. A program can then check a story or a log against rules written in it, and check the rules against each other.
+
+A sentence with two meanings is refused, and each meaning is shown with the brackets that pick it out:
 
 ```
-The server must not answer any request during any maintenance.
+The server must log every request that has a token during a maintenance.
+  it has 2 readings:
+    The server must log every [request that has a token during a maintenance].
+    The server must log [every request that has a token] during a maintenance.
 ```
 
-This is refused, because "during any maintenance" could describe the answer or the request. The error offers one rewrite for each:
+Paste one back, or reword. Most sentences need no brackets.
+
+It is an early version, tried only on made-up examples.
+
+## Try it
+
+Python 3 is enough (tried on 3.13), except for `clash`, which needs `pip install -r requirements.txt`.
 
 ```
-During every maintenance, the server must not answer any request.
-The server must not answer any request that arrives during any maintenance.
+python3 -m meaninglore check examples/riddle.txt                              # who knows what, scene by scene
+python3 -m meaninglore check examples/service.txt --log examples/service.log  # rules against a log
+python3 -m meaninglore read examples/service.txt                              # say back what each rule means
+python3 -m meaninglore clash examples/service.txt --for "the server"          # can the server always keep the rules?
 ```
 
-It is an early experiment: a design draft and a throwaway prototype. It was called Univoc until December 24, 2026.
+The first one finds two problems in a small story:
+
+```
+scene 4, the apprentice explains the riddle
+  gap: rule 1 needs "the apprentice knows the riddle", which first holds after scene 6, the baker tells the riddle to the apprentice
+scene 8, the apprentice explains the riddle
+  contradiction: rule 1 needs "the apprentice knows the riddle", which stopped at scene 7, the apprentice forgets the riddle
+```
+
+The last one finds that "answer every request within 200 ms" and "answer nothing during maintenance" can't both be kept, and shows when.
 
 ## What's here
 
 | Path | What it is |
 | --- | --- |
-| [`docs/design-draft.md`](docs/design-draft.md) | The design draft: grammar, meaning rules, choice of logic, checks, related work and open choices |
-| [`docs/brackets-and-types.md`](docs/brackets-and-types.md) | A trial of optional brackets, roles and tags, to catch attachment ambiguity without listed wordings |
-| [`prototype/`](prototype/) | A Python prototype: the grammar, a log checker, a story checker, a bounded solver check with Z3, and their tests |
-| [`intro/`](intro/) | "Meaninglore 101", a one-file web page with a story to repair, and the runs behind it. Open `intro/index.html` in a browser |
+| [`docs/language.md`](docs/language.md) | The language: how a sentence is read, the word list, every form, what is refused |
+| [`docs/decisions.md`](docs/decisions.md) | What was decided and why, how to undo it, and what was removed |
+| [`docs/design-draft.md`](docs/design-draft.md) | The first design, kept for its research |
+| [`meaninglore/`](meaninglore/) | The program |
+| [`examples/`](examples/) | A story, an account that locks, and a service with a log |
+| [`tests/`](tests/) | The tests, and answer keys written by others |
 
-## What's decided and what isn't
+In `meaninglore/`: `words.py` reads the word list, `grammar.py` holds the grammar, `reading.py` finds the readings, `meaning.py` and `resolve.py` turn a tree into a formula, `model.py` says whether a formula is true of a history, `document.py` checks a whole file, `solve.py` asks the solver, and `say.py` says a formula back.
 
-**Adopted**, and in the prototype's grammar:
-
-- Bare plurals such as "Clients retry" are refused.
-- Labels and their shorthand say which reading you mean.
-- Four rules refuse wordings that have two readings.
-
-**Built** on December 24, 2026:
-
-- Facts that last, such as who knows what. A story file lists words, starting facts, rules and scenes, and `facts.py` reports gaps, contradictions and broken rules.
-
-**Proposed**, neither adopted nor part of the grammar:
-
-- a rule for "it"
-- a hierarchy of sorts
-- making word forms from one entry per word
-- optional brackets, with roles and tags to discard impossible readings (a trial in `brackets.py`)
-- pins for text you can't reword (`pin()` in `lang.py` is a trial)
-- for stories, false beliefs and optional scenes
-
-## Running it
-
-The grammar, the log checker and most of the tests need only Python 3:
+## Tests
 
 ```
-cd prototype
-python3 t1.py                   # accepted and refused sentences with their formulas
-python3 labels_test.py          # the adopted wordings against hand-written checks
-python3 histories.py 6000 0 1   # random histories against the answer key
-python3 facts.py stories/riddle.story          # gaps and contradictions in a small story
-python3 facts.py stories/riddle.story --at 6   # what's true at the end of scene 6
+python3 tests/test_sentences.py   # what 200 sentences mean, or why they are refused
+python3 tests/test_keys.py        # verdicts against the answer keys, on random logs and stories
+python3 tests/test_states.py      # states and time against checks written by hand
+python3 tests/test_solver.py      # clashes worked out by hand. About a minute
+python3 tests/test_fuzz.py        # random sentences: crashes, brackets, and solver against evaluator. About a minute
+python3 tests/test_docs.py        # the examples in the docs
 ```
-
-The solver checks also need Z3:
-
-```
-python3 -m pip install -r prototype/requirements.txt
-cd prototype
-python3 check.py                # contradictions and traps
-```
-
-[`prototype/README.md`](prototype/README.md) lists every script and its recorded output.
 
 ## Limits
 
-- It has only been run on made-up examples, never on real documentation, logs or code.
-- Solver results hold up to a small number of events. They aren't proofs. The solver doesn't know facts that last yet.
-- One meaning per sentence doesn't show that the meaning is the one the author intended, and nobody has tested yet whether people find the sentences natural.
+- One meaning doesn't mean the meaning you had in mind. `read` helps to check that.
+- It finds only the readings its grammar knows about. A second meaning outside it goes unnoticed.
+- `clash` tries small worlds. "No clash found" isn't a proof.
+- No person has yet tested whether the sentences and the brackets are easy to read. An AI reader that saw only the English judged 144 small cases, and all its answers matched.

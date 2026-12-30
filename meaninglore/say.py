@@ -56,6 +56,7 @@ class Say:
         if k == 'fills':
             kind = self.bound.get(f[2][1]) if f[2][0] == 'v' else None
             v = next((v for v in self.w.verbs.values() if self.event(v.kind) == kind), None)
+            if v and v.subject == f[1] != 'by' and f[3][0] in ('v', 'name'): return '%s %s%s%s' % (self.t(f[2]), be, a(3), "'s")
             r = 'by' if f[1] == 'by' or v and v.subject == f[1] else f[1]
             if v is None: return '%s %s%s' % (self.names[f[2][1]] and 'its ' + f[1], be, a(3))
             return '%s %s%s %s' % (self.t(f[2]), be, r, a(3))

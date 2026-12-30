@@ -74,6 +74,8 @@ for t in TENSE:
         rule(N, '%s RC.sg.mix.%s' % (N, t), mod); rule(N, '%s TP.mix.%s' % (N, t), lambda n, x: mod(n, ('tp', x)))
         for prep in ('Prep',): rule(N, '%s %s OB.mix.%s' % (N, prep, t), lambda n, r, o: mod(n, ('pp', r, o)))
 
+for u in FIN: rule('RC.%s.mix.now' % u, 'RC.%s.mix.past' % u)       # "every request that failed must be logged"
+
 # ---------------- time
 rule('DUR', 'Num Unit', lambda n, u: n * u); rule('DUR', 'One Unit', lambda n, u: n * u)
 rule('PLACE', 'the start of', lambda: 'start'); rule('PLACE', 'the end of', lambda: 'end')
@@ -93,7 +95,8 @@ for t in TENSE:
         rule(TP, 'between POINT.%s and POINT.%s' % (P, P), lambda x, y: ('between', x, y))
         rule(TP, 'from POINT.%s until POINT.%s' % (P, P), lambda x, y: ('throughout', ('from', x, y)))
         rule(TP, 'throughout PERIOD.' + P, lambda x: ('throughout', x)); rule(TP, 'at PLACE ' + NP, lambda e, n: ('at', ('edge', e, n)))
-        rule(TP, 'at %s moment during PERIOD.%s' % ('some' if p == 'pos' else 'any', P), lambda x: ('some', x)); rule(TP, 'now', lambda: ('now',))
+        for w in {'pos': ('some',), 'neg': ('any',), 'mix': ('some', 'any')}[p]: rule(TP, 'at %s moment during PERIOD.%s' % (w, P), lambda x: ('some', x))
+        rule(TP, 'now', lambda: ('now',))
         rule(TP, 'at PLACE', lambda e: ('at', ('edge', e, None)))
 
 # ---------------- what happens or holds

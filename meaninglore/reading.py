@@ -106,12 +106,13 @@ HINTS = {'should': "'should' lets the reader ignore it. Say 'must'", 'shall': "s
     'this': "say 'the ...'", 'these': "say 'the ...' or 'every ...'", 'all': "'all' can mean together or each. Say 'every ...'", 'both': "say 'every ...', or name the two", 'some': "say 'a ...' or 'at least 1 ...'", 'many': 'give a number', 'few': 'give a number', 'several': 'give a number', 'most': 'give a number',
     'unless': "say what must happen, and describe the exceptions: 'every ... that is not ...'", 'except': "describe the exceptions: 'every ... that is not ...'", 'until': "say 'from ... until ...'", 'since': "say 'after ...' for time or 'when ...' for a cause", 'because': "a reason isn't part of a rule. Leave it out",
     'has been': "say 'was', or 'must already be'", 'soon': 'give a time limit', 'immediately': 'give a time limit', 'usually': "a rule has no exceptions. Say 'every' or give a number", 'often': 'give a number', 'sometimes': "say 'at least 1 time'", 'why': "ask 'who', 'what', 'which', 'how many', 'when' or a yes-or-no question", 'where': "ask 'which ...'", 'each': "say 'every ...'", 'been': "say 'was', or 'must already be'"}
+def told(w): return HINTS[w] if HINTS[w].startswith(("'%s'" % w, 'a ')) else "'%s': %s" % (w, HINTS[w])
 def hint(words, text):
     """An unknown word, or a wording that is refused on purpose"""
     low = [t.lower() for t in text]; known = {w for f in words.forms.values() for k in f for w in k} | {w for _, r, _ in ALL for w in r if w.islower()} | {words.unit, 'it', 'its', 'of', 'by', 'which', 'what'} | set(NUMBERS) | {'happen', 'happens', 'happened', 'arrive', 'arrives', 'arrived', 'come', 'comes', 'came', 'start', 'starts', 'started', 'end', 'ends', 'ended'} | {x for v in ONES.values() for x in v}
     for i, w in enumerate(low):
         if w in known or w.isdigit() or re.fullmatch(r"[a-z]|[,.?]|'s|\d{4}-.*", w): continue
-        return HINTS.get(w) and "'%s': %s" % (w, HINTS[w]) or "'%s' is not in the language or the word list" % text[i]
+        return HINTS.get(w) and told(w) or "'%s' is not in the language or the word list" % text[i]
     s = ' '.join(low)
     if re.search(r'\bmay not\b', s): return "'may not' can mean must not, or might not. Say 'must not'"
     if re.search(r'\bmay\b', s) and not re.search(r'\b(no|only)\b', s): return "'may' alone allows something and rules nothing out, so there is nothing to check. Say 'Only ... may ...' or 'No ... may ...'"
@@ -125,7 +126,7 @@ def hint(words, text):
     m = re.search(r'(?<!least )(?<!most )(?<!exactly )(?<!than )\b(\d+|%s) (\w+)' % '|'.join(NUMBERS), s)
     if m and (m[2] == 'times' or tuple([m[2]]) in pl): return "'%s %s' can mean exactly or at least. Say which" % (m[1], m[2])
     for w in low:
-        if w in HINTS: return "'%s': %s" % (w, HINTS[w])
+        if w in HINTS: return told(w)
     if re.search(r'^(if|when|while)\b[^,]*\.$', s): return "put a comma after the '%s ...' part" % low[0]
 def explain(words, text, start):
     """Why nothing could be read: a hint, or how far it got"""
