@@ -1,0 +1,177 @@
+"""The word list: kinds, names, events, states and fixed facts, and every written form of each word.
+
+    KINDS     dog: animal          request: event; sender (client)          maintenance: lasting event
+    NAMES     the baker, the apprentice: character
+    EVENTS    teller (character) tells clue to listener (character) | past told | noun telling
+                  needs the teller knows the clue
+                  starts the listener knows the clue
+    STATES    account is locked        character knows clue | past knew | participle known
+    FIXED     request has token        key is red
+"""
+import re
+
+class Problem(Exception):
+    """Something is wrong with the word list or the document itself."""
+class Refused(Exception):
+    """A sentence was refused. The message says why and, where possible, what to write."""
+
+BUILTIN = {'thing': (), 'person': ('thing',), 'place': ('thing',), 'event': (), 'lasting event': ('event',)}
+PREPOSITIONS = ('to', 'from', 'with', 'in', 'at', 'on', 'into', 'onto', 'about', 'for', 'against')
+UNITS = {'ms': 1, 'millisecond': 1, 's': 1000, 'second': 1000, 'min': 60000, 'minute': 60000, 'h': 3600000, 'hour': 3600000,
+         'day': 86400000, 'week': 604800000}
+IRREGULAR = {'has': ('have', 'had', 'had'), 'goes': ('go', 'went', 'gone'), 'does': ('do', 'did', 'done')}
+
+def plural(w):
+    head, _, last = w.rpartition(' ')
+    last = (last[:-1] + 'ies' if re.search('[^aeiou]y$', last) else last + 'es' if re.search('(s|x|z|ch|sh)$', last) else last + 's')
+    return (head + ' ' + last).strip()
+def base_of(s):
+    if re.search('[^aeiou]ies$', s) and len(s) > 4: return s[:-3] + 'y'
+    if re.search('(ss|x|zz|ch|sh)es$', s): return s[:-2]
+    return s[:-1]
+def past_of(b):
+    if re.fullmatch('[^aeiou]*[aeiou][^aeiouwxy]', b): return b + b[-1] + 'ed'        # log, stop, plan
+    return b + 'd' if b.endswith('e') else b[:-1] + 'ied' if re.search('[^aeiou]y$', b) else b + 'ed'
+
+class Verb:
+    """An event verb. roles: role -> the kinds that can fill it. 'by' does it, 'of' is what it happens to; the rest are prepositions."""
+    def __init__(self, base, kind, roles, names, subject, lasting):
+        self.base, self.kind, self.roles, self.names, self.subject, self.lasting = base, kind, roles, names, subject, lasting
+        self.effects = []       # (needs|starts|ends, text)
+
+class Words:
+    def __init__(self, text=''):
+        self.kinds = dict(BUILTIN); self.names = {}; self.verbs = {}; self.states = {}; self.fixed = {}; self.event_roles = {}
+        self.role_names = {}; self.forms = {}; self.article = {}; self.shape = {}; self.unit = None
+        for u in UNITS: self.form('Unit', u, UNITS[u]); self.form('Unit', plural(u), UNITS[u])
+        self.form('Prep', 'with', 'with'); section = None; verb = None
+        for no, raw in enumerate(text.split('\n'), 1):
+            line = raw.split('#')[0].strip()
+            if not line: continue
+            if re.fullmatch('[A-Z]+', line): section = line; continue
+            try:
+                m = re.match(r'(needs|starts|ends)\s+(.*)', line)
+                if m and section == 'EVENTS':
+                    if not verb: raise Problem('there is no event above this line')
+                    verb.effects.append((m[1], m[2].rstrip('.')))
+                elif section == 'KINDS': self.add_kind(line)
+                elif section == 'NAMES': self.add_names(line)
+                elif section == 'EVENTS': verb = self.add_event(line)
+                elif section in ('STATES', 'FIXED'): self.add_fact(line, section == 'FIXED')
+                else: raise Problem('the word list has no section %s' % section)
+            except Problem as e: raise Problem('line %d: %s' % (no, e)) from None
+        for n in ('person', 'thing'):
+            if (n,) not in self.forms.get('Noun.sg', {}): self.add_noun(n)
+        self.clash = {b: ' '.join(k) for k, bs in self.forms.get('Vt.pp', {}).items() for b in bs if ' '.join(k) in {**self.states, **self.fixed}}
+
+    # ---- forms: class -> {words: values}
+    def form(self, cls, text, value):
+        vs = self.forms.setdefault(cls, {}).setdefault(tuple(text.lower().split()), [])
+        if value not in vs: vs.append(value)
+    def add_noun(self, noun, many=None):
+        self.form('Noun.sg', noun, noun); self.form('Noun.pl', many or plural(noun), noun)
+    def add_kind(self, line):
+        head, _, rest = line.partition(':'); names = [w.strip() for w in head.split(',')]; noun = names[0].lower()
+        if noun in self.kinds and noun not in BUILTIN: raise Problem("'%s' is listed twice" % noun)
+        parents, *roles = [p.strip() for p in rest.split(';')]
+        ps = tuple(p.strip().lower() for p in parents.split(',') if p.strip()) or ('thing',)
+        for p in ps:
+            if p not in self.kinds: raise Problem("'%s' has to be listed before '%s'" % (p, noun))
+        self.kinds[noun] = ps; self.add_noun(noun, names[1].lower() if len(names) > 1 else None)
+        if self.is_a(noun, 'event') and self.is_a(noun, 'thing'): raise Problem("'%s' can't be both an event and a thing" % noun)
+        for r in roles:
+            m = re.fullmatch(r'([\w ]+?) \(([\w ]+)\)', r)
+            if not m: raise Problem("write a role as 'sender (client)', not '%s'" % r)
+            self.event_roles.setdefault(noun, {})[m[1]] = self.kind_list(m[2]); self.role_name(m[1], noun, m[1])
+    def role_name(self, name, noun, role):
+        self.role_names.setdefault(name, {})[noun] = role; self.form('Role', name, name)
+    def add_names(self, line):
+        head, _, kind = line.rpartition(':')
+        if not head: raise Problem("say what kind they are: 'the baker: character'")
+        ks = [k.strip().lower() for k in kind.split(',')]
+        for k in ks:
+            if k not in self.kinds: raise Problem("'%s' is not a kind" % k)
+            if self.is_a(k, 'event'): raise Problem('an event has no name of its own: it happens in the log or the scenes')
+        for n in head.split(','):
+            n = ' '.join(n.split())
+            if n in self.names: raise Problem("'%s' is listed twice" % n)
+            self.names[n] = tuple(ks); self.form('Name', n, n)
+    def is_a(self, kind, other): return kind == other or any(self.is_a(p, other) for p in self.kinds.get(kind, ()))
+    def kinds_of(self, name): return self.names.get(name, ())
+    def fits(self, kinds, allowed): return any(self.is_a(k, a) for k in kinds for a in allowed)
+    def might(self, kinds, allowed): return any(self.is_a(k, a) or self.is_a(a, k) for k in kinds for a in allowed)     # 'every person' can explain, if some people can
+    def kind_list(self, text):
+        ks = tuple(re.sub('^(the|an?) ', '', k.strip().lower()) for k in text.split(' or '))
+        for k in ks:
+            if k not in self.kinds: raise Problem("'%s' is not in KINDS" % k)
+        return ks
+
+    # ---- patterns such as "teller (character) tells clue to listener (character)"
+    def options(self, line):
+        head, *opts = [p.strip() for p in line.split('|')]; o = {}
+        for p in opts:
+            k, _, v = p.partition(' ')
+            if k not in ('past', 'participle', 'noun', 'base', 'lasting'): raise Problem("unknown option '%s'" % p)
+            o[k] = v.strip() or True
+        return head, o
+    def take_arg(self, ws):
+        """kinds at the front of ws, maybe with a role name -> (role name or None, kinds, rest)"""
+        m = re.match(r'([\w ]+?) \(([\w ]+)\)(?: |$)(.*)', ' '.join(ws))
+        if m and not any(w in PREPOSITIONS for w in m[1].split()): return m[1], self.kind_list(m[2]), m[3].split()
+        for n in range(len(ws), 0, -1):
+            t = ' '.join(ws[:n]).lower()
+            if all(p.strip() in self.kinds for p in t.split(' or ')): return None, self.kind_list(t), ws[n:]
+        raise Problem("no kind from KINDS at '%s'" % ' '.join(ws))
+    def verb_forms(self, s, o):
+        irregular = IRREGULAR.get(s, (None,) * 3)
+        b = o.get('base') or irregular[0] or base_of(s)
+        past = o.get('past') or irregular[1] or past_of(b); pp = o.get('participle') or irregular[2] or past
+        return dict(base=b, s=s, past=past, pp=pp)
+    def add_event(self, line):
+        head, o = self.options(line); name, kinds, ws = self.take_arg(head.split())
+        if not ws: raise Problem('there is no verb')
+        s, ws = ws[0].lower(), ws[1:]; f = self.verb_forms(s, o); names = {}; b = f['base']
+        if b in self.verbs or b in self.states or b in self.fixed: raise Problem("'%s' already has a meaning: one word, one sense" % s)
+        obj = None; roles = {}
+        if ws and ws[0] not in PREPOSITIONS: oname, obj, ws = self.take_arg(ws)
+        subject = 'by' if obj else 'of'; roles[subject] = kinds; names[subject] = name
+        if obj: roles['of'] = obj; names['of'] = oname
+        while ws:
+            if ws[0] not in PREPOSITIONS: raise Problem("expected a preposition at '%s'" % ' '.join(ws))
+            p = ws[0]; n, ks, ws = self.take_arg(ws[1:]); roles[p] = ks; names[p] = n; self.form('Prep', p, p)
+        noun = o.get('noun'); kind = noun.split(',')[0].strip() if noun else b + '-event'
+        if kind in self.kinds: raise Problem("'%s' is already a kind" % kind)
+        self.kinds[kind] = ('lasting event' if o.get('lasting') else 'event',)
+        if noun: self.add_noun(kind, noun.split(',')[1].strip() if ',' in noun else None)
+        v = Verb(b, kind, roles, names, subject, bool(o.get('lasting'))); self.verbs[b] = v; self.event_roles[kind] = roles
+        for r, n in names.items():
+            if n: self.role_name(n, kind, r)
+        for c, w in f.items(): self.form(('Vt.' if obj else 'Vi.') + c, w, b)
+        self.shape[b] = f; v.noun = noun and kind
+        return v
+    def add_fact(self, line, fixed):
+        head, o = self.options(line); table = self.fixed if fixed else self.states
+        if head.endswith(' that'):
+            _, ks, ws = self.take_arg(head.split()[:-1]); f = self.verb_forms(ws[0], o); p = f['base']; sig = (ks, 'claim')
+            if fixed: raise Problem('what someone believes can change, so it goes under STATES')
+            for c, w in f.items(): self.form('Vb.' + c, w, p)
+        else:
+            _, ks, ws = self.take_arg(head.split())
+            if not ws: raise Problem('there is no verb')
+            if ws[0] == 'is' and len(ws) > 1 and ws[1] in PREPOSITIONS:
+                p = ws[1]; _, obj, rest = self.take_arg(ws[2:]); sig = (ks, obj); f = None
+                self.form('Sprep', p, p); self.form('Prep', p, p)
+                if rest: raise Problem("too much after '%s'" % p)
+            elif ws[0] == 'is':
+                p = ' '.join(ws[1:]).lower(); sig = (ks, None); f = None; self.form('Fadj' if fixed else 'Adj', p, p)
+            else:
+                f = self.verb_forms(ws[0].lower(), o); p = f['base']; _, obj, rest = self.take_arg(ws[1:]) if ws[1:] else (None, None, [])
+                if obj is None or rest: raise Problem("write it as 'character knows clue' or 'account is locked'")
+                sig = (ks, obj)
+                for c, w in f.items(): self.form('Vs.' + c, w, p)
+        if p in self.verbs or p in (self.states if fixed else self.fixed): raise Problem("'%s' already has a meaning: one word, one sense" % p)
+        table.setdefault(p, []).append(sig); self.shape.setdefault(p, f)
+
+    # ---- saying things
+    def an(self, w): return ('an ' if w[0].lower() in 'aeiou' and not re.match('(uni|use|one|eu)', w) else 'a ') + w
+    def kinds_text(self, ks): return ' or '.join(self.an(k) for k in ks)
