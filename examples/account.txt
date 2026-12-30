@@ -1,0 +1,30 @@
+# The same thing for software: an account that locks.
+KINDS
+user: person
+account
+
+NAMES
+the admin, the customer: user
+the wallet: account
+
+STATES
+account is locked
+
+EVENTS
+user locks account | noun lockout
+    starts  the account is locked
+user unlocks account
+    needs   the account is locked
+    ends    the account is locked
+user opens account | noun login
+
+RULES
+When a user opens an account, the account must not already be locked.
+
+STEPS
+1  the customer opens the wallet
+2  the admin locks the wallet
+3  the customer opens the wallet
+4  the admin unlocks the wallet
+5  the customer opens the wallet
+6  the admin unlocks the wallet

@@ -1,0 +1,30 @@
+# Rules for a service, to check against a log, or to check for clashes.
+KINDS
+client: person
+server
+token
+request: event; sender (client)
+maintenance: lasting event
+
+NAMES
+the server: server
+
+EVENTS
+server answers request | noun answer
+server logs request | noun log
+client retries request | noun retry
+request fails | noun failure
+
+FIXED
+request has token
+
+RULES
+The server must answer every request within 200 ms after the request.
+During every maintenance, the server must not answer any request.
+When a request fails, its sender must retry the request at least once within 10 s after the failure.
+The server must log [every request that has a token during a maintenance].
+The server must log every request that has a token during a maintenance.
+
+QUESTIONS
+Which requests were not answered?
+How many requests failed?

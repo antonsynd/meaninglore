@@ -95,7 +95,7 @@ def build(t):
     return f(*[build(c) for s, c in zip(right, t[3]) if s in INDEX or s in CLASSES])
 
 class Reading:
-    def __init__(self, formula, its, ask=None): self.formula, self.its, self.ask = formula, its, ask; self.trees = []; self.text = ''; self.opens = opens(formula)
+    def __init__(self, formula, its, ask=None): self.formula, self.its, self.ask = formula, its, ask; self.trees = []; self.text = ''; self.opens = opens(formula); self.plain = True      # plain: brackets can say it
 class Many(Refused):
     def __init__(self, rs):
         self.readings = rs
@@ -166,7 +166,7 @@ def readings(words, text, start=None):
         except Unclear as e: unclear.append(e); seen[key] = []; continue
         for g, its, ask, k in seen[key]: found.setdefault(k, Reading(g, its, ask)).trees.append(t)
     rs = list(found.values())
-    if unclear and not (spans and rs): raise unclear[0]
+    if unclear: raise unclear[0]
     if not rs:
         best = max(drops, key=lambda e: (e.from_words, 'is something that lasts here' not in e.why, 'has no time' not in e.why, len(e.why)))
         raise Refused(best.why if best.from_words else hint(words, toks) or best.why)
@@ -186,7 +186,7 @@ def label(words, rs, toks, spans):
             out = list(toks)
             for p, x in r.its.items(): out[p] = x if out[p].lower() == 'it' else x + "'s"
             r.text = join(out, spans)
-            if not r.its and not r.opens: r.opens = ['no brackets say this. It means: ' + Say(words).of(r.formula)]
+            if not r.its: r.plain = False; r.opens = ['no brackets say this. It means: ' + Say(words).of(r.formula)]
 def read(words, text, notes=None, start=None):
     """The one reading of a sentence, or Refused with the reason"""
     rs, dropped = readings(words, text, start)

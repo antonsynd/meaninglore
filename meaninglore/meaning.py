@@ -41,6 +41,10 @@ class Meaning:
         """n: a noun phrase; k: what is said of it. First in the sentence means widest scope."""
         t = n[0]
         if t == 'np':
+            if len(n) > 3 and not c.ante:       # a wording that is refused, but it counts as a reading
+                m = n[2][1]; why = {'a': "after 'not', 'no' or 'never', say 'any %s': '%s' can mean none, or not one of them" % (m, self.w.an(m)), 'every': "'not ... every %s' can mean none, or not all. Say 'any %s' for none" % (m, m),
+                    'any': "'any %s' here can mean some or every. Say '%s' or 'every %s'" % (m, self.w.an(m), m)}.get(n[1], "'not' with a number can be read in two ways. Say 'any ...' or 'more than ...'")
+                return AND(self.thing(n[:3], k, c), ('open', why))
             det, noun = n[1], n[2]; _, kind, mods, label, pos = noun
             if c.ante and det not in ('a', 'any'): raise Unclear("in a 'When', 'If' or 'While' clause use 'a' or 'the': it already covers every case")
             v = self.var(kind, pos, label); x = ('v', v); inner = c.but(lift=None, ante=False)
@@ -194,12 +198,12 @@ class Meaning:
         return tuple(self.fresh(c, m) if isinstance(c, tuple) and c and isinstance(c[0], str) else c for c in f)
 
     def state(self, v, x, c, gap, items):
-        p = v[1]; passive = v[0] == 'statepsv'; obj = v[2]; fixed = self.is_fixed(p)
+        p = v[1]; passive = v[0] == 'statepsv'; obj = v[2]; fixed = self.is_fixed(p); name = p if isinstance(p, str) else 'being ' + self.w.an(p[1])
         if x[0] == 'only': raise Unclear("'only ... may' is for actions")
         if c.event: raise Unclear("a 'When' clause needs something that happens. Say 'While ...' for something that lasts%s" % (", or 'If ...' for what never changes" if fixed else ''))
         for it in items:
-            if it[0] == 'pp': raise Drop("'%s' has no '%s ...'" % (p, it[1]), True)
-            if it[0] not in ('tp', 'adv'): raise Drop("'%s' isn't something that can be counted in time" % p)
+            if it[0] == 'pp': raise Drop("'%s' has no '%s ...'" % (name, it[1]), True)
+            if it[0] not in ('tp', 'adv'): raise Drop("'%s' isn't something that can be counted in time" % name)
         co = c.but(ante=False, lift=None) if obj and obj[:2] == ('np', 'no') else c          # "if a request has no token"
         def said(m):
             def atom(y):
@@ -208,7 +212,7 @@ class Meaning:
                 return ('fixed', p, a, b) if fixed else ('holds', p, a, b, m)
             return atom(None) if obj is None else atom(gap) if obj == 'gap' else self.thing(obj, atom, co)
         if fixed:
-            if items or c.front or c.whiles: raise Drop("the word list says '%s' never changes, so it takes no time" % (p if isinstance(p, str) else 'is ' + self.w.an(p[1])), True)
+            if items or c.front or c.whiles: raise Drop("the word list says '%s' never changes, so it takes no time" % name, True)
             return said(None)
         advs = [i[1] for i in items if i[0] == 'adv']; ts = [i[1] for i in items if i[0] == 'tp'] + list(c.front)
         if advs == ['always'] and len(ts) == 1 and ts[0][0] in ('during', 'throughout', 'some') and not c.moment:       # "during every story night, every door must always be locked"
@@ -243,9 +247,10 @@ class Meaning:
         if p[0] == 'from': return self.point(p[1], lambda y: self.point(p[2], lambda z: k(('from', y, z)), c), c)
         if p[1][0] in ('v', 'date'): return k(('period', p[1]))
         return self.thing(p[1], lambda y: k(('period', y)), c)
-    def point(self, p, k, c, way='after'):
+    def point(self, p, k, c, way='after', far=False):
         if p[0] == 'date': return k(p)
         n = p[1] if p[0] == 'pt' else self.edge(p); det = n[1] if n[0] == 'np' else None
+        if far and det == 'a' and not c.ante: raise Unclear("'at least ... %s a ...' can mean one of them is that far away, or all of them are. Say 'No ... may ... within ... %s any ...', or 'after a ...'" % (way, way))
         if way == 'before' and det in ('a', 'every') and not c.ante: raise Unclear("'before %s ...' can mean before the first one or before some one. Turn it round: 'must come after ...'" % det)
         if det not in (None, 'a', 'any') and not (det == 'every' and way == 'after'): raise Unclear("count from one thing: 'after the ...' or 'after a ...'")
         if det == 'every': raise Unclear("'after every ...' can mean after each one or after the last one")
@@ -262,7 +267,7 @@ class Meaning:
             if n[0] == 'np' and n[1] not in ('every', 'any'): raise Unclear("say 'outside every ...'")
             if n[0] == 'np': return NOT(self.thing(('np', 'any', n[2]), lambda y: ('overlap', e, y), c.but(lift=None, ante=False)))
             return NOT(self.thing(n, lambda y: ('overlap', e, y), c))
-        if k == 'window': return self.point(p[3], lambda y: ('window', e, y, p[1], p[2], p[4]), c, p[4])
+        if k == 'window': return self.point(p[3], lambda y: ('window', e, y, p[1], p[2], p[4]), c, p[4], p[2] is None)
         if k in ('after', 'before'): return self.point(p[1], lambda y: (k, e, y), c, k)
         if k == 'between': return self.point(p[1], lambda y: self.point(p[2], lambda z: AND(('window', e, y, 0, None, 'after'), ('window', e, z, 0, None, 'before')), c), c)
         raise Drop("'%s' goes with something that lasts" % {'at': 'at the ...', 'some': 'at some moment', 'now': 'now'}.get(k, 'throughout'))
@@ -314,11 +319,12 @@ class Meaning:
             if p[0] == 'during' and p[1][0] == 'period' and p[1][1][0] == 'np':
                 n = p[1][1]
                 if n[1] == 'every': return self.thing(n, lambda x: rest(self.fronted(c, ('during', ('period', x), p[2]))), c)
-                raise Unclear("'During %s ...' in front can mean one or any. Say 'During every ...' or 'There is a ... during which ...'" % n[1])
+                raise Unclear("'During %s ...' in front can mean one or any. Say 'During every ...' or 'There is a ... during which ...'" % (n[1] if isinstance(n[1], str) else 'exactly 1' if n[1] == ('=', 1) else '(a number of)'))
             if p[0] == 'between' or p[0] == 'throughout' and p[1][0] == 'from':     # "from the start of every call until the end of the call"
                 a, b = p[1:] if p[0] == 'between' else p[1][1:]
                 if a[0] == 'edge' and a[2] and a[2][:2] == ('np', 'every'):
                     return self.thing(a[2], lambda x: rest(self.fronted(c, ('between', ('edge', a[1], x), b) if p[0] == 'between' else ('throughout', ('from', ('edge', a[1], x), b)))), c)
+            if any(q == 'a' for q, _ in tp_quantifiers(p)): raise Unclear("a time phrase with 'a ...' in front can mean one of them or every one. Say 'When ..., ...' or 'For every ..., ...', or put it last")
             if p[0] == 'at' and p[1][2]: return self.thing(p[1][2], lambda x: self.used(('at', ('edge', p[1][1], x)), rest, c), c)
             return rest(self.fronted(c, p))
         if t == 'moment': v = self.var('moment', hidden=True); return self.q('all', v, TRUE, self.used(('v', v), rest, c))
@@ -394,6 +400,7 @@ def quantifiers(v):
     t = v[0] if isinstance(v, tuple) and v else None
     def thing(n):
         if not isinstance(n, tuple): return []
+        if n[0] == 'np' and len(n) > 3: return []
         if n[0] == 'np': return [('every' if n[1] == 'every' else 'a' if n[1] == 'a' else 'any' if n[1] == 'any' else 'no' if n[1] == 'no' else 'count', n[2][1])]
         if n[0] == 'both': return [('both', '')]
         if n[0] == 'of': return thing(n[2])
@@ -434,25 +441,32 @@ def times(v):                   # the nouns of its time phrases
 def scope_problem(s, word=None):
     """A reason to refuse, or None. s: a syntax tree; looks at every clause in it"""
     if not isinstance(s, tuple): return None
-    qs = None; each = False; an = lambda w: ('an ' if w[0] in 'aeiou' else 'a ') + w; timed = set()
+    qs = None; sq = []; each = False; an = lambda w: ('an ' if w[0] in 'aeiou' else 'a ') + w; timed = set()
     if s and s[0] in ('must', 'did', 'mustnot', 'didnot', 'relobj', 'when', 'if', 'while', 'ask'):
         subj, v = s[1], s[2]; each = s[0] in ('must', 'did') and s[3]
         sq = quantifiers(('state', '', subj)); qs = sq + quantifiers(v)
         if s[0] == 'must' and sq and sq[0][0] == 'a': return "'%s must' can mean every one, or some one. Say 'every ...', or 'There must be ... that ...'" % an(sq[0][1])
         if s[0] in ('mustnot', 'didnot') and sq and sq[0][0] in ('every', 'count', 'a', 'no'): return "'%s ... not' can mean none, or not all. Say 'No ... may ...', or name one thing" % sq[0][0]
-        if s[0] == 'mustnot' and any(q == 'every' for q, _ in qs[len(sq):]): return "'not ... always' and 'not ... throughout' can mean never, or not all the time. Say 'at any moment during ...' or 'must never'"
+        if (s[0] == 'mustnot' or sq and sq[0][0] == 'no') and any(q == 'every' for q, _ in qs[len(sq):]): return "'not ... always' and 'not ... throughout' can mean never, or not all the time. Say 'at any moment during ...' or 'must never'"
         if each: qs = qs[len(sq):]
+    elif s and s[0] == 'only' and any(q == 'count' or q == 'every' for q, _ in quantifiers(s[2])): return "'only' with a number or 'always' can be read in two ways. Say 'No ... that is not ... may ...'"
     elif s and s[0] in ('rel', 'only', 'suchthat', 'askwho', 'askwhom'): qs = quantifiers(s[1] if s[0] == 'rel' else s[2] if s[0] != 'askwhom' else s[3])
     if qs:
         timed = {n for x in s[1:] for n in times(x)}
         for i, (q, n) in enumerate(qs):
             for r, m in qs[i + 1:]:
                 if q in ('a', 'count') and r == 'every': return "it isn't clear whether it's the same %s for every %s. Put 'every' first, or say 'There must be %s that ...'" % (n, m, an(n) if q == 'a' else 'at least 2 ...')
+                if q == 'a' and r == 'count' and not (s[0] == 'did' and i < len(sq)): return "it isn't clear whether it's the same %s each time. Say 'There must be %s that ...', or give no number" % (n, an(n))
                 if q == 'no' and r == 'a' and i == 0 and s[0] in ('must', 'did'): return "after 'no ...', say 'any %s', not 'a %s'" % (m, m)
                 t_ = m in timed
                 if q in ('count', 'no') and r == 'a': return "it isn't clear whether that is one %s or several. For one, say %s. For several, say 'each': 'must each ...', or ', each ... during a ...'" % (m, "'There is %s during which ...'" % an(m) if t_ else "'There must be %s that ...'" % an(m))
-                if q in ('count', 'both') and r == 'count' and m != 'time': return "it isn't clear whether the %s count together or each. Say 'each': 'must each ...'" % (n and n + 's' or 'two')
+                if q in ('count', 'both') and r == 'count': return "it isn't clear whether the %s count together or each. Say 'must each ...', or 'There must be ... that ...'" % (n and n + 's' or 'two')
     if len(s) == 3 and s[0] == 'tp' and both_times(s): return "it isn't clear whether both happen in the same one. Say 'There is a ... during which ...'"
+    if s and s[0] == 'only' and quantifiers(('state', '', s[1]))[:1] and quantifiers(('state', '', s[1]))[0][0] != 'a': return "after 'only', give a name or say 'a ...'"
+    if s and s[0] == 'np' and s[1] not in ('every', 'any', 'no') and s[1][0] not in ('<', '<='):
+        for m in s[2][2]:
+            for q, k in quantifiers(('event', None, m[2])) if m[0] == 'pp' else quantifiers(m[1]) if m[0] == 'rel' and m[1][0] in ('event', 'passive', 'state', 'statepsv') else ():
+                if q == 'any': return "'any %s' here can mean some or every. Say 'a %s' or 'every %s'" % (k, k, k)
     if s and s[0] == 'np' and isinstance(s[1], tuple) and any(q == 'a' for m in s[2][2] for q, _ in during(m)): return "it isn't clear whether that is one period or several. Say 'during any ...' for several, or 'There is a ... during which ...' for one"
     if s and s[0] == 'np':
         for m in s[2][2]:

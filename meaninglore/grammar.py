@@ -38,7 +38,11 @@ for t in TENSE:
                 rule(w + P, 'NP.sg.%s or %s%s' % (P, w, P), lambda x, y: ('either', x, y))
         else:
             rule('NP.sg.' + P, 'NP.sg.%s or NP.sg.%s' % (P, P), lambda x, y: ('either', x, y)); rule('NP.pl.' + P, 'NP.sg.%s and NP.sg.%s' % (P, P), lambda x, y: ('both', x, y))
-            rule('NP.pl.' + P, 'more than Num N.pl.' + I, lambda k, n: ('np', ('>', k), n))
+        # Refused wordings are still readings: "must not log any request during a maintenance" mustn't quietly become "[any request during a maintenance]"
+        if p == 'neg':
+            for w, q in (('every', 'every'), ('a', 'a'), ('an', 'a'), ('no', 'no')): rule('NP.sg.' + P, w + ' N.sg.' + I, lambda n, q=q: ('np', q, n, 'neg'))
+            rule('NP.sg.' + P, 'CMP One N.sg.' + I, lambda c, k, n: ('np', (c, k), n, 'neg')); rule('NP.pl.' + P, 'CMP Many N.pl.' + I, lambda c, k, n: ('np', (c, k), n, 'neg') if c != '>' else ('np', (c, k), n))
+        if p == 'pos': rule('NP.sg.' + P, 'any N.sg.' + I, lambda n: ('np', 'any', n, 'pos')); rule('NP.pl.' + P, 'any N.pl.' + I, lambda n: ('np', 'any', n, 'pos'))
         if p != 'pos':
             rule('NP.sg.' + P, 'any N.sg.' + I, lambda n: ('np', 'any', n)); rule('NP.pl.' + P, 'any N.pl.' + I, lambda n: ('np', 'any', n))
         for u in FIN: rule('OB.' + P, 'NP.%s.%s' % (u, P))

@@ -1,0 +1,37 @@
+# A story checked against its own rules.
+KINDS
+character: person
+clue
+
+NAMES
+the apprentice, the baker: character
+the riddle: clue
+
+STATES
+character knows clue | past knew | participle known
+
+EVENTS
+character explains clue | noun explanation
+teller (character) tells clue to listener (character) | past told | noun telling
+    needs   the teller knows the clue
+    starts  the listener knows the clue
+character forgets clue | past forgot | participle forgotten | noun forgetting
+    ends    the character knows the clue
+
+START
+At the start, the baker knows the riddle.
+
+RULES
+When the apprentice explains a clue, the apprentice must already know it.
+
+SCENES
+4  the apprentice explains the riddle
+6  the baker tells the riddle to the apprentice
+7  the apprentice forgets the riddle
+8  the apprentice explains the riddle
+
+QUESTIONS
+Who knows the riddle at the end of scene 6?
+Who explained the riddle?
+How many clues did the baker explain?
+When did the baker tell the riddle to the apprentice?

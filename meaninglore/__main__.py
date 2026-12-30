@@ -1,0 +1,43 @@
+"""Meaninglore on the command line.
+
+  python3 -m meaninglore check FILE [--log LOG]       refused sentences, broken rules, gaps, contradictions, answers to the questions
+  python3 -m meaninglore read FILE ["a sentence"]     say back what each rule means, or what one sentence means
+  python3 -m meaninglore ask FILE "a question?" [--log LOG]
+  python3 -m meaninglore clash FILE --for NAME [--size N]   can NAME always keep the rules, whatever the others do?   (needs z3-solver)"""
+import argparse, sys
+from . import Document, Problem, Refused, read
+def main(argv=None):
+    p = argparse.ArgumentParser(prog='meaninglore', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument('what', choices=('check', 'read', 'ask', 'clash')); p.add_argument('file'); p.add_argument('sentence', nargs='?'); p.add_argument('--log')
+    p.add_argument('--for', dest='who', action='append', default=[]); p.add_argument('--size', type=int, default=1); a = p.parse_args(argv)
+    try:
+        d = Document(open(a.file, encoding='utf-8').read(), open(a.log, encoding='utf-8') if a.log else None)
+        return {'check': check, 'read': read_all, 'ask': ask, 'clash': clash}[a.what](d, a)
+    except (Problem, Refused, OSError) as e: print(e); return 2
+def refused(d):
+    for no, s, why in d.problems: print('line %d is refused: %s\n  %s\n' % (no, s, why))
+def check(d, a):
+    refused(d)
+    rs = d.reports(); last = -1
+    for kind, line, source, fact, text in sorted(rs, key=lambda r: -1 if r[1] is None else r[1]):
+        if line != last: print(d.where(line)); last = line
+        print('  %s: %s' % (kind, text))
+    if not rs and (d.scenes or d.history.events): print('no gaps, contradictions or broken rules')
+    for no, s, r in d.questions: print('%s %s' % (s, d.answer_text(r)))
+    return int(bool(rs or d.problems))
+def show(d, r): print('  = ' + ('' if not r.ask else {'yes': 'is it so that ', 'number': 'how many: ', 'when': 'at what times: ', 'list': 'list them: '}[r.ask[0]]) + d.say.of(r.formula))
+def read_all(d, a):
+    if a.sentence: r = read(d.words, a.sentence, n := []); show(d, r); [print('  another reading was ruled out: ' + x) for x in n]; return 0
+    for no, s, f in d.rules: print('%s\n  = %s' % (s, d.say.of(f)), *['  another reading was ruled out: ' + n for m, _, n in d.notes if m == no], sep='\n')
+    for no, s, r in d.questions: print(s); show(d, r)
+    refused(d); return int(bool(d.problems))
+def ask(d, a): print(d.answer_text(read(d.words, a.sentence or '', None, 'QUESTION'))); return 0
+def clash(d, a):
+    from . import solve
+    refused(d)
+    if not a.who: raise Problem("say who has to keep the rules: --for 'the server'")
+    r, h, core = solve.trap(d, [f for _, _, f in d.rules], a.who, a.size); who = ' and '.join(a.who)
+    if r == 'none': print('No clash found with small numbers of everything (%d or more of each): %s can always keep the rules.' % (a.size, who)); return 0
+    if r == 'unknown': print('The solver gave up before finding an answer.'); return 3
+    print('These rules clash:'); [print('  ' + d.rules[i][1]) for i in core]; print('When this happens, %s has no way to keep them all:' % who); [print('  ' + l) for l in solve.tell(d, h)]; return 1
+if __name__ == '__main__': sys.exit(main())
