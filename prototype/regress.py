@@ -25,6 +25,8 @@ ok('every rewrite is accepted',all(accepted(r) for s in W for r in rewrites(s).v
 ok('a reading with no wording is still named',err(W[3],'one maintenance: (no accepted wording yet)',Two))
 ok('"the N of the M" and "the same N" are checked',err("Every answer must be at most 200 ms after the failure of the answer.","not of a failure")
    and err("Every 2 retries of the same admin must be at least 6 s apart.","not of an admin"))
+ok('"after an answer of/by the same N" is checked too',err("Every log must come after an answer of the same admin.","of a request, not of an admin")
+   and err("Every log must come after an answer by the same client.","by a server, not by a client") and err("Every service must come after an answer.","a service has no time"))
 ok('passives are refused with rewrites',len(rewrites("Every deploy must be approved by at least 2 admins during a maintenance."))==2)
 ok('an unknown verb is refused',err("The server must delete any request during any maintenance.","'delete' is not in the language"))
 ok('the action noun is checked everywhere',err("Every deploy must be approved by an admin, each log during a maintenance.","the action here is 'approval'")
@@ -45,6 +47,8 @@ M="There is a maintenance X such that the server must log X within 10 s after X.
 def opts(s): return list(rewrites(s).items())
 ok('"after" a maintenance: its end first, then its start',[k for k,_ in opts(M)]==['after -> end','after -> start'] and 'after the end of X.' in opts(M)[0][1]
    and all(len(opts(s))==2 for s in("Every maintenance must be logged by the server within 10 s after the maintenance.","When a maintenance fails, during the 10 s after the maintenance, the server must not log any deploy.")))
+ok('"must come after a maintenance" too',list(rewrites("Every log must come after a maintenance.").values())==["Every log must come after the %s of a maintenance."%x for x in('end','start')]
+   and err("Every log must come after the end of a failure.","a failure has no start and end"))
 ok('start and end only for what lasts',err("When a request fails, within 10 s after the end of the failure, the server must log the request.","a failure has no start and end"))
 two2=rewrites("During every maintenance, the server must answer every deploy within 10 s after the maintenance.")
 ok('two open choices give a rewrite each',len(two2)==4 and all(accepted(r) for r in two2.values()))

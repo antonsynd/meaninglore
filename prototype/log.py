@@ -14,10 +14,14 @@ def ev(t,W,g):
     T=lambda x:term(x,W,g)
     if k=='eq': return T(t[1])['id']==T(t[2])['id']
     if k=='neq': return T(t[1])['id']!=T(t[2])['id']
+    if k=='after': return pos(T(t[1]))>pos(T(t[2]))
+    if k=='holds': return W['!holds'](t[1],tuple(T(u)['id'] for u in t[2:-1]),pos(T(t[-1])))
+    if k=='win' and t[1]==0 and 'seq' in T(t[3]) and T(t[3])['t']==T(t[4])['t']: return T(t[3])['seq']>=T(t[4])['seq']   # same scene: list order decides
     if k=='win': d=T(t[3])['t']-T(t[4])['t']; return t[1]<=d and (t[2] is None or d<=t[2])
     if k=='in': return T(t[2])['t']<=T(t[1])['t']<=T(t[2])['end']
     if k=='apart': return abs(T(t[2])['t']-T(t[3])['t'])>=t[1]
     if k=='rel': return (T(t[2])['id'],T(t[3])['id']) in W['#'+t[1]]
+def pos(o): return o.get('seq',o.get('t'))      # place in the story, or time in a log
 def term(t,W,g):
     if t[0]=='v': return g[t[1]]
     if t[0]=='name': return {'id':t[1]}

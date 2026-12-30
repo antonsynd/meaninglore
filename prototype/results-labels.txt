@@ -1,4 +1,4 @@
-rules 75 states 413 conflicts 0
+rules 104 states 536 conflicts 0
 
 [1 answer in maintenance]
    During every maintenance, the server must not answer any request. 

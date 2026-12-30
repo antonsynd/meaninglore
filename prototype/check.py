@@ -67,6 +67,8 @@ class World:
         two=lambda a,b,f:z3.Or([z3.And(c,d,f(x,y)) for (c,x),(d,y) in itertools.product(s.term(a,g),s.term(b,g))])
         if k=='eq': return two(t[1],t[2],lambda x,y:x['id']==y['id'])
         if k=='neq': return two(t[1],t[2],lambda x,y:x['id']!=y['id'])
+        if k=='after': return two(t[1],t[2],lambda x,y:x['t']>y['t'])
+        if k=='holds': raise Err('the solver does not know facts that last yet; check them on a story with facts.py')
         if k=='win': return two(t[3],t[4],lambda x,y:z3.And(t[1]<=x['t']-y['t'],True if t[2] is None else x['t']-y['t']<=t[2]))
         if k=='in': return two(t[1],t[2],lambda x,y:z3.And(y['t']<=x['t'],x['t']<=y['end']))
         if k=='apart': return two(t[2],t[3],lambda x,y:z3.Or(x['t']-y['t']>=t[1],y['t']-x['t']>=t[1]))
