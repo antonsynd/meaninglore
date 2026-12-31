@@ -8,7 +8,7 @@ Meaninglore is a controlled English in which every accepted sentence has exactly
 
 ## Commands
 
-There is no build step, linter or test framework. Each test is a script that exits non-zero on failure. Only `clash` and the solver tests need a dependency: `pip install -r requirements.txt` (z3). Without it `test_solver.py` prints that it is skipped and passes.
+There is no build step, linter or test framework. Each test is a script that exits non-zero on failure. Install z3 first (`pip install -r requirements.txt`). Only `clash` needs it, but without it `test_docs.py` crashes, `test_solver.py` is skipped and still passes, and `test_fuzz.py` leaves out the comparison with the solver.
 
 ```
 python3 -m meaninglore check FILE [--log LOG]          # also: read, ask, words, clash (see README.md)
@@ -25,7 +25,7 @@ python3 tests/test_fuzz.py [seconds] [seed]
 python3 tests/test_mutants.py [how many|all] [seed] [file]   # plants mistakes in a copy of the package; 300 take about 5 minutes
 ```
 
-The first five take seconds, so run them after any change. The random tests use every core; `PROCS=2` limits that when running several side by side.
+The first five take seconds, so run them after any change. The random tests start one process per core, and their sizes and seconds are per process. `PROCS=2` limits that when running several side by side.
 
 To try one sentence with the word lists the tests use (`LOGS`, `HOUSE`, `DOORS`, `GATES` in `tests/words.py`):
 
@@ -49,6 +49,8 @@ Two exceptions carry the main distinction, and picking the wrong one is the easi
 - `Drop`: this tree can't be meant (wrong types, nothing to refer to). It disappears, and another tree may be accepted.
 - `Unclear`: a reader could mean this, but it isn't settled. The whole sentence is refused, even if another tree is fine.
 
+In between is the formula `('open', reason)`: something is left out, such as when a state holds. It counts as a reading, so it can make a sentence ambiguous, but it is never accepted.
+
 When in doubt, refuse, with a suggestion that itself works when pasted back.
 
 ## Checking
@@ -57,13 +59,13 @@ When in doubt, refuse, with a suggestion that itself works when pasted back.
 
 `solve.py` gives the same formulas to Z3 over small worlds. `trap()` is behind `clash`: can the others act so that someone can no longer keep the rules? It must answer "unknown" rather than report a clash that only comes from running out of time or events.
 
-A new kind of formula has to be handled in `resolve.py` (types and `canon`), `model.py`, `solve.py` and `say.py`. The evaluator and the solver are kept independent on purpose, because `test_fuzz.py` compares them; don't share truth rules between them.
+A new kind of formula has to be handled in `resolve.py` (types, and `canon` if it has more than one way to be written), `model.py`, `solve.py` and `say.py`. The evaluator and the solver are kept independent on purpose, because `test_fuzz.py` compares them; don't share truth rules between them.
 
 ## Tests
 
 - `sentences.txt` and `examples.txt` hold expected output. After `--update`, read the diff line by line: the file records what was judged right, not what the program happens to say. Add new sentences to `sentences.txt` under a `## WORDLIST` heading and let `--update` fill in the answers.
 - `tests/keys/` holds answer keys written by others who never saw this code. Don't change them to match the program.
-- `test_docs.py` reads every sentence in quotes that starts with a capital letter in the "Sentences" to "Reports" part of `language.md`, so those have to be accepted with `LOGS` or `HOUSE`.
+- In `language.md`, from "Sentences" to "Reports", `test_docs.py` tries every table cell that is a sentence and every quoted text that starts with a capital letter. They have to be accepted with `LOGS` or `HOUSE`, unless they contain "...".
 - `test_mutants.py` lets a share of `ALLOWED` go unnoticed. If it fails, add cases rather than raising the share.
 - The history that `clash` prints can differ from run to run, so don't record it as expected output.
 
