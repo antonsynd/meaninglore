@@ -9,6 +9,8 @@ permissions:
 concurrency:
   group: tests-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/mainline' }}
+env:
+  GIT_DEFAULT_HASH: sha256        # what this repository uses. Without it, actions/checkout can't fetch the commit
 defaults:
   run:
     shell: bash
