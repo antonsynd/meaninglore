@@ -1,3 +1,25 @@
+$ python3 -m meaninglore clash examples/account.txt --for 'the wallet'
+No clash found with small numbers of everything (1 or more of each): the wallet can always keep the rules.
+(exit 0)
+
+$ python3 -m meaninglore clash examples/service.txt
+line 26 is refused: The server must log every request that has a token during a maintenance.
+  it has 2 readings:
+    The server must log every [request that has a token during a maintenance].
+    The server must log [every request that has a token] during a maintenance.
+
+say who has to keep the rules: --for 'the server'
+(exit 2)
+
+$ python3 -m meaninglore clash examples/service.txt --for 'the client'
+line 26 is refused: The server must log every request that has a token during a maintenance.
+  it has 2 readings:
+    The server must log every [request that has a token during a maintenance].
+    The server must log [every request that has a token] during a maintenance.
+
+'the client' is not a name or a kind in the word list
+(exit 2)
+
 $ python3 -m meaninglore check examples/riddle.txt
 scene 4, the apprentice explains the riddle
   gap: rule 1 needs "the apprentice knows the riddle", which first holds after scene 6, the baker tells the riddle to the apprentice

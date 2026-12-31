@@ -1,4 +1,6 @@
 """Word lists for the tests."""
+import os
+CPUS = int(os.environ.get('PROCS') or os.cpu_count())        # how many processes a test may use
 LOGS = '''KINDS
 person
 client: person
@@ -73,3 +75,24 @@ character has key
 key fits door | past fitted
 key is red
 '''
+# names that look like each other, and events that last
+GATES = '''KINDS
+character: person
+robot: person
+door
+lamp
+NAMES
+Ana: character
+Bolt: robot
+the side gate: door
+EVENTS
+character unlocks door | noun unlocking
+  ends the door is locked
+robot locks lamp | noun locking
+  starts the lamp is locked
+lamp fails | noun failure
+STATES
+door or lamp is locked
+lamp is lit
+'''
+DOORS = HOUSE.replace('NAMES\n', 'NAMES\nthe oak door, the side door: door\noak door: key\nthe very old iron gate: door\n').replace('door\nkey\n', 'door\nkey\noutage: lasting event\nperson\n', 1).replace('| noun entry', '| noun entry | lasting')

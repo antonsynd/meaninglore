@@ -54,13 +54,18 @@ In `meaninglore/`: `words.py` reads the word list, `grammar.py` holds the gramma
 ## Tests
 
 ```
-python3 tests/test_sentences.py   # what about 200 sentences mean, or why they are refused
+python3 tests/test_sentences.py   # what about 360 sentences mean, or why they are refused
 python3 tests/test_keys.py        # verdicts against the answer keys, on random logs and stories
 python3 tests/test_states.py      # states and time against checks written by hand
 python3 tests/test_solver.py      # clashes worked out by hand. About a minute
 python3 tests/test_fuzz.py        # random sentences: crashes, brackets, and solver against evaluator. About a minute
+python3 tests/test_files.py       # whole files and logs: reports, answers and refusals
 python3 tests/test_docs.py        # the examples in the docs
+python3 tests/test_properties.py  # what has to be true of any sentence and any history. Half a minute
+python3 tests/test_mutants.py     # plants 100 small mistakes and sees whether the other tests notice. About two minutes
 ```
+
+`test_mutants.py` accepts that up to 20% of the mistakes go unnoticed, because some change nothing that matters. `test_mutants.py 300 5` tries 300 with another seed, and `all` tries every one, which takes hours.
 
 ## Limits
 

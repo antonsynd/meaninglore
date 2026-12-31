@@ -41,6 +41,7 @@ class Say:
         fs = [g for f in fs for g in (f[1:] if f[0] == 'and' and word == ', and ' else (f,))]; out = [self.f(f) for f in fs]
         return word.join(['(%s)' % x if self.runs_on(f) else x for f, x in zip(fs[:-1], out)] + out[-1:])
     def runs_on(self, f): return f[0] in ('q', 'and', 'or') or f[0] == 'not' and f[1][0] == 'q'
+    def lasts(self, t): return t[0] == 'v' and self.w.is_a(self.bound.get(t[1], ''), 'lasting event')
     def f(self, f, yes=True):
         k = f[0]; no = '' if yes else 'not '
         if k == 'true': return 'nothing more' if yes else 'never'
@@ -70,6 +71,7 @@ class Say:
         if k == 'isa': return a(1) + ' ' + be + an(f[2])
         if k in ('fixed', 'holds'): return self.fact(f[1], a(2), f[3] and a(3), yes) + ('' if k == 'fixed' else ' ' + self.moment(f[4]))
         if k == 'inside': return 'it is %sin %s' % (no, self.per(f[2]))
+        if k == 'overlap' and self.lasts(f[1]): return '%s %s %s' % (a(1), 'overlaps' if yes else 'does not overlap', a(2))
         if k in ('during', 'overlap'): return '%s %sduring %s' % (a(1), be, a(2))
         if k in ('after', 'before'): return '%s %s%s %s' % (a(1), be, k, a(2))
         if k == 'window':

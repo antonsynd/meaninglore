@@ -83,8 +83,9 @@ class World:
             for what, f in self.effects.get(e['kinds'][0], ()): self.src.setdefault((what, f[1]), []).append((e, f))
         for (what, p), es in self.src.items():      # no start and end of one state at the same moment
             if what == 'ends':
-                for (a, _), (b, _) in itertools.product(es, self.src.get(('starts', p), ())):
-                    if a is not b: self.wf['we' if 'we' in (a['side'], b['side']) else 'they'].append(z3.Implies(z3.And(a['p'], b['p']), a['end'] != b['end']))
+                for (a, f), (b, g) in itertools.product(es, self.src.get(('starts', p), ())):
+                    same = [z3.And(*gs) for x, gx in self.choices(f[2], a) for y, gy in self.choices(f[3], a) for u, gu in self.choices(g[2], b) if self.same(x, u) for v, gv in self.choices(g[3], b) if self.same(y, v) for gs in [(gx, gy, gu, gv)]]
+                    if a is not b and same: self.wf['we' if 'we' in (a['side'], b['side']) else 'they'].append(z3.Implies(z3.And(a['p'], b['p'], z3.Or(same)), a['end'] != b['end']))
         for e in self.events:       # needs hold
             for what, f in self.effects.get(e['kinds'][0], ()):
                 if what == 'needs':
@@ -199,15 +200,21 @@ def tell(doc, h):
     for f in sorted(h.fixed - doc.fixed - h.given, key=repr): out.append(say.fact(f[0], doc.words_of(f[1]), doc.words_of(f[2])))
     for f, spans in h.spans.items():
         if spans and spans[0][0][0] < 0 and f not in h.given: out.append('at the start, ' + say.fact(f[0], doc.words_of(f[1]), doc.words_of(f[2])))
-    for e in h.events: out.append('%d ms%s  %s%s' % (e.start[0], ' to %d ms' % e.end[0] if e.end != e.start else '', e.id, ''.join(' %s %s' % (r, x) for r, x in e.roles.items())))
+    for e in h.events: out.append('%d ms%s  %s%s' % (e.start[0], ' to %d ms' % e.end[0] if e.end != e.start else '', doc.words_of(e.id), ''.join(' %s %s' % (r, doc.words_of(x)) for r, x in e.roles.items())))
     return out
 def solver(limit): s = z3.Solver(); s.set('timeout', int(limit * 1000)); return s
 def follows(doc, rules, claim, size=1, limit=20):
     """Is there a history that keeps the rules but not the claim? -> ('no', history) or ('yes', None), or ('unknown', None)"""
     w = World(doc, [*rules, claim], size); s = solver(limit); fs = [w.true(f) for f in rules]; c = w.true(claim); s.add(w.wf['they'] + w.wf['we'] + fs + [z3.Not(c)]); r = s.check()
     return ('no', w.history(s.model())) if r == z3.sat else ('yes' if r == z3.unsat else 'unknown', None)
-def ours(world, f):                 # does the rule touch anything 'we' do?
-    kinds = {e['kinds'][0] for e in world.events if e['side'] == 'we'}; return any(x[0] == 'q' and any(world.w.is_a(k, x[3]) for k in kinds) for x in walk(f)) or any(what != 'needs' and any(e['side'] == 'we' for e, _ in es) for (what, p), es in world.src.items() for x in walk(f) if x[0] == 'holds' and x[1] == p)
+def ours(world, f):                 # can anything 'we' do change whether the rule is kept?
+    mine = {str(v) for v in world.vars['we']}; todo = [z3.simplify(world.true(f))]; seen = set()
+    while todo:
+        x = todo.pop()
+        if x.get_id() in seen: continue
+        seen.add(x.get_id()); todo += x.children()
+        if z3.is_const(x) and str(x) in mine: return True
+    return False
 def trap(doc, rules, controls, size=1, limit=60):
     """Something the others can do, keeping the rules that are only about them, that leaves 'us' no way to keep all rules.
     -> ('clash', history, the rules that clash) or ('none' or 'unknown', None, None)"""

@@ -176,8 +176,7 @@ def readings(words, text, start=None):
                 f = m.sentence(tree) if start == 'CLAIM' else m.question(tree)
                 if start != 'CLAIM': ask = f[:2]; f = f[2]
                 if ask and ask[1]: f = ('q', 'ex', ask[1], m.vars[ask[1]].noun, TRUE, f)      # the thing asked for can be referred to
-                names = [(i, n) for i in range(len(toks)) for j in range(i + 1, min(len(toks), i + 1 + max(map(len, words.forms.get('Name', ())), default=0))) for n in words.forms.get('Name', {}).get(tuple(x.lower() for x in toks[i:j]), ())]
-                good, no = Resolver(words, m, names).results(f); drops += [e for e in no if e.from_words]
+                good, no = Resolver(words, m, sorted(named(words, tree))).results(f); drops += [e for e in no if e.from_words]
                 if p: raise Unclear(p)
                 seen[key] = [(g, its, ask, repr((ask and ask[0], canon(g)))) for g, its in good]
         except Drop as e: drops.append(e); continue
@@ -189,12 +188,15 @@ def readings(words, text, start=None):
     if len(rs) > 1: label(words, rs, toks, spans)
     else: rs[0].text = join(toks, spans)
     return rs, list(dict.fromkeys(e.why for e in drops if e.from_words))
+def named(words, tree):         # the names in a tree, with their places
+    if tree[:1] == ('name',) and tree[1] in words.names: return {(tree[2], tree[1])}
+    return {x for c in tree if isinstance(c, tuple) for x in named(words, c)}
 def label(words, rs, toks, spans):
     covers = [(n, cover(t)) for n, r in enumerate(rs) for t in r.trees]
     for n, r in enumerate(rs):
         others = [c for m, c in covers if m != n]
-        cand = sorted({p for t in r.trees for p in cover(t) if p[1] - p[0] > 1 and p[1] - p[0] < len(toks) - 1}, key=lambda p: p[1] - p[0])
-        fewest = next((ps for k in range(4) for ps in itertools.combinations(cand, k) if not any(map(set(ps).issubset, others))), None)
+        cands = [sorted((p for p in cover(t) if 1 < p[1] - p[0] < len(toks) - 1), key=lambda p: p[1] - p[0]) for t in r.trees]         # all in one tree, or they wouldn't fit together
+        fewest = next((ps for k in range(5) for cand in cands for ps in itertools.combinations(cand, k) if not any(map(set(ps).issubset, others))), None)
         if fewest is not None: r.text = join(toks, [*spans, *[p for p in fewest if p not in spans]])
         else:
             out = list(toks)

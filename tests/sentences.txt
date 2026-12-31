@@ -440,3 +440,298 @@ Ana must know every clue throughout a story night.
     = for every clue: there is a story night where at every moment when it is in the story night: Ana knows the clue at that moment
 Ana must know every clue at the end of a story night.
     = for every clue: there is a story night where Ana knows the clue at the end of the story night
+## DOORS
+Ana must not open the oak door and lock the side door.
+    REFUSED 'not ... and ...' can mean neither, or not both together. Write one sentence for each, or say 'or' for neither
+Ana must not open the oak door or lock the side door.
+    = it is not so that (either (there is an opening where the opening is by Ana, and the opening is of the oak door), or there is a locking where the locking is by Ana, and the locking is of the side door)
+Ana must not open the oak door and the side door.
+    REFUSED 'not ... and ...' can mean neither, or not both together. Write one sentence for each, or say 'or' for neither
+Ana did not open and lock the oak door.
+    REFUSED 'not ... and ...' can mean neither, or not both together. Write one sentence for each, or say 'or' for neither
+No guard may open and lock any door.
+    REFUSED 'not ... and ...' can mean neither, or not both together. Write one sentence for each, or say 'or' for neither
+No guard may open the oak door and the side door.
+    REFUSED 'not ... and ...' can mean neither, or not both together. Write one sentence for each, or say 'or' for neither
+Every guard that did not open and lock the oak door must be awake now.
+    REFUSED 'not ... and ...' can mean neither, or not both together. Write one sentence for each, or say 'or' for neither
+Every guard that opened the oak door and locked the side door must be awake now.
+    = for every guard where (there is an opening where the opening is by the guard, and the opening is of the oak door), and there is a locking where the locking is by the guard, and the locking is of the side door: the guard is awake now
+Only Ana may open and lock a door.
+    REFUSED 'not ... and ...' can mean neither, or not both together. Write one sentence for each, or say 'or' for neither
+The baker and the thief opened a door.
+    REFUSED it isn't clear whether it's the same door for both. Say 'must each ...', or 'There must be a door that ...' for the same one
+The baker and the thief must each open a door.
+    = (there is a door where there is an opening where the opening is by the baker, and the opening is of the door), and there is another door (door 2) where there is another opening (opening 2) where the opening 2 is by the thief, and the opening 2 is of the door 2
+The baker or the thief opened a door.
+    = either (there is a door where there is an opening where the opening is by the baker, and the opening is of the door), or there is another door (door 2) where there is another opening (opening 2) where the opening 2 is by the thief, and the opening 2 is of the door 2
+Ana must give the oak door and oak door to a guard.
+    REFUSED the word list says you give a key, not a door
+Ana opened the oak door and hid it in the vault.
+    REFUSED the word list says you hide a key, not a door
+Ana opened the oak door and locked it.
+    = (there is an opening where the opening is by Ana, and the opening is of the oak door), and there is a locking where the locking is by Ana, and the locking is of the oak door
+Ana opened the very old iron gate and locked it.
+    = (there is an opening where the opening is by Ana, and the opening is of the very old iron gate), and there is a locking where the locking is by Ana, and the locking is of the very old iron gate
+When the kettle poops at least 3 times, Ana must then be awake.
+    REFUSED a number here can mean the last of them, or each one. Say 'When' about one time, and count in the rule itself
+When the kettle poops and Ana opens a door, Ana must then be awake.
+    REFUSED 'poops' without a number can mean usually, or every one. Say 'every ...' or give a number
+When every dog poops, Ana must then be awake.
+    REFUSED in a 'When', 'If' or 'While' clause use 'a' or 'the': it already covers every case
+When Ana and the baker open a door, the door must then be locked.
+    REFUSED 'and' between two things in a 'When' clause can mean together or each. Write one sentence for each
+When did Ana open the oak door exactly twice?
+    REFUSED ask 'when' about one thing at a time, by name, and without a number
+When did Ana open every door?
+    REFUSED ask 'when' about one thing at a time, by name, and without a number
+When did Ana open a door?
+    = when: there is an opening where there is a door where the opening is by Ana, and the opening is of the door
+When did every guard open the oak door?
+    REFUSED ask 'when' about one thing at a time, by name, and without a number
+When was Ana awake?
+    REFUSED 'when' asks about something that happens. For something that lasts, ask 'Was ... at the end of ...?'
+When was the oak door opened by Ana?
+    = when: there is an opening where the opening is of the oak door, and the opening is by Ana
+Which door did Ana open?
+    = list: there is a door where there is an opening where the opening is by Ana, and the opening is of the door
+Which door did every guard open?
+    REFUSED 'which ... did every ...' can ask for one answer or one for each. Ask about one thing, or turn it round
+Which door did Ana not open?
+    = list: there is a door where there is no opening where the opening is by Ana, and the opening is of the door
+Which guards were awake at the end of every story night?
+    = list: there is a guard where for every story night: the guard is awake at the end of the story night
+How many doors did Ana open at least twice?
+    = number: there is a door where there are at least 2 openings where the opening is by Ana, and the opening is of the door
+Did Ana open every door?
+    = yes: for every door: there is an opening where the opening is by Ana, and the opening is of the door
+Is any door locked now?
+    = yes: there is a door where the door is locked now
+Is there a door that is locked now?
+    REFUSED it isn't a sentence this language knows
+Ana opened the oak door between the start of a story night and the end of the story night.
+    = there is an opening where the opening is by Ana, and the opening is of the oak door, and there is a story night where the opening is after the start of the story night or at the same time, and the opening is before the end of the story night or at the same time
+Ana opened the oak door between a locking of the oak door and an unlocking of the oak door.
+    = there is an opening where the opening is by Ana, and the opening is of the oak door, and there is a locking where the locking is of the oak door, and there is an unlocking where the unlocking is of the oak door, and either (the opening is after the locking or at the same time, and the opening is before the unlocking or at the same time), or the opening is after the unlocking or at the same time, and the opening is before the locking or at the same time
+Ana opened the oak door between 2026-01-05T10:00 and 2026-01-06T10:00.
+    = there is an opening where the opening is by Ana, and the opening is of the oak door, and the opening is after 2026-01-05T10:00:00 or at the same time, and the opening is before 2026-01-06T10:00:00 or at the same time
+Ana opened the oak door between 2026-01-06T10:00 and 2026-01-05T10:00.
+    REFUSED it ends before it starts
+Ana opened the oak door on 2026-01-05.
+    = there is an opening where the opening is by Ana, and the opening is of the oak door, and the opening is during 2026-01-05
+Ana opened the oak door before 2026-02-30.
+    REFUSED '2026-02-30' is not a date: write 2026-01-31, or 2026-01-31T14:00
+Ana opened the oak door within 1 h after 2026-01-05.
+    REFUSED a date is a whole day. Give the time too: 2026-01-31T14:00
+Ana opened the oak door within 1 h after 2026-01-05T14:30.
+    = there is an opening where the opening is by Ana, and the opening is of the oak door, and the opening is at most 1 h after 2026-01-05T14:30:00
+From 2026-12-31T10:00 until 2026-12-30T10:00, Ana must be awake.
+    REFUSED it ends before it starts
+From 2026-12-29T10:00 until 2026-12-30T10:00, Ana must be awake.
+    = at every moment when it is in the time from 2026-12-29T10:00:00 until 2026-12-30T10:00:00: Ana is awake at that moment
+From 2026-12-30 until 2026-12-31, Ana must be awake.
+    REFUSED a date is a whole day. Give the time too: 2026-01-31T14:00
+Ana must be awake from the locking until 2026-12-30T10:00.
+    REFUSED no locking has been mentioned that 'the locking' could mean
+When Ana locks a door, the door must be locked from the locking until 2026-12-30T10:00.
+    = for every door: for every locking where the locking is by Ana, and the locking is of the door: 2026-12-30T10:00:00 is after the locking or at the same time, and at every moment when it is in the time from the locking until 2026-12-30T10:00:00: the door is locked at that moment
+When a room starts, Ana must then be awake.
+    REFUSED a room has no start and end
+When a siren call starts, Ana must then be awake.
+    = for every siren call: Ana is awake just after the start of the siren call
+When a siren call ends, Ana must open the oak door within 10 s after the end of the siren call.
+    = for every siren call: there is an opening where the opening is by Ana, and the opening is of the oak door, and the opening is at most 10 s after the end of the siren call
+When a character enters a room, the character must then be awake.
+    = for every character: for every room: for every entry where the entry is by the character, and the entry is of the room: the character is awake just after the entry
+When a character enters a room, Ana must lock the oak door within 10 s after the entry.
+    REFUSED an entry lasts, so say 'the end of' or 'the start of' it
+When a character enters a room, Ana must lock the oak door within 10 s after the end of the entry.
+    = for every character: for every room: for every entry where the entry is by the character, and the entry is of the room: there is a locking where the locking is by Ana, and the locking is of the oak door, and the locking is at most 10 s after the end of the entry
+Ana opened a door and locked it.
+    REFUSED 'door' can't be reached from here: it belongs to another part of the sentence. Name it, or say 'There is a door such that ...'
+Ana opened a door and locked the door.
+    REFUSED 'door' can't be reached from here: it belongs to another part of the sentence. Name it, or say 'There is a door such that ...'
+There is a door such that Ana opened the door and locked it.
+    = there is a door where (there is an opening where the opening is by Ana, and the opening is of the door), and there is a locking where the locking is by Ana, and the locking is of the door
+There is a door X such that Ana opened X and locked X.
+    = there is a door where (there is an opening where the opening is by Ana, and the opening is of the door), and there is a locking where the locking is by Ana, and the locking is of the door
+For every door X, Ana opened X and locked X.
+    = for every door: (there is an opening where the opening is by Ana, and the opening is of the door), and there is a locking where the locking is by Ana, and the locking is of the door
+There is a door that was opened by Ana and locked by Ana.
+    = there is a door where (there is an opening where the opening is of the door, and the opening is by Ana), and there is a locking where the locking is of the door, and the locking is by Ana
+When Ana opens a door, Ana must lock the door after the opening.
+    REFUSED say by when to lock, for example 'within 10 s after ...'
+When Ana opens a door, Ana must not lock the door after the opening.
+    = for every door: for every opening where the opening is by Ana, and the opening is of the door: there is no locking where the locking is by Ana, and the locking is of the door, and the locking is after the opening
+When Ana opens a door, no character may lock the door after the opening.
+    = for every door: for every opening where the opening is by Ana, and the opening is of the door: there is no character where there is a locking where the locking is by the character, and the locking is of the door, and the locking is after the opening
+When Ana opens a door, Ana must lock the door at least 10 s after the opening.
+    REFUSED say by when to lock, for example 'within 10 s after ...'
+When Ana opens a door, Ana must lock the door before a story night.
+    REFUSED 'before a ...' can mean before the first one or before some one. Turn it round: 'must come after ...'
+When Ana opens a door, there must be a locking of the door.
+    REFUSED say when, for example 'a locking within 10 s after ...'
+When Ana opens a door, there must be a locking of the door within 10 s after the opening.
+    = for every door: for every opening where the opening is by Ana, and the opening is of the door: there is a locking where the locking is of the door, and the locking is at most 10 s after the opening
+Every outage must happen outside every story night.
+    = for every outage: there is no story night where the outage overlaps the story night
+Every opening must happen outside every story night.
+    = for every opening: there is no story night where the opening is during the story night
+Every outage must happen during a story night.
+    = for every outage: there is a story night where the outage is during the story night
+Every outage must happen at least twice.
+    REFUSED it isn't a sentence this language knows. It could be followed up to 'Every outage'
+Every outage must happen.
+    REFUSED it isn't a sentence this language knows. It could be followed up to 'Every outage'
+Every outage must start during a story night.
+    = for every outage: there is a story night where the start of the outage is during the story night
+Every outage must end within 10 s after the start of the outage.
+    = for every outage: the end of the outage is at most 10 s after the start of the outage
+Ana opened the oak door exactly twice at least once.
+    REFUSED there are two counts
+Ana must always open the oak door.
+    REFUSED it isn't a sentence this language knows
+Ana must open the oak door to the thief.
+    REFUSED the word list doesn't give 'open' a 'to ...'
+Ana must open the oak door by the thief.
+    REFUSED it isn't a sentence this language knows. It could be followed up to 'Ana must open the oak door'
+Ana must know the letter by the thief.
+    REFUSED it isn't a sentence this language knows. It could be followed up to 'Ana must know the letter'
+Ana must know the letter exactly twice.
+    REFUSED 'know' isn't something that can be counted in time
+Ana must know the letter at the end.
+    REFUSED it isn't a sentence this language knows. It could be followed up to 'Ana must know the letter'
+Ana must know the letter during a story night.
+    REFUSED 'during' with 'know' can mean all the time or at some moment. Say 'throughout ...', 'from ... until ...' or 'at some moment during ...'
+Ana must be awake during every story night at the end of every siren call.
+    REFUSED it isn't clear whether there is one story night for all, or one for every siren call. Say 'For every siren call X, ...', or for one: 'that happens ...'
+Ana must be awake at the end of 2 story nights.
+    REFUSED it isn't a sentence this language knows. It could be followed up to 'Ana must be awake at the end of'
+Ana must open the oak door after every story night.
+    REFUSED 'after every ...' can mean after each one or after the last one
+Ana must open the oak door after 2 sightings.
+    REFUSED '2 sightings' can mean exactly or at least. Say which
+Ana must open the oak door before a sighting.
+    REFUSED 'before a ...' can mean before the first one or before some one. Turn it round: 'must come after ...'
+Ana must open the oak door before the end of a story night.
+    REFUSED 'before a ...' can mean before the first one or before some one. Turn it round: 'must come after ...'
+Ana must open the oak door at least 10 s after a sighting.
+    REFUSED 'at least ... after a ...' can mean one of them is that far away, or all of them are. Say 'No ... may ... within ... after any ...', or 'after a ...'
+Ana must open the oak door after a story night.
+    REFUSED a story night lasts, so say 'the end of' or 'the start of' it
+Ana must open the oak door after the vault.
+    REFUSED a room has no time
+Ana must open the oak door during the vault.
+    REFUSED nothing can happen during a room: it has no start and end
+Ana must open the oak door during a sighting.
+    REFUSED nothing can happen during a sighting: it has no start and end
+Ana must open the oak door throughout a story night.
+    REFUSED 'throughout' goes with something that lasts
+Within 10 s after a sighting, Ana must not open the oak door.
+    REFUSED 'within ...' in front of 'must not' can sound like a deadline for stopping. Say 'during the ... after ...'
+During a story night, Ana must open the oak door.
+    REFUSED 'During a ...' in front can mean one or any. Say 'During every ...' or 'There is a ... during which ...'
+During at least 2 story nights, Ana must open the oak door.
+    REFUSED it isn't a sentence this language knows
+During exactly 1 story night, Ana must open the oak door.
+    REFUSED 'During exactly 1 ...' in front can mean one or any. Say 'During every ...' or 'There is a ... during which ...'
+During every story night, Ana must open the oak door.
+    = for every story night: there is an opening where the opening is by Ana, and the opening is of the oak door, and the opening is during the story night
+At the end of every story night, Ana must be awake.
+    = for every story night: Ana is awake at the end of the story night
+At the end of every story night, Ana must have a key.
+    REFUSED nothing in this sentence can change from one moment to the next, so leave the time out
+At the end of a story night, Ana must be awake.
+    REFUSED a time phrase with 'a ...' in front can mean one of them or every one. Say 'When ..., ...' or 'For every ..., ...', or put it last
+At every moment, Ana must have a key.
+    REFUSED nothing in this sentence can change from one moment to the next, so leave the time out
+While Ana is awake, Ana must open the oak door.
+    REFUSED 'While ...' goes with 'must not' or with something that lasts. For something to be done, say 'When ...' and by when
+While Ana is awake, Ana must not open any door.
+    = there is no door where there is an opening where the opening is by Ana, and the opening is of the door, and Ana is awake just before the opening
+While Ana is awake, the thief must be awake.
+    = at every moment when Ana is awake at that moment: the thief is awake at that moment
+While Ana has a key, the thief must be awake.
+    REFUSED 'While' needs something that lasts and can change. Say 'When ...' for something that happens
+While a guard is awake, no character may open any door or lock any door.
+    = for every guard: there is no character where either (there is a door where there is an opening where the opening is by the character, and the opening is of the door, and the guard is awake just before the opening), or there is another door (door 2) where there is a locking where the locking is by the character, and the locking is of the door 2, and the guard is awake just before the locking
+If Ana has a key, the thief must be awake now.
+    = for every key: either Ana does not have the key, or the thief is awake now
+If Ana opens a door, the thief must be awake now.
+    REFUSED say 'When ...' for something that happens
+If Ana is awake, the thief must be awake now.
+    REFUSED say 'While ...' for something that can change
+Ana must be a guard.
+    = Ana is a guard
+The kettle must be a guard.
+    REFUSED an animal is never a guard
+Ana must be a dog.
+    REFUSED a guard is never a dog
+The vault must open the oak door.
+    REFUSED a room can't open: the word list says a character does
+Ana must open the vault.
+    REFUSED the word list says you open a door, not a room
+Ana must give a key to the vault.
+    REFUSED the word list wants a character after 'to', not a room
+Ana must hide a key in the thief.
+    REFUSED the word list wants a room after 'in', not a character
+Every guard with a key must be awake now.
+    = for every guard where there is a key where the guard has the key: the guard is awake now
+Every guard with the vault must be awake now.
+    REFUSED the word list doesn't let a guard 'have' a room
+Every room with a key must be opened.
+    REFUSED the word list doesn't let a room 'have' a key
+Every key in the vault must be red.
+    REFUSED say when: 'already' (just before), 'then' (just after), 'always', 'throughout ...' or 'at the end of ...'
+Every key by Ana must be red.
+    REFUSED a key can't be described with 'by ...'
+Every opening by Ana must happen during a story night.
+    = for every opening where the opening is by Ana: there is a story night where the opening is during the story night
+Every opening in the vault must happen during a story night.
+    REFUSED the word list doesn't let an opening be 'in' a room
+Every opening with a key must happen during a story night.
+    REFUSED the word list doesn't let an opening 'have' a key
+Every guard during a story night must be awake now.
+    REFUSED a guard has no time
+Every guard who has a key must be awake now.
+    = for every guard where there is a key where the guard has the key: the guard is awake now
+Every door who is locked now must be red.
+    REFUSED 'who' is for people: write 'that'
+Some guard must open the oak door.
+    REFUSED 'some': say 'a ...' or 'at least 1 ...'
+Any guard must open the oak door.
+    REFUSED 'any guard' here can mean some or every. Say 'a guard' or 'every guard'
+Most guards must open the oak door.
+    REFUSED 'guards' without a number can mean usually, or every one. Say 'every ...' or give a number
+Ana should open the oak door.
+    REFUSED 'should' lets the reader ignore it. Say 'must'
+Ana opens the oak door.
+    REFUSED the plain present can be a habit, a rule or a report. Say 'must ...' for a rule, or use the past for what happened
+Ana [must open the oak door.
+    REFUSED there is a '[' without a ']'
+Ana must] open the oak door.
+    REFUSED there is a ']' without a '['
+[Ana must] open the oak door.
+    REFUSED no reading fits those brackets
+[[Ana] must [open [the oak door]]].
+    = there is an opening where the opening is by Ana, and the opening is of the oak door
+If Ana has a key the thief must be awake now.
+    REFUSED put a comma after the 'if ...' part
+Ana must open the green door.
+    REFUSED 'green' is not in the language or the word list
+The oak door Ana must open.
+    REFUSED it isn't a sentence this language knows. It could be followed up to 'The oak door'
+The dog must be awake now.
+    REFUSED no dog has been mentioned that 'the dog' could mean
+The door X must be locked now.
+    REFUSED it isn't a sentence this language knows. It could be followed up to 'The door'
+Ana must open X.
+    REFUSED nothing here is called X
+Ana believes that the oak door is locked.
+    REFUSED say when: 'already' (just before), 'then' (just after), 'always', 'throughout ...' or 'at the end of ...'
+At the end of every story night, Ana must believe that the oak door is locked.
+    = for every story night: Ana believes that the oak door is locked at the end of the story night
+At the end of every story night, Ana must believe that the oak door is not locked.
+    = for every story night: Ana believes that the oak door is not locked at the end of the story night
+At the end of every story night, Ana must not believe that any key is red.
+    REFUSED it isn't a sentence this language knows. It could be followed up to 'At the end of every story night'

@@ -7,7 +7,7 @@ from meaninglore import Document, Words, read
 from meaninglore.model import History, Event
 import random_logs, story_key
 from log_key import ORACLE
-from words import LOGS
+from words import LOGS, CPUS
 
 # number in the key -> the sentence. A few are reworded, because the key's own wording is now refused as having two meanings (14, 15, 16, 25)
 KEY = {1: "The server must answer every request within 200 ms after the request.", 2: "During every maintenance, the server must not answer any request.",
@@ -159,13 +159,13 @@ def stories(args):
             if sorted(map(repr, map(fact, d.state(t)))) != sorted(map(repr, story_key.true_after(J, t))): wrong.append((J, t, 'state'))
     return n, wrong, kinds
 if __name__ == '__main__':
-    n = int(sys.argv[1]) if len(sys.argv) > 1 else 1500; m = int(sys.argv[2]) if len(sys.argv) > 2 else 400; cpus = os.cpu_count(); bad = 0
-    with multiprocessing.get_context('fork').Pool(cpus) as pool:
-        a = pool.map_async(logs, [(s, n) for s in range(cpus)]); b = pool.map_async(stories, [(100 + s, m) for s in range(cpus)]); a, b = a.get(), b.get()
+    n = int(sys.argv[1]) if len(sys.argv) > 1 else 1500; m = int(sys.argv[2]) if len(sys.argv) > 2 else 400; bad = 0
+    with multiprocessing.get_context('fork').Pool(CPUS) as pool:
+        a = pool.map_async(logs, [(s, n) for s in range(CPUS)]); b = pool.map_async(stories, [(100 + s, m) for s in range(CPUS)]); a, b = a.get(), b.get()
     wrong = sum((x[1] for x in a), collections.Counter()); yes = sum((x[2] for x in a), collections.Counter())
-    print('logs: %d sentences on %d random logs, %d verdicts, %d wrong' % (a[0][0], n * cpus, a[0][0] * n * cpus, sum(wrong.values())))
+    print('logs: %d sentences on %d random logs, %d verdicts, %d wrong' % (a[0][0], n * CPUS, a[0][0] * n * CPUS, sum(wrong.values())))
     for s, c in wrong.items(): bad += c; c and print('   WRONG', c, s)
-    lazy = [s for s in yes if yes[s] in (0, n * cpus)]; print('   sentences whose verdict never changed:', lazy or 'none')
-    print('stories: %d random stories, %d wrong; reports compared: %s' % (m * cpus, sum(len(x[1]) for x in b), dict(sum((x[2] for x in b), collections.Counter()))))
+    lazy = [s for s in yes if yes[s] in (0, n * CPUS)]; print('   sentences whose verdict never changed:', lazy or 'none')
+    print('stories: %d random stories, %d wrong; reports compared: %s' % (m * CPUS, sum(len(x[1]) for x in b), dict(sum((x[2] for x in b), collections.Counter()))))
     for x in [w for r in b for w in r[1]][:3]: print('   WRONG', *x, sep='\n      ')
     sys.exit(bool(bad or lazy or any(x[1] for x in b)))

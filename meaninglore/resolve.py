@@ -17,7 +17,7 @@ class Resolver:
             hits = [(v, own) for v, own in env if self.vars[v].noun == f[1] and not self.vars[v].hidden and self.vars[v].pos <= f[2]]
             if any(own for _, own in hits): raise Drop("'the %s' can't be part of its own description" % f[1])
             if len(hits) > 1: raise Unclear("'the %s' could be %d things here. Give them labels: 'a %s X ... a %s Y'" % (f[1], len(hits), f[1], f[1]))
-            if not hits: raise Drop("no %s has been mentioned that 'the %s' could mean" % (f[1], f[1]))
+            if not hits: raise Drop(self.out_of_reach(f[2], f[1]) or "no %s has been mentioned that 'the %s' could mean" % (f[1], f[1]))
             return ('v', hits[0][0])
         if k == 'lab':
             hits = [v for v, _ in env if self.vars[v].label == f[1]]
@@ -29,7 +29,7 @@ class Resolver:
             self.its.setdefault(f[1], [])
             for x in c:
                 if x not in self.its[f[1]]: self.its[f[1]].append(x)
-            if not c: raise Drop("'it' has nothing to refer to. For a person, repeat 'the ...'")
+            if not c: raise Drop(self.out_of_reach(f[1]) or "'it' has nothing to refer to. For a person, repeat 'the ...'")
             return pick[f[1]] if pick and f[1] in pick and pick[f[1]] in c else f if not pick else self.lost(f)
         if k == 'name': return ('name', f[1])
         if k == 'of': return self.of(f[1], go(f[2]))
@@ -42,6 +42,9 @@ class Resolver:
             if not self.w.might((noun,), self.w.event_roles[self.vars[e[1]].noun].get(f[1], ())): raise Drop("%s is not %s %s" % (an(self.vars[e[1]].noun), f[1], an(noun)), True)
             return ('fills', f[1], e, ('role', hits[0][1], ('v', hits[0][0])))
         return tuple(go(c) if sub(c) else c for c in f)
+    def out_of_reach(self, pos, noun=None):     # "opened a door and locked it": the door belongs to the first half
+        v = next((v for v in reversed(self.vars.values()) if not v.hidden and v.pos is not None and v.pos < pos and (v.noun == noun if noun else not self.person((v.noun,)))), None)
+        return v and "'%s' can't be reached from here: it belongs to another part of the sentence. Name it, or say 'There is %s such that ...'" % (v.noun, an(v.noun))
     def lost(self, f): raise Drop("'it' has nothing to refer to")
     def of(self, r, e):
         if e[0] == 'it': return ('of', r, e)
@@ -81,8 +84,9 @@ class Resolver:
             kx, ky = self.kind(x), self.kind(y) if y else None
             if not w.takes(sigs, kx, ky, w.might):
                 raise Drop("the word list doesn't let %s %s%s" % (w.kinds_text(kx), "be '%s'" % p if ky is None or p in ('in', 'at', 'on') else "'%s'" % p, ' ' + (w.kinds_text(ky) if ky != ('claim',) else 'that') if ky else ''), True)
+        if k in ('prior', 'post') and sub(f[1]) and f[1][0] == 'edge': self.instant(f[1])
         if k in ('during', 'overlap', 'window', 'after', 'before', 'apart'):
-            if f[1][0] == 'edge': self.instant(f[1])
+            if f[1][0] in ('edge', 'date'): self.instant(f[1])
             elif not w.fits(self.kind(f[1]), ('event',)): raise Drop('%s has no time' % w.kinds_text(self.kind(f[1])), vague=True)
             if f[1] == f[2]: raise Drop("a time can't be measured from itself")
             if k == 'window' or k in ('after', 'before') and f[2][0] != 'date': self.instant(f[2])
@@ -125,7 +129,11 @@ def opens(f): return ([f[1]] if f[0] == 'open' and len(f) > 1 else []) + [r for 
 def canon(f, env=None, d=0):
     """The same formula gives the same tuple: variables numbered, 'and' and 'or' sorted"""
     env = env or {}; k = f[0]
-    if k == 'q': e = {**env, f[2]: d}; return ('q', f[1], d, f[3], canon(f[4], e, d + 1), canon(f[5], e, d + 1))
+    if k == 'q':
+        e = {**env, f[2]: d}
+        if f[1] != 'all': return ('q', f[1], d, f[3], canon(('and', f[4], f[5]), e, d + 1))         # "there is a door that ..." and "a door ..." are the same
+        return ('q', 'all', d, f[3], canon(f[4], e, d + 1), canon(f[5], e, d + 1))
     if k == 'v': return ('v', env.get(f[1], f[1]))
-    if k in ('and', 'or'): return (k, *sorted({canon(c, env, d) for c in f[1:]}, key=repr))
+    if k in ('and', 'or'):
+        cs = {x for c in f[1:] for y in [canon(c, env, d)] for x in (y[1:] if y[0] == k else (y,)) if k == 'or' or x != ('true',)}; return (k, *sorted(cs, key=repr)) if len(cs) != 1 else cs.pop()
     return tuple(canon(c, env, d) if sub(c) else c for c in f)

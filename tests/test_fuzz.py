@@ -13,7 +13,7 @@ from meaninglore.resolve import canon
 from meaninglore import meaning, reading
 from meaninglore.say import Say
 from meaninglore.words import an
-from words import LOGS, HOUSE
+from words import LOGS, HOUSE, CPUS
 DEPTH = {}
 def depths():                   # how deep the shallowest tree of each symbol is
     for s in CLASSES: DEPTH[s] = 0
@@ -131,17 +131,17 @@ def turned_round(f, outer=()):
     if f[0] == 'q' and not VARS[f[2]].hidden and VARS[f[2]].pos:
         v = VARS[f[2]]; out = [(o.noun, v.noun) for q, o in outer if o.pos > v.pos and (q != f[1] or q not in ('all', 'ex'))]; outer += ((f[1], v),)
     return out + [x for g in f for x in turned_round(g, outer)]
-def history(rng, doc):
+def history(rng, doc, many=7):
     w = doc.words; things = {}; n = rng.randint(0, 2)
     for k in w.kinds:
         if k in ('thing', 'person', 'place', 'claim') or w.is_a(k, 'event'): continue
         for i in range(rng.randint(0, n)): things['%s %d' % (k, i)] = (k,)
     def pick(ks, evs): return rng.choice([x for x, a in [*w.names.items(), *things.items()] if w.fits(a, ks)] + [e.id for e in evs if w.fits((e.kind,), ks)] or [None])
     evs = []
-    for i in range(rng.randint(0, 7)):
+    for i in range(rng.randint(0, many)):
         k = rng.choice([k for k in w.kinds if w.is_a(k, 'event') and k not in ('event', 'lasting event')]); t = rng.choice([0, 100, 200, 5000, 3600000]) + i; roles = {r: pick(ks, evs) for r, ks in w.event_roles.get(k, {}).items()}
         if None in roles.values(): continue
-        evs.append(Event('%s %d' % (k, i), k, (t, 0), (t + (rng.choice([0, 3, 200]) if w.is_a(k, 'lasting event') else 0), 0), None, **roles))
+        evs.append(Event('%s %d' % (k, i), k, (t, 0), (t + (rng.choice([3, 200]) if w.is_a(k, 'lasting event') else 0), 0), i, **roles))
     def facts(table):
         out = []
         for p, sigs in table.items():
@@ -154,7 +154,7 @@ def history(rng, doc):
     doc.fixed, doc.begin = set(), facts(w.states); return doc.run(evs, things, facts(w.fixed))
 def work(args):
     seed, seconds, solver = args; rng = random.Random(seed); end = time.time() + seconds; n = collections.Counter(); bad = []; docs = [Document(LOGS), Document(HOUSE)]; seen = set()
-    from meaninglore import solve
+    if solver: import z3; from meaninglore import solve
     while time.time() < end:
         d = rng.choice(docs); w = d.words
         try: s = Typed(rng, w).sentence() if rng.random() < .85 else sentence(rng, w)
@@ -185,16 +185,22 @@ def work(args):
             hs = [history(rng, d) for _ in range(12)]; vs = [h.true(f) for h in hs]; n['judged both ways'] += len(set(vs)) == 2
             if solver and rng.random() < .3 and '2026' not in s:
                 d.fixed, d.begin = set(), []
+                x = solve.World(d, [f], 1); z = solve.solver(3); z.set('random_seed', rng.randrange(1000)); z.add(x.wf['they'] + x.wf['we']); said = x.true(f)
+                for _ in range(3):          # any history of the solver's, whatever it says about the sentence
+                    z.push(); z.add([v if v.sort() == z3.BoolSort() else v > rng.choice([0, 0, 100]) for v in rng.sample(x.vars['they'], min(3, len(x.vars['they'])))])
+                    if str(z.check()) != 'sat': z.pop(); n['solver histories refused'] += 1; continue
+                    m = z.model(); n['solver histories'] += 1; h = x.history(m)
+                    if z3.is_true(m.eval(said, model_completion=True)) != h.true(f): bad.append((s, 'the solver misjudges a history', *solve.tell(d, h)))
                 for want in (True, False):
                     g = f if want else ('not', f); x = solve.World(d, [f], 1); z = solve.solver(3); z.add(x.wf['they'] + x.wf['we'] + [x.true(g)]); a = str(z.check()); n['solver ' + a] += 1
                     if a == 'sat' and x.history(z.model()).true(f) != want: bad.append((s, 'the solver and the evaluator disagree', want, *solve.tell(d, x.history(z.model()))))
         except Exception: bad.append((s, traceback.format_exc()[-600:]))
     return n, bad
 if __name__ == '__main__':
-    secs = float(sys.argv[1]) if len(sys.argv) > 1 else 40; seed = int(sys.argv[2]) if len(sys.argv) > 2 else 0; cpus = os.cpu_count()
+    secs = float(sys.argv[1]) if len(sys.argv) > 1 else 40; seed = int(sys.argv[2]) if len(sys.argv) > 2 else 0
     try: import z3; solver = True
     except ImportError: solver = False; print('z3-solver is not installed, so the solver part is skipped')
-    with multiprocessing.get_context('fork').Pool(cpus) as pool: out = pool.map(work, [(seed * 100 + i, secs, solver) for i in range(cpus)])
+    with multiprocessing.get_context('fork').Pool(CPUS) as pool: out = pool.map(work, [(seed * 100 + i, secs, solver) for i in range(CPUS)])
     n = sum((x[0] for x in out), collections.Counter()); bad = [b for x in out for b in x[1]]
     for k, v in n.items(): v and print('%7d %s' % (v, k))
     print(len(bad), 'problems')

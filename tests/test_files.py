@@ -1,0 +1,131 @@
+"""Whole files and logs: what is reported, answered or refused. Each case was worked out by hand.      python3 tests/test_files.py"""
+import sys, os, json
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [os.path.dirname(HERE)]
+from meaninglore import Document, Problem, Refused, read
+TOWN = '''KINDS
+character: person
+door
+key
+room
+NAMES
+the baker, the thief: character
+the gate: door
+the attic, the hall: room
+the pin: key
+STATES
+character is awake
+door is locked
+character is in room
+FIXED
+character has key
+EVENTS
+character opens door | noun opening
+character locks door | noun locking
+  starts the door is locked
+character unlocks door | noun unlocking
+  ends the door is locked
+character wakes | past woke | noun waking
+  starts the character is awake
+'''
+NAP = 'character naps | noun nap\n'
+SHOP = '''KINDS
+client
+server
+lamp
+request: event; sender (client)
+urgent request: request
+NAMES
+the server: server
+FIXED
+request has lamp
+STATES
+lamp is lit
+EVENTS
+server answers request | noun answer
+client lights lamp | noun lighting | lasting
+  starts the lamp is lit
+client darkens lamp | noun darkening | lasting
+  ends the lamp is lit
+'''
+SOON = 'RULES\nThe server must answer every request within 1 s after the request.\n'; DAY = 1767571200000       # 2026-01-05, midnight
+R = {'event': 'request', 'id': 'r1', 't': DAY + 3600000, 'sender': 'ann'}
+# name, file, log or None, then what to expect: a part of the refusal, or the reports as (kind, line), or answers to questions
+CASES = [
+ # facts in a file
+ ('START with "no"', TOWN + 'START\nno character is awake\n', None, "leave this out"),
+ ('START with "any"', TOWN + 'START\nany character is awake\n', None, "'any' here can mean some or every"),
+ ('needs "no"', TOWN + NAP + '  needs no door is locked\nSCENES\n1 the baker locks the gate\n2 the baker naps\n', None, [('contradiction', 1)]),
+ ('needs "no", and it is so', TOWN + NAP + '  needs no door is locked\nSCENES\n2 the baker naps\n', None, []),
+ ('needs "not any"', TOWN + NAP + '  needs the character is not in any room\nSTART\nthe baker is in the attic\nSCENES\n1 the baker naps\n', None, [('contradiction', 0)]),
+ ('needs "any"', TOWN + NAP + '  needs the character is in any room\n', None, "'any' here can mean some or every"),
+ ('needs "not every"', TOWN + NAP + '  needs every door is not locked\n', None, "none, or not all"),
+ ('starts with "not"', TOWN + NAP + '  starts the character is not awake\n', None, "without 'not' or 'no'"),
+ ('ends with "any"', TOWN + NAP + '  ends any door is locked\nSTART\nthe gate is locked\nSCENES\n1 the baker naps\nQUESTIONS\n', None, {'Is the gate locked now?': 'no'}),
+ ('an event that changes a fixed fact', TOWN + NAP + '  starts the character has the pin\n', None, 'never changes'),
+ ('a claim in a scene', TOWN + 'SCENES\n1 the baker wakes\n1 the baker is awake\n1 the thief is awake\n1 no character is awake\n', None, [('gap', 2), ('contradiction', 3)]),
+ ('a rule that stops holding twice', TOWN + 'START\nthe gate is locked\nRULES\nAt every moment, the gate must be locked.\nSCENES\n1 the baker unlocks the gate\n2 the baker locks the gate\n3 the thief unlocks the gate\n4 the thief opens the gate\n', None, [('contradiction', 0), ('contradiction', 2)]),
+ ('two things stop holding, one after the other', TOWN + 'START\nevery character is awake\nRULES\nAt every moment, every character must be in a room.\nSCENES\n1 the baker opens the gate\n', None, [('broken', None), ('broken', None)]),
+ ('a need that is met later', TOWN + NAP + '  needs the character is awake\nSCENES\n1 the baker naps\n2 the baker wakes\n3 the baker naps\n', None, [('gap', 0)]),
+ ('a need about something fixed', TOWN + NAP + '  needs the character has the pin\nSTART\nthe baker has the pin\nSCENES\n1 the baker naps\n2 the thief naps\n', None, [('broken', 1)]),
+ ('two characters in one event', TOWN + 'character rouses character | noun rousing\n  starts the character is awake\n', None, 'could be 2 things in this event'),
+ ('no room in this event', TOWN + NAP + '  starts the character is in the room\n', None, 'this event has no room'),
+ ('someone in a scene', TOWN + 'SCENES\n1 every character wakes\n', None, 'line 26'),
+ ('who does not fit', TOWN + 'SCENES\n1 the pin wakes\n', None, 'wants a character there'),
+ ('a part that is missing', TOWN + 'character goes to room | past went | noun trip\nSCENES\n1 the baker goes\n', None, "say 'to ...' too"),
+ ('a fact that does not fit', TOWN + 'START\nthe gate is awake\n', None, "doesn't let a door be 'awake'"),
+ ('scenes out of order', TOWN + 'SCENES\n2 the baker wakes\n1 the thief wakes\n', None, 'scene 2 comes after scene 1'),
+ # units
+ ('a week is 7 days', TOWN + 'DAYS\n1 the baker locks the gate\n9 the thief unlocks the gate\nRULES\nWhen a character locks a door, the thief must unlock the door within 1 week after the locking.\n', None, [('broken', 0)]),
+ ('a week is 7 days, just', TOWN + 'DAYS\n1 the baker locks the gate\n8 the thief unlocks the gate\nRULES\nWhen a character locks a door, the thief must unlock the door within 1 week after the locking.\n', None, []),
+ ('no hours in days', TOWN + 'DAYS\n1 the baker locks the gate\nRULES\nThe thief must unlock the gate within 2 h after every locking.\n', None, 'counts in days'),
+ ('no weeks in scenes', TOWN + 'SCENES\n1 the baker locks the gate\nRULES\nThe thief must unlock the gate within 1 week after every locking.\n', None, 'counts in scenes'),
+ ('no dates in scenes', TOWN + 'SCENES\n1 the baker locks the gate\nRULES\nThe thief must unlock the gate before 2026-01-05.\n', None, 'has no dates'),
+ # dates: the whole day
+ ('on a date', SHOP, [R], {'Which requests happened on 2026-01-05?': 'r1', 'Which requests happened during 2026-01-05?': 'r1', 'Which requests happened after 2026-01-05?': 'none', 'Which requests happened before 2026-01-05?': 'none',
+    'Which requests happened before 2026-01-06?': 'r1', 'Which requests happened after 2026-01-04?': 'r1', 'Which requests happened after 2026-01-05T00:30?': 'r1', 'Which requests happened after 2026-01-05T01:30?': 'none', 'Which requests happened on 2026-01-04?': 'none'}),
+ ('a date that is none', SHOP + 'RULES\nThe server must answer every request before 2026-02-30.\n', [], 'is not a date'),
+ ('so long after a day', SHOP + 'RULES\nThe server must answer every request within 10 s after 2026-02-20.\n', [], 'Give the time too'),
+ # logs
+ ('START holds for what the log adds', TOWN + 'START\nevery door is locked\n', [{'thing': 'd1', 'kind': 'door'}], {'Which doors are locked now?': 'the gate, d1'}),
+ ('an effect counts from the end', SHOP, [{'event': 'lighting', 't': 0, 'end': 1000, 'by': 'ann', 'of': 'l'}, {'event': 'darkening', 't': 100, 'end': 500, 'by': 'ann', 'of': 'l'}], {'Which lamps are lit now?': 'l'}),
+ ('an effect counts from the end, the other way', SHOP, [{'event': 'lighting', 't': 100, 'end': 500, 'by': 'ann', 'of': 'l'}, {'event': 'darkening', 't': 0, 'end': 1000, 'by': 'ann', 'of': 'l'}], {'Which lamps are lit now?': 'none'}),
+ ('ids can be numbers', SHOP + SOON, [{'event': 'request', 'id': 7, 't': 0, 'sender': 'ann'}, {'event': 'answer', 't': 5, 'by': 'server', 'of': 7}], []),
+ ('the parent has the role', SHOP + SOON, [{**R, 'event': 'urgent request'}], [('broken', 0)]),
+ ('a fact in a log', SHOP + 'RULES\nThe server must answer every request that has a lamp.\n', [R, {**R, 'id': 'r2'}, {'fact': 'has', 'of': ['r1', 'l1']}], [('broken', 0)]),
+ ('not JSON', SHOP, ['{"event"'], 'log line 1 is not JSON'),
+ ('neither event, thing nor fact', SHOP, [R, {'t': 5}], 'log line 2: say "event"'),
+ ('no time', SHOP, [{'event': 'request', 'sender': 'ann'}], '"t" has to be a number'),
+ ('a role is missing', SHOP, [{'event': 'answer', 't': 1, 'by': 'the server'}], "wants 'of' too"),
+ ('a role too many', SHOP, [{**R, 'to': 'ann'}], "doesn't give 'request' a 'to'"),
+ ('an unknown request', SHOP, [{'event': 'answer', 't': 1, 'by': 'the server', 'of': 'r5'}], "nothing in the log has the id 'r5'"),
+ ('an unknown fact', SHOP, [R, {'fact': 'hsa', 'of': ['r1', 'l1']}], 'not under FIXED'),
+ ('a state as a fact', SHOP, [{'fact': 'lit', 'of': ['l1']}], 'started by an event'),
+ ('the same id twice', SHOP, [R, {**R, 't': DAY}], "the id 'r1' is taken by log line 1"),
+ ('the wrong kind in a role', SHOP, [{**R, 'sender': 'the server'}], 'wants a client there'),
+ ('an unknown kind', SHOP, [{'thing': 'x', 'kind': 'clinet'}], 'not a kind of thing'),
+ ('ends before it starts', SHOP, [{'event': 'lighting', 't': 9, 'end': 1, 'by': 'ann', 'of': 'l'}], 'ends before it starts'),
+ ('what lasts needs an end', SHOP, [{'event': 'lighting', 't': 9, 'by': 'ann', 'of': 'l'}], 'give an "end"'),
+ ('a moment has no end', SHOP, [{**R, 'end': DAY + 7200000}], 'lasts'),
+ ('a log for a story', TOWN + 'SCENES\n1 the baker wakes\n', [], 'takes no log'),
+ # word lists
+ ('a name without a kind', 'KINDS\ncharacter\nNAMES\nAna\n', None, 'say what kind they are'),
+ ('a word that is two things', 'KINDS\nleaf (leaves)\nleave (leaves)\n', None, "a form of both"),
+ ('a kind listed twice', 'KINDS\ndoor\ndoor\n', None, 'listed twice'),
+ ('a kind of itself', 'KINDS\ndoor: gate\ngate: door\n', None, ''),
+ ('"with" in the event and in FIXED', SHOP.replace('answers request |', 'answers request with lamp |')+ 'FIXED\nanswer has lamp\n', [], 'two meanings'),
+ ('an effect without an event', 'KINDS\ndoor\nEVENTS\n  starts the door is open\n', None, 'no event above'),
+ ('a preposition twice', 'KINDS\ncharacter\nroom\ndoor\nEVENTS\ncharacter goes to room to door\n', None, "'to' is there twice"),
+ ('a role name for the object only', 'KINDS\ncharacter\ndoor\nNAMES\nAna: character\nthe gate: door\nEVENTS\ncharacter opens target (door) | noun opening\nSCENES\n1 Ana opens the gate\n', None, {'What is the target of every opening?': None}),
+]
+def check(file, log, want):
+    try: d = Document(file, log=None if log is None else [r if isinstance(r, str) else json.dumps(r) for r in log])
+    except (Problem, Refused) as e: return want if isinstance(want, str) and want in str(e) else str(e)
+    if d.problems: why = ' '.join(p[2] for p in d.problems); return want if isinstance(want, str) and want in why else why
+    if isinstance(want, dict): return {q: a and d.answer_text(read(d.words, q, None, 'QUESTION')) for q, a in want.items()}
+    return [r[:2] for r in d.reports()]
+if __name__ == '__main__':
+    bad = 0
+    for name, *case in CASES:
+        got = check(*case)
+        if got != case[2]: bad += 1; print('WRONG', name, 'expected: %s' % (case[2],), 'got: %s' % (got,), sep='\n   ')
+    print('%d files, %d wrong' % (len(CASES), bad)); sys.exit(bool(bad))

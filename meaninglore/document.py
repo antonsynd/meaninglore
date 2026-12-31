@@ -126,7 +126,7 @@ class Document:
 
     # ---- histories
     def play(self):
-        w = self.words; events = [Event('%s %d' % (w.verbs[l[1]].kind, i), w.verbs[l[1]].kind, (t, i), None, i, **l[2]) for i, (_, t, _, l) in enumerate(self.scenes) if l[0] == 'event']
+        w = self.words; events = [Event('%s %d' % (w.verbs[l[1]].kind, i), w.verbs[l[1]].kind, (t, i), (t, i + .5) if w.is_a(w.verbs[l[1]].kind, 'lasting event') else None, i, **l[2]) for i, (_, t, _, l) in enumerate(self.scenes) if l[0] == 'event']
         return self.run(events)
     def run(self, events, things=None, fixed=()):
         h = History(self.words, things, events, self.fixed | set(fixed), self.begin); h.given = set()       # given: what START says
@@ -175,6 +175,7 @@ class Document:
                 end = number(i, row, 'end') if 'end' in row else t; roles = w.event_roles.get(kind, {}); one = {'by': 'of'} if 'by' not in roles else {}
                 if end < t: wrong(i, 'it ends before it starts')
                 if end != t and not w.is_a(kind, 'lasting event'): wrong(i, "the word list doesn't say that %s lasts, so it has no end", an(n))
+                if end == t and w.is_a(kind, 'lasting event'): wrong(i, '%s lasts, so give an "end" that is later than "t"', an(n))
                 id = add(i, str(row.pop('id', '%s %d' % (n, i + 1)))); got = {one.get(r, r): x for r, x in row.items()}
                 for r in got:
                     if r not in roles: wrong(i, "the word list doesn't give '%s' a '%s'", n, r)
@@ -221,15 +222,15 @@ class Document:
         for n, (no, s, f) in enumerate(self.rules, 1):
             for env, leaf, m in self.failures(f, {}, True):
                 line = max((h.by_id[x].line for x in env.values() if x in h.by_id), default=None)
-                if m is not None and leaf[0] != 'holds': line = next((e.line for e in h.events if h.after(e.end) == m), None)
-                if leaf[0] == 'holds' and m is None and leaf[4][0] in ('prior', 'post', 'at', 'now'):
+                if m is not None: line = next((e.line for e in h.events if h.after(e.end) == m), None)
+                if leaf[0] == 'holds' and leaf[4][0] in ('v', 'prior', 'post', 'at', 'now'):
                     fact = (leaf[1], h.term(leaf[2], env), leaf[3] and h.term(leaf[3], env)); at = h.moment(leaf[4], env); want = leaf[5]
                     add(self.judge(fact, at, want), line, n, fact, 'rule %d needs %s' % (n, story(fact, at, want)))
                 else: add('broken', line, n, tuple(self.words_of(x) for v, x in env.items() if x not in h.by_id and not isinstance(x, int)) or None, 'rule %d is broken%s: %s' % (n, self.which(env), s))
         return out
     def which(self, env):
         xs = [self.words_of(x) for x in env.values() if not isinstance(x, int)]; return ' for ' + ', '.join(xs) if xs else ''
-    def words_of(self, x): return x if x is None or isinstance(x, str) else 'that ' + self.say.fact(x[1], self.words_of(x[2]), self.words_of(x[3]), x[4])
+    def words_of(self, x): return x and x.replace('-event', ' action') if x is None or isinstance(x, str) else 'that ' + self.say.fact(x[1], self.words_of(x[2]), self.words_of(x[3]), x[4])
     def failures(self, f, env, want, m=None):
         """Where a rule fails: [(what the variables stand for, the part that fails, moment or None)]"""
         h = self.history; k = f[0]
@@ -238,15 +239,12 @@ class Document:
         if k == 'and' and want or k == 'or' and not want: return [x for c in f[1:] for x in self.failures(c, env, want, m)]
         if k == 'or' and want and f[1][0] == 'not': return self.failures(f[2], env, True, m)
         if k == 'q' and (f[1] == 'all' and want or f[1] == 'ex' and not want):
-            out = []; bad_before = False
+            out = []; before = {}
             for x in (range(h.now() + 1) if f[3] == 'moment' else h.domain(f[3])):
                 g = {**env, f[2]: x}
-                if not h.true(f[4], g): bad_before = False; continue
-                if f[3] == 'moment':        # only when it starts to go wrong
-                    bad = h.true(f[5], g) != want
-                    if bad and not bad_before: out += [(e, l, x) for e, l, _ in self.failures(f[5], g, want, x)]
-                    bad_before = bad
-                else: out += self.failures(f[5], g, want, m)
+                if f[3] != 'moment': out += self.failures(f[5], g, want, m) if h.true(f[4], g) else []; continue
+                now = {repr((sorted((v, y) for v, y in e.items() if v != f[2]), l)): (e, l, x) for e, l, _ in self.failures(f[5], g, want, x)} if h.true(f[4], g) else {}
+                out += [now[k] for k in now if k not in before]; before = now         # only when it starts to go wrong
             return out
         return [(env, (*f, want) if k == 'holds' else f, m)]
 

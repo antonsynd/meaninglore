@@ -70,6 +70,10 @@ class Words:
         for n in ('person', 'thing'):
             if (n,) not in self.forms.get('Noun.sg', {}): self.add_noun(n)
         self.form('Noun.pl', 'people', 'person')
+        for kind, roles in self.event_roles.items():        # "an answer with a token": the answer has it, or it was used to answer?
+            for r, ks in roles.items():
+                p = 'have' if r == 'with' else r
+                if self.takes({**self.states, **self.fixed}.get(p, ()), (kind,), ks, self.might): raise Problem("'%s %s ...' would have two meanings: the word list has it as a part of the event and under %s" % (kind, r, 'FIXED' if p in self.fixed else 'STATES'))
         self.forms['Vt.bare'] = {k: bs for k, bs in self.forms.get('Vt.pp', {}).items() if ' '.join(k) not in {**self.states, **self.fixed}}      # "is locked" is the state, not the action
 
     # ---- forms: class -> {words: values}

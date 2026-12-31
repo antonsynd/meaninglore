@@ -4,7 +4,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [os.path.dirna
 try: import z3
 except ImportError: print('z3-solver is not installed, so this test is skipped'); sys.exit(0)
 from meaninglore import Document, read, solve
-from words import LOGS, HOUSE
+from words import LOGS, HOUSE, DOORS, GATES, CPUS
 A = "The server must answer every request within 200 ms after the request."
 B = "During every maintenance, the server must not answer any request."
 A2 = "The server must answer every request that arrives outside every maintenance within 200 ms after the request."
@@ -20,7 +20,12 @@ CLASHES = [     # word list, rules, who, clash? (the numbers of the rules that c
     (LOGS, [B, A.replace('.', ', each answer outside every maintenance.')], 'the server', [1]),
     (HOUSE, [ENTER, LOCK, "Ana must not lock any door."], 'Ana', [0, 1, 2]), (HOUSE, [ENTER, LOCK], 'Ana', None),
     (HOUSE, ["When the thief enters the vault, Ana must enter the vault within 1 h after the entry.", "Ana must not enter the vault."], 'Ana', [0, 1]),
-    (HOUSE, ["Ana must know the letter at the end of every story night.", "No one may tell the letter to Ana."], 'the baker', [1])]      # the baker can't stop the others
+    (HOUSE, ["Ana must know the letter at the end of every story night.", "No one may tell the letter to Ana."], 'the baker', [1]),
+    (DOORS, ["The thief must open the oak door."], 'Ana', None),         # that is up to the thief
+    (DOORS, ["When the oak door is opened, the kettle must poop within 10 s after the opening.", "The kettle must not poop."], 'the kettle', [0, 1]),     # poops: the doer is the only one in the event
+    (DOORS + 'START\nAna is awake\n', ["Ana must be awake now.", "Ana must not wake Ana."], 'Ana', None), (DOORS + 'START\nthe thief is awake\n', ["Ana must be awake now.", "Ana must not wake Ana."], 'Ana', [0, 1]),
+    (DOORS, ["Ana must open every door.", "Every door must be opened exactly once."], 'Ana', [1]),        # others can open it twice
+    (GATES, ["When a lamp fails, Ana must unlock the side gate exactly 1 s after the failure."], 'Ana', None)]         # the lamp may be locked at that very moment: that is another thing      # the baker can't stop the others
 FOLLOWS = [     # word list, rules, claim, does it follow?
     (LOGS, [A], A.replace('200', '300'), 'yes'), (LOGS, [A], A.replace('200', '100'), 'no'), (LOGS, [A], "Every request must be answered.", 'yes'),
     (LOGS, ["There must be an admin that approves every deploy."], "Every deploy must be approved by an admin.", 'yes'), (LOGS, ["Every deploy must be approved by an admin."], "There must be an admin that approves every deploy.", 'no'),
@@ -38,6 +43,6 @@ def one(job):
     return ok, kind, rules, x, got, want, solve.tell(d, h) if h and not ok else ''
 if __name__ == '__main__':
     jobs = [('clash', *j) for j in CLASHES] + [('follows', *j) for j in FOLLOWS]
-    with multiprocessing.get_context('fork').Pool() as pool: out = pool.map(one, jobs, 1)
+    with multiprocessing.get_context('fork').Pool(CPUS) as pool: out = pool.map(one, jobs, 1)
     for ok, *x in out: ok or print('WRONG', *x, sep='\n   ')
     print('%d of %d as worked out by hand' % (sum(o[0] for o in out), len(out))); sys.exit(not all(o[0] for o in out))

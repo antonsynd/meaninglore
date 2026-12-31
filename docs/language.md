@@ -102,6 +102,7 @@ Who knows the riddle at the end of scene 6?
 - **Regular forms are worked out.** Give the irregular ones: `| past`, `| participle`, `| noun` (`| noun reply (replies)` if the plural is irregular), `| base`. `| lasting` makes the action last.
 - **A form belongs to one word.** If "found" were a form of both "find" and "found", the word list would be refused. `python3 -m meaninglore words FILE` shows every form, so check it once.
 - **A state holds only once something starts it,** in START or by an event. In one event, endings come before starts: "ends the character is in any room" and then "starts the character is in the room".
+- **What a fact in the word list, START or a scene can say:** "every" stands for each of them, and "any" goes with "ends" and "not". An event starts and ends facts, so it never "starts the door is not locked".
 - `person`, `place`, `thing`, `event` and `lasting event` are built in.
 
 Instead of scenes, a log can be checked: one JSON object per line. Times are in ms.
@@ -112,6 +113,8 @@ Instead of scenes, a log can be checked: one JSON object per line. Times are in 
 {"event": "maintenance", "t": 900, "end": 1100}
 {"fact": "has", "of": ["r1", "t1"]}
 ```
+
+Every part of an event has to be there and has to be of the right kind, and what lasts needs an end. A line that doesn't fit the word list is refused, with its number. The effects of an event that lasts count from its end.
 
 ## Sentences
 
@@ -165,11 +168,13 @@ In a condition, "a request" means every one, and so does "any request".
 | At every moment, | states, in front |
 
 - Limits include their ends. Exactly 10 s after is within 10 s.
+- A date like 2026-01-31 is the whole day, in UTC. To measure from it, give the time too: 2026-01-31T14:00.
+- A story counts in its own unit, so it has no seconds or dates. With DAYS, a week is 7 days.
 - A state needs a time, and "during" isn't enough: it could be all the time or some of it. Say "throughout" or "at some moment during".
-- An action in a "When" rule needs a time limit.
+- An action that must follow a "When" needs a last moment: "within", "before" or "during". Only "after" isn't enough.
 - "every" in a time phrase in front comes first: "At the end of every story night, there must be a guard in the vault" allows a different guard each night.
 - "within 10 s after the failure, exactly once in that period" counts only what falls inside the limit. "exactly once in total, within 10 s after the failure" allows nothing outside it either.
-- "from A until B" also says that B comes after A.
+- "from A until B" also says that B comes after A. "between A and B" works in either order.
 - A rule that gives no order asks for none. "Every deploy must be approved by an admin" is kept by an approval that comes after the deploy.
 
 ## Reports
@@ -191,6 +196,8 @@ Each comes with a suggestion.
 | should, can, may not, plain may | An option, or two meanings |
 | Dogs bark. The server answers requests. | A habit, a rule or a report |
 | not ... every, not ... a, not ... and | None, or not all |
+| Ana and the baker opened a door | The same door, or one each. Say "must each ..." |
+| When a dog poops 3 times | The third time, or each time |
 | 2 doors | Exactly, or at least |
 | they, he, she, them | One or many, or no way to tell which. Repeat the noun |
 | before a ..., after every ..., at least 10 s after a ... | The first, the last, some or each |

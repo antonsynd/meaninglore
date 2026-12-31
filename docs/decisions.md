@@ -44,6 +44,17 @@ Started Dec 30, 2026. Each entry says what was decided, why, and how to undo it.
 26. **The answer keys written by others were kept** in `tests/keys/`. Four sentences of one key had to be reworded, because their own wording is now refused as having two meanings.
 27. **Python for now, Rust later.** The owner would prefer Rust. The wording rules still change often, and speed isn't a problem yet. Once they settle, a Rust version can be checked against the same keys and tests.
 
+## Added in the first round of reviews
+
+28. **A form belongs to one word, and a word of the language itself can't be a kind.** "Found" as a form of both "find" and "found" would give a sentence two meanings that brackets can't show. The word list is refused instead.
+29. **"With" can't be both a part of an event and something it has.** "An answer with a token" would be both. The word list is refused, because no wording of the sentence would settle it.
+30. **A log is checked against the word list,** and a line that doesn't fit stops the check. A typo that is skipped would make a rule look kept.
+31. **A date is a whole day.** Before, it was its first millisecond, so "on 2026-01-05" matched almost nothing.
+32. **`clash` holds someone to a rule only if something they can do changes whether it's kept.** START counts as given. When the solver runs out of time, the answer is "unknown", never "clash".
+33. **Two wordings that differ only in where a condition stands are one reading.** "A door that is red" and "a door, and it is red" give the same formula, so nobody is asked to choose.
+34. **Optional scenes are parked** ([issue 6](https://github.com/antonsynd/meaninglore/issues/6)). The plan is one yes-or-no variable per optional scene, given to the solver, so that a rule is checked for every path at once. The solver has to learn scene numbers and dates first.
+35. **Mutation testing passes with up to 20% unnoticed.** Many of those mistakes only make things slower or change the wording of a hint. Lower `ALLOWED` in `tests/test_mutants.py` as the tests get better.
+
 ## Removed
 
 All of it can be brought back from commit `b015b1b`, for example with `git checkout b015b1b -- prototype`.
