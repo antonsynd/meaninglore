@@ -67,7 +67,9 @@ def fails(d):          # what fails on the path that d.history is. A rule about 
         try: out |= {*map(d.key, d.reports((None, n)))}
         except Problem: out.add((None, n)); d.missing.add((None, n))
     return out
-def choices(lines): cs = [c for c in CHOICES if any('(if %s)' % x in l for x in re.split(', | or ', c) for l in lines)]; return 'CHOICES\n' + '\n'.join(cs) + '\n' if cs else ''
+def choices(lines, cs=CHOICES): cs = [c for c in cs if any('(if %s)' % x in l for x in re.split(', | or ', c) for l in lines)]; return 'CHOICES\n' + '\n'.join(cs) + '\n' if cs else ''
+def told(lines, start, rules, cs=CHOICES): return WORDS + 'START\n' + ''.join(x + '\n' for x in start) + choices(lines, cs) + 'SCENES\n' + '\n'.join(lines) + '\nRULES\n' + '\n'.join(rules) + '\n'
+def labels_of(d): return [m for m in dict.fromkeys(m for i in sorted(d.marks) for m in sorted(d.marks[i], key=str)) if m[0] != 'if']
 def fit(lines):                 # without the lines about an opening that have none before them, or several
     while True:
         try: Document(WORDS + choices(lines) + 'SCENES\n' + '\n'.join(lines) + '\n'); return lines
@@ -82,17 +84,17 @@ def work(args):
                 if not made and d.problems: bad.append(('refused', s, d.problems[0][2]))
                 if d.rules and not d.problems and not s.endswith('?'): rules.append(s)
             except (Refused, Problem, LookupError): n['random sentences refused'] += 1
-        built = lambda: WORDS + ('START\n' + '\n'.join(start) + '\n' if start else 'START\n') + choices(lines) + 'SCENES\n' + '\n'.join(lines) + '\nRULES\n' + '\n'.join(rules) + '\n'
+        built = lambda: told(lines, start, rules)
         try:
             d = Document(built()); wrong = {w for w in fails(d) if rng.random() < .9 or w[0] is None and d.missing}         # most of what fails with every scene in goes, or there is little left for skipping to break
             lines = fit([x for i, x in enumerate(lines) if not {(i, 'need'), (i, 'claim')} & wrong]); rules = [x for i, x in enumerate(rules, 1) if (None, i) not in wrong]
             d = Document(built()); h = d.history; now = sorted(f for f in h.spans if h.holds(f, h.now()) and f[2]); last = max([d.scenes[-1][1]] if d.scenes else [1])      # some of what is so at the end, said there: skipping may undo it
-            told = lambda x: 'the opening of %s by %s' % (h.by_id[x].roles['of'], h.by_id[x].roles['by']) if x in h.by_id else x
-            lines = fit(lines + ['%d %s' % (last, d.say.fact(p, x, told(y), True)) for p, x, y in rng.sample(now, min(4, len(now)))]); d = Document(built())
+            called = lambda x: 'the opening of %s by %s' % (h.by_id[x].roles['of'], h.by_id[x].roles['by']) if x in h.by_id else x
+            lines = fit(lines + ['%d %s' % (last, d.say.fact(p, x, called(y), True)) for p, x, y in rng.sample(now, min(4, len(now)))]); d = Document(built())
         except (Refused, Problem) as e: bad.append(('refused', str(e), built()[len(WORDS):])); continue
         if not d.marks: continue
         if fails(d) and d.missing: continue
-        n['stories'] += 1; n['of them with choices'] += bool(d.choices); labels = list(dict.fromkeys(m for i in sorted(d.marks) for m in sorted(d.marks[i], key=str) if m[0] != 'if')); usual = d.history; full = set() if d.choices else fails(d); missing = set(); ids = {e.id for e in d.play(()).events}; broken = {}          # broken: what fails -> {(what is picked, what is skipped)}
+        n['stories'] += 1; n['of them with choices'] += bool(d.choices); labels = labels_of(d); usual = d.history; full = set() if d.choices else fails(d); missing = set(); ids = {e.id for e in d.play(()).events}; broken = {}          # broken: what fails -> {(what is picked, what is skipped)}
         for way in itertools.product(*d.choices):
             for k in range(len(labels) + 1):
                 for skip in itertools.combinations(labels, k):

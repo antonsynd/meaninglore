@@ -13,7 +13,7 @@ from meaninglore.resolve import canon
 from meaninglore import meaning, reading
 from meaninglore.say import Say
 from meaninglore.words import an, exact
-from words import LOGS, HOUSE, CPUS
+from words import LOGS, HOUSE, CPUS, show
 SLOW = HOUSE        # what is done to a door takes time, and counts from its end
 for x in ('opening', 'locking', 'unlocking'): SLOW = SLOW.replace('noun %s\n' % x, 'noun %s | lasting\n' % x)
 DEPTH = {}
@@ -242,7 +242,7 @@ def work(args):
                 x = solve.World(d, [f], 1); z = solve.solver(3); z.set('random_seed', rng.randrange(1000)); z.add(x.wf['they'] + x.wf['we']); said = x.true(f)
                 for _ in range(3):          # any history of the solver's, whatever it says about the sentence
                     z.push(); z.add([v if v.sort() == z3.BoolSort() else v > rng.choice([0, 0, 100]) for v in rng.sample(x.vars['they'], min(3, len(x.vars['they'])))])
-                    ts = [e[k] for e in x.events for k in ('t', 'end')]; ts and z.add([a == b for a, b in [rng.sample(ts, 2)] if rng.random() < .5])         # two times that fall together
+                    ts = [t for _, t in x.points]; len(ts) > 1 and z.add([a == b for a, b in [rng.sample(ts, 2)] if rng.random() < .5])         # two times that fall together
                     if str(z.check()) != 'sat': z.pop(); n['solver histories refused'] += 1; continue
                     m = z.model(); n['solver histories'] += 1; h = x.history(m)
                     if z3.is_true(m.eval(said, model_completion=True)) != h.true(f): bad.append((s, 'the solver misjudges a history', *solve.tell(d, h)))
@@ -258,8 +258,5 @@ if __name__ == '__main__':
     with multiprocessing.get_context('fork').Pool(CPUS) as pool: out = pool.map(work, [(seed * 100 + i, secs, solver) for i in range(CPUS)])
     n = sum((x[0] for x in out), collections.Counter()); bad = [b for x in out for b in x[1]]
     for k, v in n.items(): v and print('%7d %s' % (v, k))
-    print(len(bad), 'problems')
-    one = {}
-    for b in sorted(bad, key=lambda b: len(b[0])): one.setdefault(b[-1] if len(b) == 2 else b[1], []).append(b)
-    for b in [b for bs in one.values() for b in bs[:4]]: print('-', *b, sep='\n    ')
+    print(len(bad), 'problems'); show(bad, lambda b: b[-1] if len(b) == 2 else b[1], 4)
     sys.exit(bool(bad))

@@ -2218,11 +2218,17 @@ Ana must know every opening after the first story night at the end of every stor
     REFUSED it isn't clear whether there is one story night for all, or one for every story night. Say 'For every story night X, ...', or for one: 'that happens ...'
 ## HOUSE
 There must be every guard that is always awake.
-    REFUSED 'there must be every ...' is always true. Say what every one must do or be, or how many there must be
+    REFUSED 'there must be every ...' says nothing about them. Say what every one must do or be, or how many there must be
+There must be a dog and a guard and every door.
+    REFUSED 'there must be every ...' says nothing about them. Say what every one must do or be, or how many there must be
+There must be a dog and a guard and Ana.
+    REFUSED 'there must be' goes with 'a ...' or a number, not with a name
+There must be a dog and a guard and a door.
+    = (there is a dog), and (there is a guard), and there is a door
 There must be every guard and a door.
-    REFUSED 'there must be every ...' is always true. Say what every one must do or be, or how many there must be
+    REFUSED 'there must be every ...' says nothing about them. Say what every one must do or be, or how many there must be
 At the end of every story night, there must be every guard.
-    REFUSED 'there must be every ...' is always true. Say what every one must do or be, or how many there must be
+    REFUSED 'there must be every ...' says nothing about them. Say what every one must do or be, or how many there must be
 Every locking must happen outside a siren call.
     REFUSED say 'outside every ...'
 For every door, nobody must always know who opened the door and locked it.

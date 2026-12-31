@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from words import CPUS
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 ALLOWED = .2
-TESTS = [['test_sentences.py'], ['test_files.py'], ['test_docs.py'], ['test_states.py', '300'], ['test_solver.py'], ['test_clash.py', '8', '3'], ['test_paths.py', '8'], ['test_keys.py', '40', '40'], ['test_properties.py', '4'], ['test_fuzz.py', '4', '3']]        # the quickest first
+TESTS = [['test_sentences.py'], ['test_files.py'], ['test_docs.py'], ['test_states.py', '300'], ['test_keys.py', '40', '40'], ['test_paths.py', '8'], ['test_properties.py', '4'], ['test_fuzz.py', '4', '3'], ['test_solver.py'], ['test_clash.py', '8', '3']]        # the quickest first
 SWAP = {ast.Lt: ast.LtE, ast.LtE: ast.Lt, ast.Gt: ast.GtE, ast.GtE: ast.Gt, ast.Eq: ast.NotEq, ast.NotEq: ast.Eq, ast.In: ast.NotIn, ast.NotIn: ast.In, ast.Is: ast.IsNot, ast.IsNot: ast.Is, ast.Add: ast.Sub, ast.Sub: ast.Add, ast.And: ast.Or, ast.Or: ast.And}
 def mutants(tree):
     """(line, what changes, change, undo, and what to call it if the text doesn't show it)"""

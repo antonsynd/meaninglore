@@ -25,9 +25,7 @@ jobs:
       matrix:
         include:
           - name: quick
-            run: for t in sentences files docs states solver; do echo "== $t"; python3 tests/test_$t.py || bad=1; done; exit ${bad:-0}
-          - name: paths and keys
-            run: python3 tests/test_paths.py && python3 tests/test_keys.py 40 40
+            run: for t in sentences files docs states solver paths "keys 40 40"; do echo "== $t"; set -- $t; python3 tests/test_$1.py "${@:2}" || bad=1; done; exit ${bad:-0}
           - name: properties
             run: python3 tests/test_properties.py 60
           - name: fuzz

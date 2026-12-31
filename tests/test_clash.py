@@ -10,7 +10,8 @@ try: import z3
 except ImportError: print('z3-solver is not installed, so this test is skipped'); sys.exit(0)
 from meaninglore import Document, solve
 from meaninglore.model import Event
-from words import CPUS
+from meaninglore.words import plural
+from words import CPUS, show
 MANY = .35                      # the share of "unknown" that is allowed
 DOOR = 'the oak door'
 ACTS = {                        # what one can do: (verb, noun, what it can need, what it does)
@@ -51,7 +52,7 @@ class Story:
             when = 'When the thief %s, ' % do(b, 1)
             out += [(when + 'Ana must%s %s %s the %s.' % (not_, a, late, ACTS[b][1]), True)] * 5 + [('Before the thief %s, Ana must %s.' % (do(b, 1), a), True), (when + 'Ana must not %s after the %s.' % (a, ACTS[b][1]), True)]
         if b: out += [('When the thief %s, %s must %s be locked.' % (do(b, 1), DOOR, r.choice(('already', 'then'))), door), ('The thief must%s %s.' % (r.choice(('', ' not', ' not')), do(b)), False), ('The thief must %s at most once.' % do(b), False)]
-        c = r.choice([a for a in self.acts if a != 'studies']); out += [('Every 2 %ss %s the same %s must be at least %d ms apart.' % (ACTS[c][1].replace('loss', 'losse'), 'by' if c in THINGS else 'of', self.acts[c][0], n), c in own), ('No character may %s.' % do(c).replace(DOOR, 'any door'), c in own)] + [('%s must%s be locked now.' % (DOOR.capitalize(), not_), door), ('%s must always be locked.' % DOOR.capitalize(), door), ('%s must never be locked.' % DOOR.capitalize(), door)]
+        c = r.choice([a for a in self.acts if a != 'studies']); out += [('Every 2 %s %s the same %s must be at least %d ms apart.' % (plural(ACTS[c][1]), 'by' if c in THINGS else 'of', self.acts[c][0], n), c in own), ('No character may %s.' % do(c).replace(DOOR, 'any door'), c in own)] + [('%s must%s be locked now.' % (DOOR.capitalize(), not_), door), ('%s must always be locked.' % DOOR.capitalize(), door), ('%s must never be locked.' % DOOR.capitalize(), door)]
         if self.rich: x = r.choice(('Ana', 'Ana', 'the thief')); mine = x == 'Ana' and any(a in own for a in ('earns', 'pays', 'loses')); out += [('The purse of %s must be %s %d euro%s now.' % (x, r.choice(('at least', 'at most')), n, 's' * (n > 1)), mine), ('%s must always have a purse of at least 1 euro.' % (x[0].upper() + x[1:]), mine)] * 2
         if 'studies' in self.acts: opens = 'opens' in own; out += [('Ana must know every opening now.', opens or 'studies' in own), ('Ana must know an opening now.', opens or 'studies' in own), ('The thief must never know any opening.', opens)] * 2
         return r.choice(out)
@@ -66,8 +67,7 @@ class Story:
                 if (need := self.acts[e[1]][1]) and locked != ('not' not in need): return False
             for (how, what, x), who in does.items():
                 other = [e for (h, w, y), es2 in does.items() if w == what and y == x and h != how for e in es2]
-                if what == 'door' and other and (side is None or any(e[2] == 'Ana' for e in who + other) == (side == 'Ana')): return False        # locked and unlocked at once. Whoever has to give way: Ana
-                if how == 'sets' and (other or len(who) > 1) and (side is None or any(e[2] == 'Ana' for e in who + other) == (side == 'Ana')): return False
+                if (what == 'door' and other or how == 'sets' and (other or len(who) > 1)) and (side is None or any(e[2] == 'Ana' for e in who + other) == (side == 'Ana')): return False        # locked and unlocked at once, or set and changed. Whoever has to give way: Ana
             if ('starts', 'door', None) in does: locked = True
             if ('ends', 'door', None) in does: locked = False
             for x in purse:
@@ -84,16 +84,12 @@ class Judge:
     def kept(self, evs, locked, purse): h = self.history(evs, locked, purse); return [h.true(f) for f in self.fs]
     def answers(self, theirs, locked, purse, most, late=False):         # everything Ana can do, and which rules are kept then. late: longer rows of fewer moments
         ts = {0} | {t + i for t, _, _ in theirs for i in (-1, 0, 1, 2, 3)}; last = max(ts); ts = sorted(t for t in ts | {last + 1, last + 2} if t >= 0 and (t > last or not late or any(t == x + 1 for x, _, _ in theirs))); moves = [(t, a, 'Ana') for t in ts for a in self.s.can('Ana')]
-        if late and 'earns' in self.s.can('Ana'):          # a long row of the same
-            for n in (28, 29, 30):
-                for more in [(), *((m,) for m in moves)]:
-                    mine = ((last, 'earns', 'Ana'),) * n + more; evs = [*theirs, *mine]
-                    if self.s.possible(evs, locked, purse, 'Ana'): yield mine, self.kept(evs, locked, purse)
-        for n in range(most + 1):
-            for mine in itertools.combinations_with_replacement(moves, n):
-                evs = [*theirs, *mine]
-                if self.s.possible(evs, locked, purse, 'Ana'): yield mine, self.kept(evs, locked, purse)
-    def way_out(self, *a, **k): return next((mine for mine, ks in self.answers(*a, **k) if all(ks)), None)
+        rows = [((last, 'earns', 'Ana'),) * n + more for n in (28, 29, 30) for more in [(), *((m,) for m in moves)]] if late and 'earns' in self.s.can('Ana') else []          # a long row of the same
+        for mine in itertools.chain(rows, *(itertools.combinations_with_replacement(moves, n) for n in range(most + 1))):
+            evs = [*theirs, *mine]
+            if self.s.possible(evs, locked, purse, 'Ana'): yield mine, self.kept(evs, locked, purse)
+    def way_out(self, evs, l, p, most, late):          # most, late: how many events it tries, and how many when they all come late
+        return next((mine for mine, ks in itertools.chain(self.answers(evs, l, p, most), self.answers(evs, l, p, late, late=True)) if all(ks)), None)
     def cornered(self, b, l, p):        # the thief wants to do b at 3, which takes something that only Ana can do first. Do the rules leave her no way out?
         s = self.s; theirs = [(3, b, 'the thief')]; moves = [(t, a, 'Ana') for t in (0, 1, 2, 3, 4, 5) for a in s.can('Ana')]
         if s.possible(theirs, l, p) or not all(k or her for k, (_, her) in zip(self.kept(theirs, l, p), s.rules)): return False
@@ -106,13 +102,11 @@ class Judge:
                 if s.possible(evs, l, p, 'Ana') and all(k or not (her or does) for k, (_, her) in zip(self.kept(evs, l, p), s.rules)): return False
         return any(s.possible([*theirs, *mine], l, p) for n in (1, 2) for mine in itertools.combinations(moves, n))
     def hers(self, i, plays):       # can Ana change whether rule i is kept?
-        for evs, l, p in plays[:60]:
-            if i in self.free: break
-            if len({ks[i] for _, ks in self.answers(evs, l, p, 2)}) > 1: self.free.add(i)
+        if i not in self.free and any(len({ks[i] for _, ks in self.answers(*x, 2)}) > 1 for x in plays[:60]): self.free.add(i)
         return i in self.free
     def starts(self):
-        s = self.s; given = s.words.count('is locked.') > 0; lock = (True,) if given else (False, True)
-        for l in lock:
+        s = self.s
+        for l in (True,) if s.locked else (False, True):
             for p in itertools.product(*[(n,) if n is not None else (0, 1, 2) for n in s.purse.values()] if s.rich else [(0,), (0,)]): yield l, dict(zip(s.purse, p))
     def plays(self):            # everything the thief can do, with each act once
         acts = self.s.can('the thief')
@@ -131,7 +125,7 @@ def trial(rng, n, end):
         evs = [(e.start[0], next(a for a in ACTS if ACTS[a][1] == e.kind), e.roles[j.d.words.verb_of[e.kind].subject]) for e in h.events]; j.more = {x: k for x, k in h.things.items() if x not in j.d.words.names}; l = h.holds(('locked', DOOR, None), 0); p = {x: h.amounts.get(('purse', x), 0) for x in (*s.purse, *(x for x, k in j.more.items() if k != ('door',)))}
         if not s.possible(evs, l, p): return fail("the thief can't do this", evs, l, p)
         if not theirs_kept(evs, l, p): return fail('this breaks a rule that is only about the thief', evs, l, p)
-        if (out := j.way_out(evs, l, p, 3) or j.way_out(evs, l, p, 0, late=True)) is not None: return fail('Ana can keep the rules', evs, l, p, 'the way out: %s' % (out,))
+        if (out := j.way_out(evs, l, p, 3, 0)) is not None: return fail('Ana can keep the rules', evs, l, p, 'the way out: %s' % (out,))
         return
     if said == 'none':
         for l, p in j.starts():
@@ -142,23 +136,21 @@ def trial(rng, n, end):
         if time.time() > stop: break
         if not theirs_kept(evs, l, p): continue
         n['histories of the thief'] += 1
+        able = lambda: [any(x) for x in zip(*(ks for _, ks in j.answers(evs, l, p, 2)))]         # which rules can be kept here
         if said == 'stuck':
-            if all(map(any, zip(*(ks for _, ks in j.answers(evs, l, p, 2))))): return fail('each rule can be kept here', evs, l, p)
-        elif j.way_out(evs, l, p, 4) is None and j.way_out(evs, l, p, 6, late=True) is None and all(any(ks[i] for _, ks in j.answers(evs, l, p, 2)) or j.hers(i, plays) for i in range(len(j.fs))): return fail('Ana has no way out', evs, l, p)
+            if all(able()): return fail('each rule can be kept here', evs, l, p)
+        elif j.way_out(evs, l, p, 4, 6) is None and all(x or j.hers(i, plays) for i, x in enumerate(able())): return fail('Ana has no way out', evs, l, p)
 def work(args):
     seed, seconds = args; rng = random.Random(seed); n = collections.Counter(); bad = []; end = time.time() + seconds
     while time.time() < end:
-        state = rng.getstate()
-        try: b = trial(rng, n, end)
+        try: b = trial(random.Random(rng.getrandbits(60)), n, end)          # how many numbers a story uses depends on the time, and the next one shouldn't
         except Exception: b = (traceback.format_exc()[-900:], 'crash')
         if b: bad.append(b)
-        rng.setstate(state); rng.random(); rng = random.Random(rng.getrandbits(60)); n['stories'] += 1
+        n['stories'] += 1
     return n, bad
 if __name__ == '__main__':
     secs = float(sys.argv[1]) if len(sys.argv) > 1 else 20; seed = int(sys.argv[2]) if len(sys.argv) > 2 else 0
     with multiprocessing.get_context('fork').Pool(CPUS) as pool: out = pool.map(work, [(seed * 100 + i, secs) for i in range(CPUS)], 1)
     n = sum((x[0] for x in out), collections.Counter()); bad = [b for x in out for b in x[1]]
-    print(', '.join('%s: %d' % x for x in n.items())); print(len(bad), 'wrong'); one = collections.defaultdict(list)
-    for b in sorted(bad, key=lambda b: len(b[0])): one[b[1]].append(b)
-    for b in [b for bs in one.values() for b in bs[:3]]: print('-', *b, sep='\n    ')
+    print(', '.join('%s: %d' % x for x in n.items())); print(len(bad), 'wrong'); show(bad, lambda b: b[1])
     much = n['stories'] > 200 and n['unknown'] > MANY * n['stories']; print('too many of them are unknown') if much else None; sys.exit(bool(bad or much))

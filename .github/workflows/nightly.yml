@@ -18,9 +18,9 @@ env:
   GIT_DEFAULT_HASH: sha256        # what this repository uses. Without it, actions/checkout can't fetch the commit
   SEED: ${{ inputs.seed || github.run_number }}
 jobs:
-  random:
+  test:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -36,7 +36,12 @@ jobs:
           - name: states
             run: tests/test_states.py 60000
           - name: keys
-            run: tests/test_keys.py 1500 400
+            run: tests/test_keys.py 30000 8000
+          # 600 of about 13,000 a night, in four parts
+          - {name: planted mistakes 1, run: tests/test_mutants.py 150, part: 1}
+          - {name: planted mistakes 2, run: tests/test_mutants.py 150, part: 2}
+          - {name: planted mistakes 3, run: tests/test_mutants.py 150, part: 3}
+          - {name: planted mistakes 4, run: tests/test_mutants.py 150, part: 4}
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v5
@@ -47,30 +52,8 @@ jobs:
       - run: pip install -r requirements.txt
       - name: python3 ${{ matrix.run }}
         run: |
-          { echo "### python3 ${{ matrix.run }} $SEED"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          python3 ${{ matrix.run }} "$SEED" | tee out.txt || bad=1
-          { head -c 60000 out.txt; echo; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          exit ${bad:-0}
-  mistakes:
-    # 600 of about 13,000 a night, in four parts
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [1, 2, 3, 4]
-    name: planted mistakes ${{ matrix.part }}
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.13'
-          cache: pip
-      - run: pip install -r requirements.txt
-      - name: python3 tests/test_mutants.py 150
-        run: |
-          seed="${SEED}${{ matrix.part }}"
-          { echo "### python3 tests/test_mutants.py 150 $seed"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          python3 tests/test_mutants.py 150 "$seed" | tee out.txt || bad=1
+          seed="$SEED${{ matrix.part }}"
+          { echo "### python3 ${{ matrix.run }} $seed"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          python3 ${{ matrix.run }} "$seed" | tee out.txt || bad=1
           { head -c 60000 out.txt; echo; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit ${bad:-0}

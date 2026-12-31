@@ -1,6 +1,10 @@
 """Word lists for the tests."""
 import os
 CPUS = int(os.environ.get('PROCS') or os.cpu_count())        # how many processes a test may use
+def show(bad, why, most=3):     # the shortest few for each reason
+    one = {}
+    for b in sorted(bad, key=lambda b: len(str(b))): one.setdefault(why(b), []).append(b)
+    for b in [b for bs in one.values() for b in bs[:most]]: print('-', *b, sep='\n    ')
 LOGS = '''KINDS
 person
 client: person

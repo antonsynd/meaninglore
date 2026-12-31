@@ -166,7 +166,7 @@ def hint(words, text, far):          # far: how many words could be read
     m = re.search(r'(?<!least )(?<!most )(?<!exactly )(?<!than )\b(\d+|%s) (\w+)' % '|'.join(NUMBERS), s)
     if m and (m[2] == 'times' or tuple([m[2]]) in pl): return "'%s %s' can mean exactly or at least. Say which" % (m[1], m[2])
     for i, w in enumerate(low):
-        if w in HINTS and i >= far and (w != 'last' or low[i - 1] == 'the') and (w, low[i - 1]) not in (('each', 'must'), ('most', 'at'), ('total', 'in')): return told(w)         # not "must last" or "must each"
+        if w in HINTS and i >= far and (w != 'last' or low[i - 1] == 'the') and (w, low[i - 1]) not in (('each', 'must'), ('most', 'at'), ('total', 'in')): return told(w)         # not "must last", "must each", "at most" or "in total"
     if re.search(r'\b(happen|happens|happened|arrive|arrives|arrived|come|comes|came) [.?]$', s): return "say when, such as '%s after ...'" % low[-2]
     if re.search(r'\b(know|knows|knew|known) (that|who|which|what|whether|when|where) ', s): return "what someone knows is something that happened: 'knows who opened the door' or 'knows that Ana opened the door'. What is so can be believed: 'believes that the door is locked'"
     if re.search(r'^(if|when|while)\b[^,]*\.$', s): return "put a comma after the '%s ...' part" % low[0]
@@ -182,9 +182,7 @@ def explain(words, text, start):
                 if t.lower() == 'some': return told('some')
                 if x == 'fewer': return "for things that are counted, say 'fewer than'"
                 if x == 'less': return "for an amount, say 'less than'"
-                if x == 'any' and not {'not', 'no', 'never', 'nobody', 'only', 'without'} & {y.lower() for y in text[:i]}:
-                    if noun == 'moment': return "'a moment' can mean one of them or every one. Say 'every moment', or name an event"
-                    continue
+                if x == 'any' and noun == 'moment' and not {'not', 'no', 'never', 'nobody'} & {y.lower() for y in text[:i]}: return "'a moment' can mean one of them or every one. Say 'every moment', or name an event"
                 if x == 'any': return "after 'not', 'no' or 'never', say 'any %s', not '%s %s': 'not ... a ...' can mean none, or not one of them" % (noun, t.lower(), noun)
                 if t.lower() == 'any': return "'any %s' goes with 'not', 'no', 'only' or a description. Here say 'every %s' or '%s'" % (noun, noun, an(noun))
     c = Chart(words, text); far = next((j for j in range(len(text), 0, -1) if any(c.sym(sy, 0, j) for sy in INDEX)), 0); h = hint(words, text, far)

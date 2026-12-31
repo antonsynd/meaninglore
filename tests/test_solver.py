@@ -24,6 +24,7 @@ SHOP = "KINDS\nclient\nshop\nNAMES\nAna: client\nBo: shop\nEVENTS\nclient pays s
 HUM = "KINDS\ncharacter\nsong\nNAMES\nAna: character\nthe ballad: song\nSTATES\ncharacter hears song\ncharacter hears of song\n"
 SING = ["The thief must not unlock any door.", "When the thief opens the oak door, Ana must sing to the thief within 5 s after the opening.", "Ana must not sing to the thief."]
 SLOW = "KINDS\ncharacter\ndoor\nNAMES\nAna, the thief: character\nthe oak door: door\nEVENTS\ncharacter guards door | noun watch | lasting\n  starts the door is locked\ncharacter opens door | noun opening\nSTATES\ndoor is locked\n"
+WAIT = PAIR % "  needs the door is locked\n  ends the door is locked\ncharacter locks door | noun locking\n  starts the door is locked\n" + "STATES\ndoor is locked\nSTART\nThe purse of Ana is 0 euros.\nAMOUNTS\ncharacter has purse in euros\n"
 WATCH = "When the thief opens the oak door, Ana must guard the oak door within 10 s after the opening."
 KEYS = HOUSE.replace("NAMES\n", "NAMES\nthe old key: key\n") + "START\nThe baker has the old key.\n"
 CLASHES = [     # word list, rules, who, clash? (the numbers of the rules that clash), size of the world if not 1
@@ -69,8 +70,9 @@ CLASHES = [     # word list, rules, who, clash? (the numbers of the rules that c
     (EARNS, ["The purse of Ana must be at least 1 euro now.", *SING[1:]], 'Ana', 'unknown'),        # nor if we have to unlock it to earn something
     (SHOP, ["When a client asks a shop, the shop must refund the client with a size of at least 3 euros within 5 s after the request."], 'Bo', 'unknown', 2),         # both sides change the same balance
     (PAIR % "" + "STATES\ndoor is locked\n", ["The oak door must never be locked.", "Ana must sing to the thief."], 'Ana', None), (PAIR % "" + "STATES\ndoor is locked\n", ["The oak door must never be locked.", *SING[1:]], 'Ana', [1, 2]),        # no one can lock it, so it isn't up to Ana
-    (PAIR % "  needs the door is locked\n  ends the door is locked\ncharacter locks door | noun locking\n  starts the door is locked\n" + "STATES\ndoor is locked\nSTART\nThe purse of Ana is 0 euros.\nAMOUNTS\ncharacter has purse in euros\n",
+    (WAIT,
         ["When the thief opens the oak door, Ana must lock the oak door within 1 s after the opening.", "Ana must lock the oak door exactly once."], 'Ana', 'unknown'),         # the thief can wait for the one time
+    (WAIT, ["The oak door must be locked now."], 'Ana', None), (WAIT, ["When the thief opens the oak door, Ana must lock the oak door within 5 s after the opening.", "Ana must lock the oak door."], 'Ana', None),         # but not when Ana may lock it again: that takes room for a second locking
     (SLOW, [WATCH, "No watch by Ana may last less than 20 s."], 'Ana', [0, 1]),         # all of it has to be within the 10 s
     (LOGS, ["At least 50% of answers must be smaller than 1 MB."], 'the server', None), (HOUSE, ["Ana must always believe that the thief is awake.", "Ana must never believe that the baker is awake."], 'Ana', None),
     (HEARD, ["The thief must open the oak door.", "The thief must never know any opening."], 'the thief', None)]         # nobody knows at the start what is still to come

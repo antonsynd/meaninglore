@@ -18,8 +18,8 @@ from meaninglore.model import Event, History
 from meaninglore.reading import Chart, cover, join, split
 from meaninglore.resolve import canon
 from test_fuzz import Typed, history
-from test_paths import WORDS, RULES, CHOICES, make, fit, fails
-from words import LOGS, HOUSE, CPUS
+from test_paths import WORDS, RULES, CHOICES, make, fit, fails, told, labels_of
+from words import LOGS, HOUSE, CPUS, show
 try: import z3
 except ImportError: z3 = None
 
@@ -103,26 +103,23 @@ def as_log(rng, d, h):          # written out as a log, with the lines in any or
     rows += [{'thing': x, 'kind': ', '.join(k)} for x, k in h.things.items() if x not in d.words.names] + [{'fact': p, 'of': [x for x in xs if x]} for p, *xs in h.fixed] + [{'fact': a, 'of': x, 'is': float(n / d.words.amounts[a].scale)} for (a, x), n in h.amounts.items() if x not in ids]
     rng.shuffle(rows); d.begin = h.first; return d.load([json.dumps(r) for r in rows])
 def some(rng, d, many=7): h = history(rng, d, many); h.doc, h.first = d, d.begin; return h
-def told(lines, start, rules, names=None, cs=CHOICES):    # names: what the options are called instead
-    cs = [c for c in cs if any('(if %s)' % x in l for x in re.split(', | or ', c) for l in lines)]; new = lambda x: re.sub('|'.join(names), lambda m: names[m[0]], x) if names else x
-    return WORDS + 'START\n' + '\n'.join(start) + '\n' + new('CHOICES\n' * bool(cs) + ''.join(c + '\n' for c in cs) + 'SCENES\n' + '\n'.join(lines) + '\n') + 'RULES\n' + '\n'.join(rules) + '\n'
 def by_line(d, at=None):         # at: which line each line was before. An event is called after its line too: 'opening #3'
     def back(x): return tuple(map(back, x)) if isinstance(x, tuple) else re.sub(r'#(\d+)$', lambda m: '#%d' % at[int(m[1])], x) if isinstance(x, str) else x
     return {(at[x[0]] if x[0] is not None else None, *back(x[1:])) for x in fails(d)} if at else {*fails(d)}
 def choosing(rng, expect):
-    lines, start = make(rng); lines = fit(lines); rules = rng.sample(RULES, 8); d = Document(told(lines, start, rules)); labels = [m for m in dict.fromkeys(m for i in sorted(d.marks) for m in sorted(d.marks[i], key=str)) if m[0] != 'if']
+    lines, start = make(rng); lines = fit(lines); d = Document(told(lines, start, rng.sample(RULES, 8))); text = told(lines, start, [x for _, x, _ in d.rules])[len(WORDS):]
     if not d.marks: return
     for _ in range(3):
-        way = [rng.choice(c) for c in d.choices]; off = {m for m in labels if rng.random() < .4} | {('if', x) for c, y in zip(d.choices, way) for x in c if x != y}; d.history = d.play(tuple(off))
+        off = d.path([rng.choice(c) for c in d.choices], [m for m in labels_of(d) if rng.random() < .4]); d.history = d.play(off)
         left = [i for i in range(len(lines)) if i not in d.history.gone]; alone = [re.sub(r'\((optional|if)[^)]*\) ', '', lines[i]) for i in left]
         if not left: continue               # nothing happens at all, so there is nothing to check
-        try: plain_ = Document(told(alone, start, rules))
+        try: e = Document(told(alone, start, [])); e.rules = d.rules
         except Problem: continue            # it speaks of an opening that isn't in it
-        expect('written down', by_line(plain_, left) == by_line(d), told(lines, start, rules)[len(WORDS):], off, by_line(d) ^ by_line(plain_, left))
+        x, y = by_line(d), by_line(e, left); expect('written down', x == y, text, off, x ^ y)
     if z3 and d.choices:
-        cs = [[*re.split(', | or ', c)] for c in CHOICES]; [rng.shuffle(c) for c in cs]; rng.shuffle(cs); names = {x: 'the ' + n for x, n in zip(sum(cs, []), rng.sample('moon star comet planet sun cloud'.split(), 5))}
-        e = Document(told(lines, start, rules, names, [' or '.join(filter(None, (', '.join(c[:-1]), c[-1]))) for c in cs])); any_ = lambda d: ({d.key(r) for what, rs in d.paths() if what is not None for r in rs}, any(what is None for what, _ in d.paths()))
-        a, b = any_(d), any_(e); a[1] or b[1] or expect('other options', a[0] == b[0], told(lines, start, rules)[len(WORDS):], names, a[0] ^ b[0])
+        cs = [[*re.split(', | or ', c)] for c in CHOICES]; [rng.shuffle(c) for c in cs]; rng.shuffle(cs); names = {x: 'the ' + n for x, n in zip(sum(cs, []), rng.sample('moon star comet planet sun cloud'.split(), 5))}         # what the options are called instead
+        new = lambda x: re.sub('|'.join(names), lambda m: names[m[0]], x); e = Document(told([*map(new, lines)], start, [], [new(' or '.join(filter(None, (', '.join(c[:-1]), c[-1])))) for c in cs])); e.rules = d.rules
+        any_ = lambda d, ps: ({d.key(r) for what, rs in ps if what is not None for r in rs}, any(what is None for what, _ in ps)); a, b = any_(d, d.paths()), any_(e, e.paths()); a[1] or b[1] or expect('other options', a[0] == b[0], text, names, a[0] ^ b[0])
 def work(args):
     seed, seconds = args; rng = random.Random(seed); n = collections.Counter(); bad = []; seen = collections.defaultdict(set); docs = {t: Document(t) for t in (LOGS, HOUSE)}; other = {t: Words(renamed(t)) for t in docs}
     groups = [(kind, t, tuple(ss), [read(docs[t].words, s).formula for s in ss]) for kind, gs in (('same', SAME), ('follows', FOLLOWS)) for t, *ss in spell_out(gs)]
@@ -171,7 +168,5 @@ if __name__ == '__main__':
         for ss, vs in x[2].items(): seen[ss] |= vs
     for k, v in n.items(): print('%8d %s' % (v, k))
     lazy = [ss[0] for ss, vs in seen.items() if len(vs) < 2 and secs * CPUS > 100];       # a short run may just have been unlucky
-    print('sentences whose verdict never changed:', lazy or 'none'); print(len(bad), 'problems'); one = collections.defaultdict(list)
-    for b in sorted(bad, key=lambda b: len(str(b))): one[b[0]].append(b)
-    for b in [b for bs in one.values() for b in bs[:3]]: print('-', *b, sep='\n    ')
+    print('sentences whose verdict never changed:', lazy or 'none'); print(len(bad), 'problems'); show(bad, lambda b: b[0])
     sys.exit(bool(bad or lazy))
