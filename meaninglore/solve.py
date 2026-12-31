@@ -294,13 +294,14 @@ class Paths(World):
     def fixed(self, p, x, y): return z3.BoolVal(self.given(p, x, y))
     def term(self, t, g): return [(dict(id=t, t=Point((t[1], -INF)), end=Point((t[1], INF))), True)] if t is not None and t[0] == 'unit' else World.term(self, t, g)
     def reaches(self, t, lo): return Or(t >= lo, And(Not(p) for p, x in self.points if t < x <= lo))        # nothing may happen in a scene, so its start needn't be a point
-    def fact(self, f, e, m):    # does what an event needs, or what a scene says, hold at m?
-        return And(Implies(And(gx, gy), h if f[4] else Not(h)) for x, gx in self.choices(f[2], e) for y, gy in self.choices(f[3], e) for h in [self.fixed(f[1], x, y) if f[0] else self.holds(f[1], x, y, m)])
+    def facts(self, f, e, m):   # what an event needs, or what a scene says: [(the fact, does it hold at m?)]
+        return [((f[1], self.key(x), self.key(y)), Implies(And(gx, gy), h if f[4] else Not(h))) for x, gx in self.choices(f[2], e) for y, gy in self.choices(f[3], e) for h in [self.fixed(f[1], x, y) if f[0] else self.holds(f[1], x, y, m)]]
     def checks(self):           # (what can fail, as in the reports; when it is all right)
         for e in self.events:
-            yield (e['line'], 'need'), Implies(e['p'], And(*[self.fact(f, e, (e['t'], 0)) for what, f in self.effects.get(e['kinds'][0], ()) if what == 'needs'], *[Implies(g, self.enough(a, x, e)) for a, x in self.moves for o, g in self.lowered(a, x) if o is e]))
+            for fact, z in [x for what, f in self.effects.get(e['kinds'][0], ()) if what == 'needs' for x in self.facts(f, e, (e['t'], 0))] + [((a, x), Implies(g, self.enough(a, x, e))) for a, x in self.moves for o, g in self.lowered(a, x) if o is e]: yield (e['line'], 'need', fact), Implies(e['p'], z)
         for i, (_, t, _, l) in enumerate(self.doc.scenes):
-            if l[0] == 'fact': yield (i, 'claim'), Implies(self.play(i), self.fact(l[1], None, (Point((t, i)), 0)))
+            if l[0] == 'fact':
+                for fact, z in self.facts(l[1], None, (Point((t, i)), 0)): yield (i, 'claim', fact), Implies(self.play(i), z)
         for n, (_, _, f) in enumerate(self.doc.rules, 1): yield (None, n), self.true(f)
 def skips(doc, seen, limit=20, most=12):
     """For everything that can fail, and that 'seen' doesn't have yet: [(what, (the labels to skip, {number of a choice: what can be picked}))], or (what, None) if the solver gave up.

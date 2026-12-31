@@ -364,7 +364,7 @@ class Document:
     def ever(self, fact, m): b = self.history.gap(m)[1]; return any(x < b and x < y for x, y in self.history.spans.get(fact, ()))
     def judge(self, fact, m, want): return 'gap' if want and not self.ever(fact, m) else 'contradiction'
     def reports(self, only=None):
-        """[(kind, scene line or None, source, fact or None, text)]; source: 'need', 'claim' or the number of a rule. only: the number of the one rule to look at"""
+        """[(kind, scene line or None, source, fact or None, text)]; source: 'need', 'claim' or the number of a rule. only: the number of the one rule to look at, or (scene line, 'need' or 'claim', fact) for one of those"""
         h = self.history; out = []; seen = set(); ended = {}; began = {}         # moment -> the first event that ends, or starts, just before it
         for e in h.events: ended.setdefault(h.after(e.end), e); began.setdefault(h.after(e.start), e)
         def add(kind, line, source, fact, text):
@@ -383,13 +383,14 @@ class Document:
         for e in h.events:
             for k, f in self.effects.get(e.kind, ()):
                 if k == 'needs': verify(f, e, h.before(e.start), e.line, 'need', "'%s' needs " % self.words.verb_of[e.kind].base)
-        for (a, x), ls in h.levels.items() if not only else ():     # nothing takes more than there is
-            old = h.amounts.get((a, x), 0); taker = None
-            for i, (p, n, e) in enumerate(ls):
+        for (a, x), ls in [] if isinstance(only, int) and only else [l for l in h.levels.items() if not only or only[2] == l[0]]:     # nothing takes more than there is
+            old = h.amounts.get((a, x), 0); taker = None        # taker: of those at the same moment, the last one that can have taken something
+            for i, (p, n, e, how) in enumerate(ls):
                 if not i or ls[i - 1][0] != p: taker = None
-                if not isinstance(n, Problem): taker = e if isinstance(old, Problem) or n < old else taker; old = n         # of those at the same moment, the last one that took something
-                if self.words.amounts[a].negative or i + 1 < len(ls) and ls[i + 1][0] == p or isinstance(n, Problem) and not any(k == 'lowers' and b == a for k, b, *_ in self.changes[e.kind]): continue
-                if (n := h.amount(a, x, h.after(p))) < 0: add('contradiction', (taker or e).line, 'need', (a, x), "this brings the %s of %s to %s, and it can't be below 0" % (a, self.words_of(x), self.words.size(a, n)))
+                if how != 'raises' or not isinstance(n, Problem) and n < old: taker = e
+                old = n
+                if self.words.amounts[a].negative or i + 1 < len(ls) and ls[i + 1][0] == p or not taker: continue
+                if (n := h.amount(a, x, h.after(p))) < 0: add('contradiction', taker.line, 'need', (a, x), "this brings the %s of %s to %s, and it can't be below 0" % (a, self.words_of(x), self.words.size(a, n)))
         gone = self.left_out(self.skip)
         for i, (_, t, _, l) in enumerate(self.scenes):
             if l[0] == 'fact' and i not in gone: verify(l[1], None, h.before((t, i)), i, 'claim', 'this says ')
@@ -410,7 +411,7 @@ class Document:
         if not self.marks: return []
         try: from . import solve
         except ImportError: raise Problem('scenes that can be left out need the solver: pip install z3-solver') from None
-        line = lambda r: (r[1] if isinstance(r[2], str) else None, r[2]); out = {}; usual = self.skip, self.history
+        line = lambda r: (r[1], r[2], r[3]) if isinstance(r[2], str) else (None, r[2]); out = {}; usual = self.skip, self.history
         def takes(skip, picks): return (*[('if', *[x for x in c if x in picks[i]]) for i, c in enumerate(self.choices) if i in picks and len(picks[i]) < len(c)], *skip)
         for i in range(len(self.scenes)):       # what a line names has to have happened
             mine = self.marks.get(i, set()); own = {self.choice_of[m[1].lower()]: {m[1]} for m in mine if m[0] == 'if'}
@@ -424,7 +425,7 @@ class Document:
             if way is None: out.setdefault(None, []).append(what); continue
             sides = [sorted(xs, key=self.choices[i].index) for i, xs in sorted(way[1].items())]; got = {}
             for p in [*itertools.product(*sides)] if math.prod(map(len, sides)) <= 64 else [tuple(c[0] for c in sides)]:         # the numbers in a report can differ
-                try: self.skip = self.path(p, way[0]); self.history = self.play(); got[p] = tuple(r for r in self.reports(what[1] if what[0] is None else 0) if line(r) == what)
+                try: self.skip = self.path(p, way[0]); self.history = self.play(); got[p] = tuple(r for r in self.reports(what[1] if what[0] is None else what) if line(r) == what)
                 except Problem as e: got[p] = ('gap', None, what[1], None, str(e)),         # an amount that nobody gave, and that is needed only now
                 finally: self.skip, self.history = usual
             for part, rs in self.apart(sides if len(got) > 1 else [c[:1] for c in sides], got):

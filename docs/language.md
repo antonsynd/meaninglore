@@ -140,7 +140,7 @@ SCENES
 5  (optional: the well) Ana finds the letter
 ```
 
-`check` first reports what is wrong with every scene in the story. Then a solver looks at every choice of scenes. For each thing that only goes wrong when some are skipped, it gives one example, with as few scenes skipped as possible. A scene about something that was skipped, such as "Ana sees the opening", is reported as a gap and left out with it. A line or a rule that already fails with every scene in isn't looked at again, so fix those first. The answers to questions are for the story with every scene in it. See `examples/vault.txt`.
+`check` first reports what is wrong with every scene in the story. Then a solver looks at every choice of scenes. For each thing that only goes wrong when some are skipped, it gives one example, with as few scenes skipped as possible. A scene about something that was skipped, such as "Ana sees the opening", is reported as a gap and left out with it. If a scene needs several things, each is looked at on its own. What already fails with every scene in isn't looked at again, so fix that first. The answers to questions are for the story with every scene in it. See `examples/vault.txt`.
 
 **Scenes of which only one side is played** belong to a choice. `CHOICES` has one choice on each line, and exactly one of its names is picked. A scene says which one it belongs to.
 

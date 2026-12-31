@@ -59,7 +59,7 @@ def make(rng):
     start = [s for s in ('Ana knows the letter', 'the baker knows the letter', 'the oak gate is locked', 'Ana is in the kitchen', 'the thief is in the vault') if rng.random() < .4]
     start += ['the %s of %s is %d %s' % (a, x, rng.choice((1, 2, 5)), u) for a, u, xs in (('height', 'cm', PEOPLE + SHUT), ('price', 'euros', SHUT), ('temperature', '°C', ROOMS), ('warmth', '°C', ROOMS), ('purse', 'euros', PEOPLE)) for x in xs]
     return lines, start
-line = lambda r: (r[1] if isinstance(r[2], str) else None, r[2])
+line = lambda r: (r[1], r[2], r[3]) if isinstance(r[2], str) else (None, r[2])
 def fails(d):          # what fails on the path that d.history is. A rule about an amount that nobody gave fails too
     out = {line(r) for r in d.reports(0)}; d.missing = set()
     for n in range(1, len(d.rules) + 1):
@@ -99,7 +99,7 @@ def work(args):
                     assert all(x not in ids or x in h.by_id for e in h.events for x in e.roles.values())           # nobody sees an opening that never happened
                     new = fails(d); missing |= d.missing
                     for i, (_, _, _, l) in enumerate(d.scenes):             # a line that names an opening that isn't there
-                        if not off & d.marks.get(i, set()) and {x for x in (l[2].values() if l[0] == 'event' else [a[1] for a in l[1][2:4] if a]) if x in ids and x not in h.by_id}: new.add((i, 'need'))
+                        if not off & d.marks.get(i, set()) and {x for x in (l[2].values() if l[0] == 'event' else [a[1] for a in l[1][2:4] if a]) if x in ids and x not in h.by_id}: new.add((i, 'need', None))
                     for x in new - full: broken.setdefault(x, set()).add((way, skip))
         d.skip, d.history = usual; got = {}
         for what, rs in d.paths():

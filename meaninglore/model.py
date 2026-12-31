@@ -19,7 +19,7 @@ class Event:
 class History:
     def __init__(self, words, things=None, events=(), fixed=(), start=(), amounts=()):
         self.amounts = dict(amounts)       # (name, thing or event) -> number. At the start, for one that changes
-        self.levels = {}        # (name, thing) -> [(point, the number from then on, or why it isn't known, the event)]
+        self.levels = {}        # (name, thing) -> [(point, the number from then on, or why it isn't known, the event, 'raises', 'lowers' or 'sets')]
         self.words = words; self.things = {**words.names, **(things or {})}
         self.events = sorted(events, key=lambda e: e.start); self.fixed = set(fixed); self.by_id = {e.id: e for e in self.events}
         self.points = sorted({p for e in self.events for p in (e.start, e.end)}); self.domains = {}; self.filled = {}; self.starts = {}; self.same = {}; self.frees = {}
@@ -51,7 +51,7 @@ class History:
             return old + n if how == 'raises' else old - n
         try: n = exact(new())
         except Problem as why: n = why          # said only if a rule or a question needs it
-        ls.append((e.end, n, e))
+        ls.append((e.end, n, e, how))
     def domain(self, kind):
         if kind not in self.domains:
             is_a = self.words.is_a
