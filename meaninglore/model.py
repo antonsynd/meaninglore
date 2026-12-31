@@ -95,6 +95,7 @@ class History:
         a, b = self.gap(m); s = self.spans_of(fact); i = bisect.bisect_right(s, a, key=lambda x: x[0]) - 1; return i >= 0 and b <= s[i][1]        # the spans are in order
     def spans_of(self, fact):   # nobody knows what is still to come
         s = self.spans.get(fact, ()); e = self.by_id.get(fact[2]) if s and fact[0].split()[0] in KNOWING else None
+        if e and fact[0].endswith(' of') and not self.words.takes(self.words.states[fact[0]], self.things.get(fact[1], ()), (e.kind,), self.words.fits): return ()         # knowing it doesn't lead to 'knows of', if the word list has no such line
         return [[max(a, e.end), b] for a, b in s if b > e.end] if e else s
     def now(self): return len(self.points)
 

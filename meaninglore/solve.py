@@ -189,6 +189,7 @@ class World:
             self.found[k] = [(e, And(e['p'], Or(g), known(e))) for e, g in es if g]
         return self.found[k]
     def holds(self, p, x, y, m):
+        if y and 'end' in y and p.endswith(' of') and p[:-3] in KNOWING and not self.w.takes(self.w.states[p], x['kinds'], y['kinds'], self.w.fits): return z3.BoolVal(False)         # the word list has no such line
         ends = self.hits('ends', p, x, y)
         def lasts(t, e0): return And([Not(And(g, self.past(e['end'], m), e['end'] > t)) for e, g in ends if e is not e0])
         known = self.past(y['end'], m) if y and 'end' in y and p.split()[0] in KNOWING else True         # what is still to come isn't known

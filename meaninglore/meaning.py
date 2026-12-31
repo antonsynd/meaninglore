@@ -60,7 +60,7 @@ def settle(m, f):
     def so_far(f, vs=()):       # "knows every opening": every one that is over by then. vs: the variables of 'every ...' around it, if nothing between turns the sentence round
         if f[0] == 'holds': return ('or', NOT(('over', f[3], f[4])), f) if f[3] in vs and f[1].split()[0] in KNOWING and not contains(f[4], f[3]) else f
         if f[0] == 'q':
-            v = f[2]; every = v in m.known_each and not says(f[4], ('after', 'before', 'during', 'overlap', 'window', 'inside'))         # with a time of its own it's about those and no others
+            v = f[2]; every = v in m.known_each and not dated(f[4], ('v', v))         # with a time of its own it's about those and no others
             return (*f[:4], so_far(f[4]), so_far(f[5], (*vs, ('v', v)) if f[1] == 'all' and every else vs if f[1] in ('all', 'ex') else ()))
         return tuple(so_far(x, vs if f[0] in ('and', 'or') else ()) if isinstance(x, tuple) and x and isinstance(x[0], str) else x for x in f)
     def apart(f):               # an answer isn't within 5 s after itself
@@ -82,7 +82,7 @@ def at(w, t, m):                # an amount as it is at the moment m, if events 
     return (*t[:3 if t[0] == 'amount' else 6], m) if t[0] in ('amount', 'agg') and t[1] in w.amounts and w.amounts[t[1]].changes else t
 def base(t): return t[1] if t[0] == 'plus' else t         # "5 cm more than her height": her height
 def moments(t): return t[{'amount': 3, 'agg': 6}.get(t[0], len(t)):]         # the moment of an amount that events change, if it has one
-def says(f, ks): return isinstance(f, tuple) and (f[:1] and isinstance(f[0], str) and f[0] in ks or any(says(c, ks) for c in f))
+def dated(f, x): return isinstance(f, tuple) and (len(f) > 1 and f[0] in ('after', 'before', 'during', 'overlap', 'window', 'inside') and contains(f[1], x) or any(dated(c, x) for c in f))         # does it say when x is?
 def contains(f, x): return f == x or isinstance(f, tuple) and any(contains(c, x) for c in f)
 def NOT(f): return ('not', f)
 class Var:
