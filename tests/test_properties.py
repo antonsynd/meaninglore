@@ -60,7 +60,7 @@ class LongWay(Chart):           # tries every symbol at every word
 def changed(h, id=lambda x: x, time=lambda t: t):       # the same history with other ids or times
     def of(x): return ('that', x[1], of(x[2]), of(x[3]), x[4]) if isinstance(x, tuple) else id(x) if x and x not in h.words.names else x
     evs = [Event(id(e.id), e.kind, (time(e.start[0]), e.start[1]), (time(e.end[0]), e.end[1]), e.line, **{r: of(x) for r, x in e.roles.items()}) for e in h.events]
-    d = Document.__new__(Document); d.words, d.effects, d.start, d.fixed, d.begin = h.words, h.doc.effects, None, set(), [(p, of(a), of(b)) for p, a, b in h.first]
+    d = Document.__new__(Document); d.words, d.effects, d.start, d.begin = h.words, h.doc.effects, None, [(p, of(a), of(b)) for p, a, b in h.first]
     return d.run(evs, {id(x): k for x, k in h.things.items() if x not in h.words.names}, [(p, of(a), of(b)) for p, a, b in h.fixed])
 def as_log(rng, d, h):          # written out as a log, with the lines in any order
     rows = [{'event': d.words.verb_of[e.kind].noun or d.words.verb_of[e.kind].base if e.kind in d.words.verb_of else e.kind, 'id': e.id, 't': e.start[0], 'end': e.end[0], **e.roles} for e in h.events]

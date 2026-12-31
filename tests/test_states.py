@@ -28,7 +28,7 @@ class World:
     def did(self, x): return [(i + 1, who, y) for i, (z, who, y) in enumerate(self.points) if z == x]
     def history(self, d):
         verb = dict(lock='locking', unlock='unlocking', open='opening', enter='entry', leave='departure', wake='waking'); ev = [Event('e%d' % i, verb[x], (i + 1, 0), None, None, by=who, of=y) for i, (x, who, y) in enumerate(self.points) if x in verb]
-        ev += [Event('n%d' % a, 'story night', (a, 0), (b, 0)) for a, b in self.nights()]; d.fixed = set(); d.begin = [('locked', x, None) for x in self.locked0] + [('awake', p, None) for p in self.awake0] + [('in', p, r) for p, r in self.at0.items()]
+        ev += [Event('n%d' % a, 'story night', (a, 0), (b, 0)) for a, b in self.nights()]; d.begin = [('locked', x, None) for x in self.locked0] + [('awake', p, None) for p in self.awake0] + [('in', p, r) for p, r in self.at0.items()]
         return d.run(ev, {'g1': ('guard',), 'd1': ('door',), 'd2': ('door',)})
 during = lambda w: [(a, b, w.snap[a:b]) for a, b in w.nights()]          # the snapshots from just after the start to just before the end
 CHECKS = {

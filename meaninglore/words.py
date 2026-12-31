@@ -146,8 +146,8 @@ class Words:
     def take_arg(self, ws):
         """kinds at the front of ws, maybe with a role name -> (role name or None, kinds, rest)"""
         m = re.match(r'([\w ]+?) \(([\w ]+)\)(?: |$)(.*)', ' '.join(ws))
-        plain = m and next((n for n in range(len(m[1].split()) - 1, 0, -1) if ' '.join(ws[:n]).lower() in self.kinds), 0)       # "character opens target (door)": the role name belongs to the door
-        if m and not any(w in PREPOSITIONS for w in m[1].split()) and not (plain and any(w.endswith('s') for w in m[1].split()[plain:])): return m[1], self.kind_list(m[2]), m[3].split()
+        rest = m and m[3].split(); later = m and (not rest or rest[0] in PREPOSITIONS) and any(' '.join(ws[:n]).lower() in self.kinds and ws[n].endswith('s') for n in range(1, len(m[1].split())))       # "character opens target (door)": the role name belongs to the door
+        if m and not any(w in PREPOSITIONS for w in m[1].split()) and not later: return m[1], self.kind_list(m[2]), m[3].split()
         for n in range(len(ws), 0, -1):
             t = ' '.join(ws[:n]).lower()
             if all(p.strip() in self.kinds for p in t.split(' or ')): return None, self.kind_list(t), ws[n:]

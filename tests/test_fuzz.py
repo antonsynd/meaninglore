@@ -151,7 +151,7 @@ def history(rng, doc, many=7):
                     x, y = pick(a, evs), b and pick(b, evs)
                     if x and (y or not b): out.append((p, x, y))
         return out
-    doc.fixed, doc.begin = set(), facts(w.states); return doc.run(evs, things, facts(w.fixed))
+    doc.begin = facts(w.states); return doc.run(evs, things, facts(w.fixed))
 def work(args):
     seed, seconds, solver = args; rng = random.Random(seed); end = time.time() + seconds; n = collections.Counter(); bad = []; docs = [Document(LOGS), Document(HOUSE)]; seen = set()
     if solver: import z3; from meaninglore import solve
@@ -184,7 +184,7 @@ def work(args):
                 continue
             hs = [history(rng, d) for _ in range(12)]; vs = [h.true(f) for h in hs]; n['judged both ways'] += len(set(vs)) == 2
             if solver and rng.random() < .3 and '2026' not in s:
-                d.fixed, d.begin = set(), []
+                d.begin = []
                 x = solve.World(d, [f], 1); z = solve.solver(3); z.set('random_seed', rng.randrange(1000)); z.add(x.wf['they'] + x.wf['we']); said = x.true(f)
                 for _ in range(3):          # any history of the solver's, whatever it says about the sentence
                     z.push(); z.add([v if v.sort() == z3.BoolSort() else v > rng.choice([0, 0, 100]) for v in rng.sample(x.vars['they'], min(3, len(x.vars['they'])))])

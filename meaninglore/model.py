@@ -3,10 +3,10 @@
 Time is a line of points (time, place in the list). States change at events, so between two neighbouring points nothing changes:
 a "moment" is one of those gaps. Gap 0 is before everything; the last gap is "now"."""
 import bisect
+from .meaning import contains
 
 INF = float('inf')
 def parts(f): return f[1:] if f[0] == 'and' else (f,)
-def mentions(f, v): return f == ('v', v) or isinstance(f, tuple) and any(mentions(c, v) for c in f)
 class Event:
     def __init__(self, id, kind, start, end=None, line=None, **roles): self.id, self.kind, self.start, self.end, self.roles, self.line = id, kind, start, end or start, roles, line
 
@@ -38,7 +38,7 @@ class History:
             if c[0] == 'fills':
                 x = ('role', c[1], c[2])
                 for a, b in ((x, c[3]), (c[3], x)):
-                    if a[0] == 'role' and a[2] == ('v', v) and not mentions(b, v): best = min(best, self.with_role(kind, a[1]).get(self.term(b, g), ()), key=len)
+                    if a[0] == 'role' and a[2] == ('v', v) and not contains(b, a[2]): best = min(best, self.with_role(kind, a[1]).get(self.term(b, g), ()), key=len)
         return best
     def with_role(self, kind, role):
         if (kind, role) not in self.filled:
@@ -50,7 +50,7 @@ class History:
     def after(self, p): return bisect.bisect_right(self.points, p)
     def gap(self, m): return (self.points[m - 1] if m else (-INF, 0)), (self.points[m] if m < len(self.points) else (INF, 0))
     def holds(self, fact, m):
-        a, b = self.gap(m); return any(x <= a and b <= y for x, y in self.spans.get(fact, ()))
+        a, b = self.gap(m); s = self.spans.get(fact, ()); i = bisect.bisect_right(s, a, key=lambda x: x[0]) - 1; return i >= 0 and b <= s[i][1]        # the spans are in order
     def now(self): return len(self.points)
 
     # ---- terms

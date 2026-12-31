@@ -1,6 +1,7 @@
 """Say a formula back in plain words, with the scope and the time spelled out, so an author can check what a sentence means."""
 import datetime
-from .words import an, plural
+from .meaning import AND, TRUE
+from .words import UNITS, an, plural
 
 class Say:
     def __init__(self, words): self.w = words
@@ -24,7 +25,7 @@ class Say:
         return ' or '.join(self.w.event_roles.get(kind, {}).get(t[1], (t[1],)))
     def d(self, ms):
         if self.w.unit: return '%d %s%s' % (ms, self.w.unit, '' if ms == 1 else 's')
-        for u, n in (('day', 86400000), ('h', 3600000), ('min', 60000), ('s', 1000)):
+        for u, n in ((u, UNITS[u]) for u in ('day', 'h', 'min', 's')):
             if ms and ms % n == 0: return '%d %s%s' % (ms // n, u, 's' if u == 'day' and ms != n else '')
         return '%d ms' % ms
     def fact(self, p, x, y, yes=True):
@@ -56,7 +57,7 @@ class Say:
                 return {'all': 'at every moment%s: ', 'ex': 'at some moment%s: '}[q] % w + self.f(b) if yes else {'all': 'not at every moment%s: ', 'ex': 'at no moment%s: '}[q] % w + self.f(b)
             n = self.new(v, kind); two = n.split(' ')[-1].isdigit() and n != kind; one = 'another ' + kind + ' (%s)' % n if two else an(kind)
             if q == 'all': return ('for every %s%s: ' if yes else 'not for every %s%s: ') % (n, '' if r == ('true',) else ' where ' + self.f(r)) + self.f(b)
-            both = [x for x in (r, b) if x != ('true',)]; w = ' where ' + self.join(', and ', both) if both else ''
+            both = AND(r, b); w = '' if both == TRUE else ' where ' + self.f(both)
             if q == 'ex': return ('there is ' + one if yes else 'there is no ' + n) + w
             op, m = q; return ('there %s %s %d %s%s' if yes else 'it is not so that there %s %s %d %s%s') % ('is' if m == 1 else 'are', {'=': 'exactly', '<=': 'at most', '>=': 'at least', '>': 'more than', '<': 'fewer than'}[op], m, n if m == 1 else plural(kind) + n[len(kind):], w)
         a = lambda i: self.t(f[i]); be = 'is ' if yes else 'is not '

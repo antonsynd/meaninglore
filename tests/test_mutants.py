@@ -4,6 +4,7 @@ A mistake that no test notices has survived. Some always do: those that only mak
 is refused elsewhere. So a share of ALLOWED may survive.      python3 tests/test_mutants.py [how many | all] [seed] [file]"""
 import sys, os, ast, random, shutil, subprocess, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
+from words import CPUS
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 ALLOWED = .2
 TESTS = [['test_sentences.py'], ['test_files.py'], ['test_docs.py'], ['test_states.py', '300'], ['test_solver.py'], ['test_keys.py', '40', '40'], ['test_properties.py', '4'], ['test_fuzz.py', '4', '3']]        # the quickest first
@@ -25,7 +26,7 @@ def mutants(tree):
         if isinstance(n, ast.If): yield at, n.test, *put(n, 'test', ast.Constant(False)); yield at, n.test, *put(n, 'test', ast.Constant(True))
         if isinstance(n, ast.comprehension):
             for i in range(len(n.ifs)): yield at or n.iter.lineno, n.ifs[i], *put(n, 'ifs', n.ifs[:i] + n.ifs[i + 1:])
-        if isinstance(n, ast.Constant) and type(n.value) in (int, bool): yield at, n, *put(n, 'value', not n.value if n.value in (True, False) and type(n.value) is bool else n.value + 1)
+        if isinstance(n, ast.Constant) and type(n.value) in (int, bool): yield at, n, *put(n, 'value', not n.value if type(n.value) is bool else n.value + 1)
         for name in ('body', 'orelse'):     # leave a statement out
             b = getattr(n, name, None)
             if isinstance(b, list):
@@ -49,7 +50,7 @@ def judge(d, f, new):           # the test that notices, or None
             if r.returncode: return t[0]
     finally: open(path, 'w', encoding='utf-8').write(SOURCE[f])
 if __name__ == '__main__':
-    a = sys.argv[1:]; ms = [m for m in plan() if len(a) < 3 or m[0] == a[2]]; rng = random.Random(int(a[1]) if len(a) > 1 else 0); cpus = os.cpu_count(); start = time.time()
+    a = sys.argv[1:]; ms = [m for m in plan() if len(a) < 3 or m[0] == a[2]]; rng = random.Random(int(a[1]) if len(a) > 1 else 0); cpus = CPUS; start = time.time()
     if not a or a[0] != 'all': ms = rng.sample(ms, min(len(ms), int(a[0]) if a else 100))
     with tempfile.TemporaryDirectory() as tmp:
         dirs = ['%s/%d' % (tmp, i) for i in range(cpus)]

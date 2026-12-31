@@ -168,7 +168,7 @@ In a condition, "a request" means every one, and so does "any request".
 | At every moment, | states, in front |
 
 - Limits include their ends. Exactly 10 s after is within 10 s.
-- A date like 2026-01-31 is the whole day, in UTC. To measure from it, give the time too: 2026-01-31T14:00.
+- A date like 2026-01-31 is the whole day, in UTC. To measure from it, give the time too: 2026-01-31T14:00, or 2026-01-31T14:00+02:00 for another time zone.
 - A story counts in its own unit, so it has no seconds or dates. With DAYS, a week is 7 days.
 - A state needs a time, and "during" isn't enough: it could be all the time or some of it. Say "throughout" or "at some moment during".
 - An action that must follow a "When" needs a last moment: "within", "before" or "during". Only "after" isn't enough.

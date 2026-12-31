@@ -516,7 +516,7 @@ Ana opened the oak door between a locking of the oak door and an unlocking of th
 Ana opened the oak door between 2026-01-05T10:00 and 2026-01-06T10:00.
     = there is an opening where the opening is by Ana, and the opening is of the oak door, and the opening is after 2026-01-05T10:00:00 or at the same time, and the opening is before 2026-01-06T10:00:00 or at the same time
 Ana opened the oak door between 2026-01-06T10:00 and 2026-01-05T10:00.
-    REFUSED it ends before it starts
+    = there is an opening where the opening is by Ana, and the opening is of the oak door, and the opening is after 2026-01-05T10:00:00 or at the same time, and the opening is before 2026-01-06T10:00:00 or at the same time
 Ana opened the oak door on 2026-01-05.
     = there is an opening where the opening is by Ana, and the opening is of the oak door, and the opening is during 2026-01-05
 Ana opened the oak door before 2026-02-30.
@@ -570,7 +570,7 @@ When Ana opens a door, Ana must lock the door at least 10 s after the opening.
 When Ana opens a door, Ana must lock the door before a story night.
     REFUSED 'before a ...' can mean before the first one or before some one. Turn it round: 'must come after ...'
 When Ana opens a door, there must be a locking of the door.
-    REFUSED say when, for example 'a locking within 10 s after ...'
+    REFUSED say by when, for example 'a locking within 10 s after ...'
 When Ana opens a door, there must be a locking of the door within 10 s after the opening.
     = for every door: for every opening where the opening is by Ana, and the opening is of the door: there is a locking where the locking is of the door, and the locking is at most 10 s after the opening
 Every outage must happen outside every story night.
@@ -735,3 +735,109 @@ At the end of every story night, Ana must believe that the oak door is not locke
     = for every story night: Ana believes that the oak door is not locked at the end of the story night
 At the end of every story night, Ana must not believe that any key is red.
     REFUSED it isn't a sentence this language knows. It could be followed up to 'At the end of every story night'
+Was the oak door locked from the end of a story night X until the start of X?
+    REFUSED it ends before it starts
+Was the oak door locked from the start of a story night X until the end of X?
+    = yes: there is a story night where at every moment when it is in the time from the start of the story night until the end of the story night: the oak door is locked at that moment
+Ana must be awake from the opening until the end of the opening.
+    REFUSED no opening has been mentioned that 'the opening' could mean
+Ana must have a key in the vault.
+    REFUSED say when: 'already' (just before), 'then' (just after), 'always', 'throughout ...' or 'at the end of ...'
+Ana must be awake in the vault now.
+    REFUSED 'awake' has no 'in ...'
+Ana must always then be awake.
+    REFUSED it isn't a sentence this language knows
+At every moment, Ana must always be awake.
+    REFUSED it says twice when this holds
+Ana must never be awake.
+    = at no moment: Ana is awake at that moment
+Ana must not be awake now.
+    = Ana is not awake now
+No guard may be awake now and open a door.
+    REFUSED 'not ... and ...' can mean neither, or not both together. Write one sentence for each, or say 'or' for neither
+Who opened the oak door?
+    = list: there is a person where there is an opening where the opening is by the person, and the opening is of the oak door
+Who did not open the oak door?
+    = list: there is a person where there is no opening where the opening is by the person, and the opening is of the oak door
+Which guards are awake now?
+    = list: there is a guard where the guard is awake now
+Which clue does Ana know now?
+    = list: there is a clue where Ana knows the clue now
+When did a siren call start?
+    REFUSED it isn't a sentence this language knows
+There must be no door that is locked now or that is red.
+    REFUSED it isn't a sentence this language knows. It could be followed up to 'There must be no door that is locked now'
+There must be a door that every guard opens.
+    = there is a door where for every guard: there is an opening where the opening is by the guard, and the opening is of the door
+Every door that no guard opens must be locked now.
+    = for every door where there is no guard where there is an opening where the opening is by the guard, and the opening is of the door: the door is locked now
+Every guard that Ana or the thief saw must be awake now.
+    = for every guard where either (there is a sighting where the sighting is by Ana, and the sighting is of the guard), or there is another sighting (sighting 2) where the sighting 2 is by the thief, and the sighting 2 is of the guard: the guard is awake now
+Every guard that opened exactly 2 doors during a story night must be awake now.
+    REFUSED it isn't clear whether that is one story night or several. For one, say 'There is a story night during which ...'. For several, say ', each ... during a story night'
+At least 2 guards that opened a door during a story night must be awake now.
+    REFUSED it isn't clear whether that is one period or several. Say 'during any ...' for several, or 'There is a ... during which ...' for one
+Every opening of a door that Ana locked must happen during a story night.
+    = for every opening where there is a door where (there is a locking where the locking is by Ana, and the locking is of the door), and the opening is of the door: there is a story night where the opening is during the story night
+Every opening of the oak door by Ana or the thief must happen during a story night.
+    = for every opening where the opening is of the oak door, and either the opening is by Ana, or the opening is by the thief: there is a story night where the opening is during the story night
+When a character opens a door, the thief must lock it within 10 s after the opening.
+    = for every character: for every door: for every opening where the opening is by the character, and the opening is of the door: there is a locking where the locking is by the thief, and the locking is of the door, and the locking is at most 10 s after the opening
+When a character gives a key to a character X, X must hide it in the vault within 10 s after the gift.
+    = for every character: for every key: for every character 2: for every gift where the gift is by the character, and the gift is of the key, and the gift is to the character 2: there is a hiding where the hiding is by the character 2, and the hiding is of the key, and the hiding is in the vault, and the hiding is at most 10 s after the gift
+When a character gives a key to a character, the character must then be awake.
+    REFUSED 'the character' could be 2 things here. Give them labels: 'a character X ... a character Y'
+When Ana opens a door, its opener must then be awake.
+    REFUSED 'opener' is not in the language or the word list
+Ana must open the oak door, each opening during a story night.
+    = there is an opening where the opening is by Ana, and the opening is of the oak door, and there is a story night where the opening is during the story night
+Ana must open the oak door, each locking during a story night.
+    REFUSED the action here is not called 'locking'
+Ana must open the oak door at least twice in that period.
+    REFUSED it isn't a sentence this language knows. It could be followed up to 'Ana must open the oak door at least twice'
+Ana must open the oak door within 10 s after a sighting, at least twice in that period.
+    REFUSED it isn't clear whether it's the same sighting each time. Say 'There must be a sighting that ...', or give no number
+Ana must open the oak door exactly twice in total, within 10 s after a sighting.
+    REFUSED it isn't clear whether that is one sighting or several. For one, say 'There is a sighting during which ...'. For several, say ', each ... during a sighting'
+Ana must open the oak door exactly twice, within 10 s after a sighting.
+    REFUSED it isn't a sentence this language knows. It could be followed up to 'Ana must open the oak door exactly twice'
+Ana must open the oak door at least twice in total, within 10 s after a sighting.
+    REFUSED the same as counting inside the limit
+Ana must open 2 doors exactly twice.
+    REFUSED '2 doors' can mean exactly or at least. Say which
+Every character must know a clue at the end of every story night.
+    REFUSED it isn't clear whether it's the same clue for every story night. For the same one, say 'There must be a clue that ...'. Otherwise put 'every story night' first
+
+## LOGS
+When a request fails, the server must log it within 10 s after the failure, and no client may retry it after the failure.
+    = for every request: for every failure where the failure is the request's: (there is a log where the log is by the server, and the log is of the request, and the log is at most 10 s after the failure), and there is no client where there is a retry where the retry is by the client, and the retry is of the request, and the retry is after the failure
+When a request fails, the server must log it within 10 s after the failure, and the server must not answer the request after the failure.
+    = for every request: for every failure where the failure is the request's: (there is a log where the log is by the server, and the log is of the request, and the log is at most 10 s after the failure), and there is no answer where the answer is by the server, and the answer is of the request, and the answer is after the failure
+When a request fails, its sender must retry it at most 3 times after the failure.
+    REFUSED it has 2 readings:
+        When a request fails, its sender must [retry it at most 3 times] after the failure.
+        When a request fails, its sender must retry it [at most 3 times after the failure].
+When a request fails, its sender must retry it after the failure.
+    REFUSED say by when to retry, for example 'within 10 s after ...'
+When a request fails, at least 1 retry of the request must happen after the failure.
+    REFUSED say by when, for example 'within 10 s after ...'
+When a request fails, there must be a client that retries the request.
+    REFUSED say by when to retry, for example 'within 10 s after ...'
+When a request fails, there must be a client that retries the request within 10 s after the failure.
+    = for every request: for every failure where the failure is the request's: there is a client where there is a retry where the retry is by the client, and the retry is of the request, and the retry is at most 10 s after the failure
+When a request fails, there must be a retry of the request that happens within 10 s after the failure.
+    = for every request: for every failure where the failure is the request's: there is a retry where the retry is of the request, and the retry is at most 10 s after the failure
+When a request fails, there must be an owner.
+    = for every request: for every failure where the failure is the request's: there is an owner
+When a request fails, there must be no retry of the request after the failure.
+    = for every request: for every failure where the failure is the request's: there is no retry where the retry is of the request, and the retry is after the failure
+Every 2 answers of the same request must be at least 6 s apart.
+    = for every answer: for every answer 2 where the answer is not the answer 2, and the answer is of the request of the answer 2: the answer and the answer 2 are at least 6 s apart
+Every 2 answers of the same token must be at least 6 s apart.
+    REFUSED an answer is not of a token
+Every 2 requests of the same token must be at least 6 s apart.
+    REFUSED the word list doesn't give a request a 'of ...'
+Every answer must come after a log of the same request.
+    = for every answer: there is a log where the log is of the request of the answer, and the answer is after the log
+Every request must be answered by a server that has a token.
+    REFUSED the word list doesn't let a server 'have' a token

@@ -2,7 +2,7 @@
 
     sections   KINDS NAMES EVENTS STATES FIXED   START   RULES   SCENES (or STEPS, DAYS)   QUESTIONS
 A log can stand in for the scenes: one JSON object per line, {"event": "answer", "t": 120, "by": "server", "of": "r1", "id": "a1"}."""
-import json, re
+import json, math, re
 from .words import Words, Problem, Refused, an
 from .reading import Chart, build, read, split, explain
 from .model import History, Event, INF
@@ -36,7 +36,7 @@ class Document:
             try: r = read(w, s, None, 'QUESTION'); self.questions.append((no, s, r))
             except Refused as e: self.problems.append((no, s, str(e)))
         self.start = [self.at(no, lambda: self.fact(re.sub(r'(?i)^\s*at the start, ', '', line), None, 'start')) for no, line in parts['START']] if 'START' in parts else None
-        self.fixed = set(); self.begin = []         # more facts to start from, already spelled out
+        self.begin = []         # more facts to start from, already spelled out
         self.scenes = []; last = -INF
         for no, line in [x for k in LINES for x in parts.get(k, [])]:
             m = re.match(r'\s*(\d+)[.:]?\s+(.*)', line)
@@ -109,7 +109,7 @@ class Document:
             if x[0] == 'role': return [ev.roles[x[1]]]
             if x[0] == 'that': return [('that', x[1], a, b, x[-1]) for a in each(x[2]) for b in each(x[3])]
             return h.domain(x[1])
-        return [(f[0], f[1], a, b) for a in each(f[2]) for b in each(f[3])]
+        return [(f[1], a, b) for a in each(f[2]) for b in each(f[3])]
     def line(self, text):
         def make(o):
             if o[0] == 'fact': return ('fact', self.plain(self.settle(o[1], None), 'needs'))
@@ -129,14 +129,14 @@ class Document:
         w = self.words; events = [Event('%s %d' % (w.verbs[l[1]].kind, i), w.verbs[l[1]].kind, (t, i), (t, i + .5) if w.is_a(w.verbs[l[1]].kind, 'lasting event') else None, i, **l[2]) for i, (_, t, _, l) in enumerate(self.scenes) if l[0] == 'event']
         return self.run(events)
     def run(self, events, things=None, fixed=()):
-        h = History(self.words, things, events, self.fixed | set(fixed), self.begin); h.given = set()       # given: what START says
+        h = History(self.words, things, events, fixed, self.begin); h.given = set()       # given: what START says
         for f in self.start or ():
-            for g in self.ground(f, None, h): h.given.add(g[1:]); h.assume(g[1:], g[0])
+            for g in self.ground(f, None, h): h.given.add(g); h.assume(g, f[0])
         for e in sorted(h.events, key=lambda e: e.end):         # what an event starts or ends counts from its end
             for want in ('ends', 'starts'):         # an ending comes before a start
                 for k, f in self.effects.get(e.kind, ()):
                     if k == want:
-                        for g in self.ground(f, e, h): (h.begin if k == 'starts' else h.finish)(g[1:], e.end)
+                        for g in self.ground(f, e, h): (h.begin if k == 'starts' else h.finish)(g, e.end)
         return h
     def load(self, log):
         """log: lines of JSON. {"event": noun, "t": ms, "end": ms, "id": ..., role: id, ...}, {"thing": id, "kind": ...} or {"fact": "has", "of": [a, b]}"""
@@ -148,18 +148,22 @@ class Document:
             if not isinstance(row, dict) or not any(k in row for k in ('event', 'thing', 'fact')): raise Problem('log line %d: say "event", "thing" or "fact"' % (i + 1))
             rows.append((i, row))
         def wrong(i, why, *x): raise Problem('log line %d: %s' % (i + 1, why % x))
+        def named(i, x):                # an id as it is written in the word list, wherever in the log it stands
+            if isinstance(x, bool) or not isinstance(x, (str, int, float)): wrong(i, '%s is not an id', json.dumps(x))
+            x = str(x); return 'the ' + x if x not in w.names and 'the ' + x in w.names else x
         def add(i, id):
+            id = named(i, id)
             if id in ids: wrong(i, "the id '%s' is taken by %s", id, ids[id])
             ids[id] = 'log line %d' % (i + 1); return id
         def number(i, row, k):
-            if isinstance(row.get(k), bool) or not isinstance(row.get(k), (int, float)): wrong(i, '"%s" has to be a number of ms', k)
+            if isinstance(row.get(k), bool) or not isinstance(row.get(k), (int, float)) or not math.isfinite(row[k]): wrong(i, '"%s" has to be a number of ms', k)
             return row.pop(k)
         def who(i, x, ks):              # the thing meant by x, which has to be one of ks. One that nothing else describes is what its role asks for
-            x = str(x); x = 'the ' + x if x not in ids and 'the ' + x in w.names else x
+            x = named(i, x)
             if x not in ids:
                 if len(ks) > 1 or w.is_a(ks[0], 'event'): wrong(i, "nothing in the log has the id '%s'", x)
                 ids[x] = 'log line %d' % (i + 1); things[x] = ks; guessed.add(x)
-            has = w.names.get(x) or things.get(x) or next((e.kind,) for e in events if e.id == x)
+            has = w.names.get(x) or things.get(x) or made[x]
             if not w.fits(has, ks):
                 if x not in guessed or len(ks) > 1: wrong(i, 'the word list wants %s there, and %s is %s', w.kinds_text(ks), x, w.kinds_text(has))
                 things[x] = (*has, *ks)
@@ -168,7 +172,7 @@ class Document:
             if 'thing' in row:
                 ks = tuple(k.strip() for k in str(row.get('kind', '')).split(',')); bad = [k for k in ks if k not in w.kinds or w.is_a(k, 'event')]
                 if bad: wrong(i, "'%s' is not a kind of thing in the word list", bad[0])
-                things[add(i, str(row['thing']))] = ks
+                things[add(i, row['thing'])] = ks
             if 'event' in row:
                 n = row.pop('event'); kind = nouns.get(n, n); t = number(i, row, 't')
                 if kind not in w.kinds or not w.is_a(kind, 'event'): wrong(i, "'%s' is not an event in the word list", n)
@@ -176,12 +180,13 @@ class Document:
                 if end < t: wrong(i, 'it ends before it starts')
                 if end != t and not w.is_a(kind, 'lasting event'): wrong(i, "the word list doesn't say that %s lasts, so it has no end", an(n))
                 if end == t and w.is_a(kind, 'lasting event'): wrong(i, '%s lasts, so give an "end" that is later than "t"', an(n))
-                id = add(i, str(row.pop('id', '%s %d' % (n, i + 1)))); got = {one.get(r, r): x for r, x in row.items()}
+                id = add(i, row.pop('id', '%s %d' % (n, i + 1))); got = {one.get(r, r): x for r, x in row.items()}
                 for r in got:
                     if r not in roles: wrong(i, "the word list doesn't give '%s' a '%s'", n, r)
                 for r, ks in roles.items():
                     if got.get(r) is None: wrong(i, "the word list wants '%s' too: %s", r, w.kinds_text(ks))
-                events.append(Event(id, kind, (t, i), (end, i), i, **got))
+                events.append(Event(id, kind, (t, 0), (end, 0), i, **got))
+        made = {e.id: (e.kind,) for e in events}
         for e in events: e.roles = {r: who(e.line, x, w.event_roles[e.kind][r]) for r, x in e.roles.items()}
         for i, row in rows:
             if 'fact' in row:
@@ -189,31 +194,33 @@ class Document:
                 if p not in w.fixed: wrong(i, "'%s' is not under FIXED in the word list%s", p, ". What can change is started by an event, or stands under START" if p in w.states else '')
                 sig = [s for s in w.fixed[p] if len(a) == (1 if s[1] is None else 2)]
                 if not sig or None in a: wrong(i, "'%s' is about %d things", p, 1 if w.fixed[p][0][1] is None else 2)
-                a = [who(i, x, tuple(k for s in sig for k in s[j])) for j, x in enumerate(a)]
+                kinds = lambda x: w.names.get(x) or things.get(x) or made.get(x); a = [named(i, x) for x in a]
+                sig = [s for s in sig if all(not kinds(x) or x in guessed or w.fits(kinds(x), s[j]) for j, x in enumerate(a))] or sig         # what is known of one end settles the other
+                a = [who(i, x, tuple(dict.fromkeys(k for s in sig for k in s[j]))) for j, x in enumerate(a)]
                 fixed.add((p, a[0], a[1] if len(a) > 1 else None))
         return self.run(events, things, fixed)
 
     # ---- reports
     def where(self, line): return '%s %d, %s' % (self.words.unit, self.scenes[line][1], self.scenes[line][2]) if line is not None and line >= 0 and self.scenes else 'log line %d' % (line + 1) if line is not None and line >= 0 else 'the start'
-    def ever(self, fact, m): return any(self.history.holds(fact, i) for i in range(m + 1))
+    def ever(self, fact, m): b = self.history.gap(m)[1]; return any(x < b and x < y for x, y in self.history.spans.get(fact, ()))
     def judge(self, fact, m, want): return 'gap' if want and not self.ever(fact, m) else 'contradiction'
     def reports(self):
         """[(kind, scene line or None, source, fact or None, text)]; source: 'need', 'claim' or the number of a rule"""
-        h = self.history; out = []; seen = set()
+        h = self.history; out = []; seen = set(); ended = {}; began = {}         # moment -> the first event that ends, or starts, just before it
+        for e in h.events: ended.setdefault(h.after(e.end), e); began.setdefault(h.after(e.start), e)
         def add(kind, line, source, fact, text):
             if (kind, line, source, fact) not in seen: seen.add((kind, line, source, fact)); out.append((kind, line, source, fact, text))
         def story(fact, m, want):
             f = self.say.fact(fact[0], *[self.words_of(x) for x in fact[1:]], want)
             if want and not self.ever(fact, m):
-                later = next((i for i in range(m, h.now() + 1) if h.holds(fact, i)), None); first = later and next((e for e in h.events if h.after(e.end) == later), None)
+                later = next((i for i in range(m, h.now() + 1) if h.holds(fact, i)), None); first = later and ended.get(later)
                 return '"%s", which %s' % (f, 'first holds after %s' % self.where(first.line) if first else 'never holds')
             prev = next((i for i in range(m, -1, -1) if h.holds(fact, i) == want), None)
-            by = prev is not None and next((e for e in h.events if h.before(e.end) == prev), None)
+            by = prev is not None and ended.get(prev + 1)
             return '"%s", which %s' % (f, 'stopped at %s' % self.where(by.line) if by else 'was never so')
         def verify(f, ev, m, line, source, intro):     # a fact that has to hold at moment m
-            for fixed, *fact in self.ground(f, ev, h):
-                fact = tuple(fact)
-                if ((fact in h.fixed) if fixed else h.holds(fact, m)) != f[4]: add('broken' if fixed else self.judge(fact, m, f[4]), line, source, fact, intro + story(fact, m, f[4]))
+            for fact in self.ground(f, ev, h):
+                if ((fact in h.fixed) if f[0] else h.holds(fact, m)) != f[4]: add('broken' if f[0] else self.judge(fact, m, f[4]), line, source, fact, intro + story(fact, m, f[4]))
         for e in h.events:
             for k, f in self.effects.get(e.kind, ()):
                 if k == 'needs': verify(f, e, h.before(e.start), e.line, 'need', "'%s' needs " % self.words.verb_of[e.kind].base)
@@ -222,7 +229,7 @@ class Document:
         for n, (no, s, f) in enumerate(self.rules, 1):
             for env, leaf, m in self.failures(f, {}, True):
                 line = max((h.by_id[x].line for x in env.values() if x in h.by_id), default=None)
-                if m is not None: line = next((e.line for e in h.events if h.after(e.end) == m), None)
+                if m in ended or m in began: line = (ended.get(m) or began[m]).line
                 if leaf[0] == 'holds' and leaf[4][0] in ('v', 'prior', 'post', 'at', 'now'):
                     fact = (leaf[1], h.term(leaf[2], env), leaf[3] and h.term(leaf[3], env)); at = h.moment(leaf[4], env); want = leaf[5]
                     add(self.judge(fact, at, want), line, n, fact, 'rule %d needs %s' % (n, story(fact, at, want)))
@@ -240,10 +247,10 @@ class Document:
         if k == 'or' and want and f[1][0] == 'not': return self.failures(f[2], env, True, m)
         if k == 'q' and (f[1] == 'all' and want or f[1] == 'ex' and not want):
             out = []; before = {}
-            for x in (range(h.now() + 1) if f[3] == 'moment' else h.domain(f[3])):
-                g = {**env, f[2]: x}
-                if f[3] != 'moment': out += self.failures(f[5], g, want, m) if h.true(f[4], g) else []; continue
-                now = {repr((sorted((v, y) for v, y in e.items() if v != f[2]), l)): (e, l, x) for e, l, _ in self.failures(f[5], g, want, x)} if h.true(f[4], g) else {}
+            for x in (range(h.now() + 1) if f[3] == 'moment' else h.among(f[3], f[2], f[4], env)):
+                g = {**env, f[2]: x}; bad = self.failures(f[5], g, want, x if f[3] == 'moment' else m) if h.true(f[4], g) else []
+                if f[3] != 'moment': out += bad; continue
+                now = {repr((sorted(i for i in e.items() if i[0] != f[2]), l)): (e, l, x) for e, l, _ in bad}
                 out += [now[k] for k in now if k not in before]; before = now         # only when it starts to go wrong
             return out
         return [(env, (*f, want) if k == 'holds' else f, m)]

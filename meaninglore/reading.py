@@ -24,7 +24,7 @@ for _x in BEGINS:
 
 def split(text):
     """-> words, bracket spans"""
-    toks = re.findall(r"\[|\]|'s\b|\d{4}-\d\d-\d\d(?:T[\d:]+)?|[^\s\[\],.?']+|[,.?]|'", ' '.join(text.replace('’', "'").split())); words = []; open_ = []; spans = []
+    toks = re.findall(r"\[|\]|'s\b|\d{4}-\d\d-\d\d(?:T[\d:]+(?:Z|[+-]\d\d:\d\d)?)?|[^\s\[\],.?']+|[,.?]|'", ' '.join(text.replace('’', "'").split())); words = []; open_ = []; spans = []
     for t in toks:
         if t == '[': open_.append(len(words))
         elif t == ']':
@@ -97,7 +97,7 @@ class Chart:
             if left: out += [(t, *c) for c in self.seq(right, n + 1, k, j) for t in left]
         return out
     def trees(self, start):
-        ts = self.sym(start, 0, len(self.text)); return [t for t in ts if set(self.spans) <= cover(t)] if self.spans else ts
+        ts = self.sym(start, 0, len(self.text)) if self.text else []; return [t for t in ts if set(self.spans) <= cover(t)] if self.spans else ts
 def cover(t):
     if t[0] is None: return {(t[1], t[2])}
     return {(t[1], t[2])}.union(*[cover(c) for c in t[3]])
@@ -162,7 +162,9 @@ def explain(words, text, start):
 
 def readings(words, text, start=None):
     """-> (readings, reasons for the readings that were dropped)"""
-    toks, spans = split(text); start = start or ('QUESTION' if toks[-1:] == ['?'] else 'CLAIM')
+    toks, spans = split(text)
+    if not toks: raise Refused('there is no sentence here')
+    start = start or ('QUESTION' if toks[-1:] == ['?'] else 'CLAIM')
     ts = Chart(words, toks, spans).trees(start)
     if not ts: raise Refused('no reading fits those brackets' if spans and Chart(words, toks).trees(start) else explain(words, toks, start))
     found = {}; drops = []; seen = {}

@@ -32,6 +32,7 @@ FOLLOWS = [     # word list, rules, claim, does it follow?
     (LOGS, [B], "No answer by the server may happen during any maintenance.", 'yes'), (LOGS, ["The server must log every request exactly once."], "The server must log every request at most twice.", 'yes'),
     (HOUSE, ["Every door must always be locked."], "Every door must be locked throughout every story night.", 'yes'), (HOUSE, ["Every door must be locked throughout every story night."], "Every door must be locked at the end of every story night.", 'yes'),
     (HOUSE, ["Every door must be locked at the end of every story night."], "Every door must be locked throughout every story night.", 'no'), (HOUSE, ["No character may unlock any door."], "While a door is locked, no character may unlock it.", 'yes'),
+    (LOGS, [], "No request may fail.", 'no'), (LOGS + 'STATES\nrequest is open\nEVENTS\nclient greets server | noun greeting\n  starts every request is open\n', [], "When a client greets a server, every request must then be open.", 'yes'),
     (HOUSE, ["No character may open any door."], "Only a guard may open a door.", 'yes'), (HOUSE, ["Only a guard may open a door."], "The thief must not open any door.", 'yes')]     # the word list says the thief is a character, not a guard
 def one(job):
     kind, words, rules, x, want, *size = job; d = Document(words + 'RULES\n' + '\n'.join(rules)); assert not d.problems, d.problems; fs = [f for _, _, f in d.rules]
