@@ -9,7 +9,7 @@ def answer(w, s):
     try: r = read(w, s, None, 'QUESTION' if s.endswith('?') else 'CLAIM'); return '    = ' + ((r.ask[0] + ': ') if r.ask else '') + Say(w).of(r.formula)
     except Refused as e: return '    REFUSED ' + str(e).replace('\n', '\n    ')
 def main():
-    path = os.path.join(HERE, 'sentences.txt'); text = open(path, encoding='utf-8').read(); out = []; w = None; bad = n = 0; blocks = []
+    path = os.path.join(HERE, 'sentences.txt'); text = open(path, encoding='utf-8').read(); out = []; w = None; bad = n = 0
     for line in text.split('\n'):
         if line.startswith('## '): w = Words(getattr(words, line[3:])); out.append(line)
         elif line and not line.startswith((' ', '#')): out += [line, answer(w, line)]; n += 1

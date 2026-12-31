@@ -59,8 +59,8 @@ character sees animal or character with key | past saw | participle seen | noun 
 character gives key to character | past gave | participle given | noun gift
 animal poops | noun poop
 character hides key in room | past hid | participle hidden | noun hiding
-character wakes character | past woke | participle woken | noun waking
-  starts the listener is awake
+waker (character) wakes sleeper (character) | past woke | participle woken | noun waking
+  starts the sleeper is awake
 STATES
 door is locked
 character is awake
@@ -72,4 +72,4 @@ FIXED
 character has key
 key fits door | past fitted
 key is red
-'''.replace('character wakes character | past woke', 'waker (character) wakes sleeper (character) | past woke').replace('the listener is awake', 'the sleeper is awake')
+'''

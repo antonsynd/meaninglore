@@ -13,13 +13,13 @@ C = "When a request fails, its sender must retry the request within 10 s after t
 D = "Every 2 retries of the same request must be at least %d s apart."
 LOCK = "When Ana enters the vault, every door must already be locked."
 ENTER = "Ana must enter the vault."
-CLASHES = [     # word list, rules, who, clash? (the numbers of the rules that clash)
+CLASHES = [     # word list, rules, who, clash? (the numbers of the rules that clash), size of the world if not 1
     (LOGS, [A], 'the server', None), (LOGS, [A, B], 'the server', [0, 1]), (LOGS, [A2, B], 'the server', None), (LOGS, [A2, B, L], 'the server', [0, 1, 2]), (LOGS, [A, L], 'the server', None),
     (LOGS, [C, D % 6], 'client', [0, 1]), (LOGS, [C, D % 5], 'client', None),        # retries at 0, 5 and 10 s just fit
-    (LOGS, [C, D % 5, 2], 'client', [0, 1]),        # ... but not when the same request fails again right after them. The solver found this one
+    (LOGS, [C, D % 5], 'client', [0, 1], 2),        # ... but not when the same request fails again right after them. The solver found this one
     (LOGS, [B, A.replace('.', ', each answer outside every maintenance.')], 'the server', [1]),
     (HOUSE, [ENTER, LOCK, "Ana must not lock any door."], 'Ana', [0, 1, 2]), (HOUSE, [ENTER, LOCK], 'Ana', None),
-    (HOUSE, ["When the thief enters the vault, Ana must enter the vault within 1 h after the entry of the thief.".replace(' of the thief', ''), "Ana must not enter the vault."], 'Ana', [0, 1]),
+    (HOUSE, ["When the thief enters the vault, Ana must enter the vault within 1 h after the entry.", "Ana must not enter the vault."], 'Ana', [0, 1]),
     (HOUSE, ["Ana must know the letter at the end of every story night.", "No one may tell the letter to Ana."], 'the baker', [1])]      # the baker can't stop the others
 FOLLOWS = [     # word list, rules, claim, does it follow?
     (LOGS, [A], A.replace('200', '300'), 'yes'), (LOGS, [A], A.replace('200', '100'), 'no'), (LOGS, [A], "Every request must be answered.", 'yes'),
@@ -29,9 +29,9 @@ FOLLOWS = [     # word list, rules, claim, does it follow?
     (HOUSE, ["Every door must be locked at the end of every story night."], "Every door must be locked throughout every story night.", 'no'), (HOUSE, ["No character may unlock any door."], "While a door is locked, no character may unlock it.", 'yes'),
     (HOUSE, ["No character may open any door."], "Only a guard may open a door.", 'yes'), (HOUSE, ["Only a guard may open a door."], "The thief must not open any door.", 'yes')]     # the word list says the thief is a character, not a guard
 def one(job):
-    kind, words, rules, x, want = job; size = next((r for r in rules if r == 2), 1); rules = [r for r in rules if r != 2]; d = Document(words + 'RULES\n' + '\n'.join(rules)); assert not d.problems, d.problems; fs = [f for _, _, f in d.rules]
+    kind, words, rules, x, want, *size = job; d = Document(words + 'RULES\n' + '\n'.join(rules)); assert not d.problems, d.problems; fs = [f for _, _, f in d.rules]
     if kind == 'clash':
-        r, h, core = solve.trap(d, fs, [x], size); ok = (r, core) == (('none', None) if want is None else ('clash', want)); got = r, core
+        r, h, core = solve.trap(d, fs, [x], *size); ok = (r, core) == (('none', None) if want is None else ('clash', want)); got = r, core
     else:
         claim = read(d.words, x).formula; r, h = solve.follows(d, fs, claim, 2); ok = r == want; got = r,
         if h: ok = ok and all(h.true(f) for f in fs) and not h.true(claim)       # the example holds up without the solver

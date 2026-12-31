@@ -6,12 +6,11 @@ A "no" only covers worlds up to the size that was tried. A "yes" comes with an e
 Assumed of every world: a thing in a role exists; what an event is about isn't later than the event; two events that start and end
 the same state don't fall on the same moment; what lasts has some length. Scene numbers and dates aren't supported here."""
 import itertools, z3
-from .words import Problem, BUILTIN
-from .model import History, Event
+from .words import Problem
+from .model import Event
+from .resolve import sub
 from .say import Say
 
-START = {'t': z3.IntVal(-1)}
-def sub(f): return isinstance(f, tuple) and f and isinstance(f[0], str)
 def walk(f):
     yield f
     for c in f:
@@ -27,7 +26,7 @@ def of_kinds(words, f):
 class World:
     def __init__(self, doc, formulas, size=1, controls=(), tag='w', ours=0):
         # ours: how many extra events 'we' can use, so that a clash isn't just a lack of room
-        self.doc, self.w, self.tag, self.controls = doc, doc.words, tag, controls; w = self.w; self.effects = doc.effects; self.verb = {v.kind: v for v in w.verbs.values()}
+        self.doc, self.w, self.tag, self.controls = doc, doc.words, tag, controls; w = self.w; self.effects = doc.effects
         self.vars = {'they': [], 'we': []}; self.wf = {'they': [], 'we': []}; self.bools = {}; self.obj = {}
         need = {}; facts = set()
         for f in formulas:
@@ -36,16 +35,14 @@ class World:
         # events that change a state in question, and whatever fills a role
         while True:
             more = dict(need)
-            for k, v in self.verb.items():
-                if any(f[1] in facts and what != 'needs' for what, _, f in self.effects[v.base]): more.setdefault(k, 1)
+            for k, fx in self.effects.items():
+                if any(f[1] in facts and what != 'needs' for what, _, f in fx): more.setdefault(k, 1)
             for k in list(more):
                 for sk in w.kinds:
                     if w.is_a(sk, k) and sk in w.event_roles:
                         for ks in w.event_roles[sk].values():
                             for r in ks: more.setdefault(r, 1)
-                        if sk in self.verb:
-                            for _, _, f in self.effects[self.verb[sk].base]:
-                                if not f[0]: facts.add(f[1])
+                        facts |= {f[1] for _, _, f in self.effects.get(sk, ()) if not f[0]}
             if more == need: break
             need = more
         self.sizes = {}
@@ -82,18 +79,16 @@ class World:
         self.points = [(e['p'], x) for e in self.events for x in ([e['t'], e['end']] if e['end'] is not e['t'] else [e['t']])]
         self.src = {}
         for e in self.events:
-            v = self.verb.get(e['kinds'][0])
-            for what, _, f in self.effects[v.base] if v else (): self.src.setdefault((what, f[1]), []).append((e, f))
+            for what, _, f in self.effects.get(e['kinds'][0], ()): self.src.setdefault((what, f[1]), []).append((e, f))
         for (what, p), es in self.src.items():      # no start and end of one state at the same moment
             if what == 'ends':
                 for (a, _), (b, _) in itertools.product(es, self.src.get(('starts', p), ())):
                     if a is not b: self.wf['we' if 'we' in (a['side'], b['side']) else 'they'].append(z3.Implies(z3.And(a['p'], b['p']), a['end'] != b['end']))
         for e in self.events:       # needs hold
-            v = self.verb.get(e['kinds'][0])
-            for what, text, f in self.effects[v.base] if v else ():
+            for what, _, f in self.effects.get(e['kinds'][0], ()):
                 if what == 'needs':
                     for x, gx in self.choices(f[2], e):
-                        for y, gy in self.choices(f[3], e) if f[3] else [(None, True)]:
+                        for y, gy in self.choices(f[3], e):
                             h = self.fixed(f[1], x, y) if f[0] else self.holds(f[1], x, y, (e['t'], 0)); self.wf[e['side']].append(z3.Implies(z3.And(e['p'], gx, gy), h if f[4] else z3.Not(h)))
     def new(self, side, sort, name): v = sort('%s:%s' % (self.tag, name)); self.vars[side].append(v); return v
     def bool(self, *key):           # a fact nothing decides: the others choose it
@@ -103,15 +98,16 @@ class World:
     def key(self, x): return x['id'] if isinstance(x, dict) else None if x is None else ('that', x[1], self.key(x[2]), self.key(x[3]), x[4])
     def same(self, x, y): return self.key(x) == self.key(y)
     def choices(self, a, e):        # what an argument of an effect can be: [(thing, when)]
+        if a is None: return [(None, True)]
         if a[0] == 'name': return [(o, True) for o in self.things if o['id'] == a[1]]
         if a[0] == 'role': os, v = e['roles'][a[1]]; return [(o, v == j) for j, o in enumerate(os)]
-        if a[0] == 'that': return [(('that', a[1], x, y, a[-1]), z3.And(gx, gy)) for x, gx in self.choices(a[2], e) for y, gy in (self.choices(a[3], e) if a[3] else [(None, True)])]
+        if a[0] == 'that': return [(('that', a[1], x, y, a[-1]), z3.And(gx, gy)) for x, gx in self.choices(a[2], e) for y, gy in self.choices(a[3], e)]
         return [(o, o['p']) for o in self.things if self.w.fits(o['kinds'], (a[1],))]
     def fixed(self, p, x, y):
         k = (p, self.key(x), self.key(y)); return z3.BoolVal(True) if k in self.doc.fixed else self.bool('fixed', *k)
     def hits(self, what, p, x, y):  # events that start or end this very fact
         for e, f in self.src.get((what, p), ()):
-            g = [z3.And(gx, gy) for a, gx in self.choices(f[2], e) if self.same(a, x) for b, gy in (self.choices(f[3], e) if f[3] else [(None, True)]) if self.same(b, y)]
+            g = [z3.And(gx, gy) for a, gx in self.choices(f[2], e) if self.same(a, x) for b, gy in self.choices(f[3], e) if self.same(b, y)]
             if g: yield e, z3.And(e['p'], z3.Or(g))
     def holds(self, p, x, y, m):
         ends = list(self.hits('ends', p, x, y))
@@ -120,13 +116,9 @@ class World:
     # ---- moments: (point, 0 just before or 1 just after), or 'now'
     def past(self, t, m): return z3.BoolVal(True) if m == 'now' else t < m[0] if m[1] == 0 else t <= m[0]
     def moment(self, t, g):
-        k = t[0]
-        if k == 'v': return g[t[1]]
-        if k == 'now': return 'now'
-        a, b = self.span(t[1], g)
-        return {'prior': (a, 0), 'post': (b, 1), 'at': (a, 1) if t[1][1] == 'start' else (b, 0)}[k]
+        return 'now' if t[0] == 'now' else g[t[1]]
     # ---- terms. Roles are settled by cases: k is called for every choice
-    def terms(self, ts, g, k, any_=True):
+    def terms(self, ts, g, k):
         def go(i, got, guard):
             if i == len(ts): return [z3.And(*guard, k(*got))]
             return [r for x, c in self.term(ts[i], g) for r in go(i + 1, got + [x], guard + [c])]
@@ -139,7 +131,6 @@ class World:
         if t[0] == 'that': return [(('that', t[1], x, y, t[4]), z3.And(c, d)) for x, c in self.term(t[2], g) for y, d in self.term(t[3], g)]
         if t[0] == 'edge': return [({'id': (t[1], e['id']), 't': e['t' if t[1] == 'start' else 'end'], 'end': e['t' if t[1] == 'start' else 'end']}, c) for e, c in self.term(t[2], g)]
         raise Problem("the solver doesn't know scene numbers and dates")
-    def span(self, t, g): (e, c), = self.term(t, g); return e['t'], e['end']
     # ---- formulas
     def true(self, f, g={}):
         k = f[0]; T = lambda c: self.true(c, g)
@@ -149,7 +140,7 @@ class World:
         if k == 'not': return z3.Not(T(f[1]))
         if k == 'q':
             _, q, v, kind, r, b = f
-            dom = [(True, (START['t'], 1))] + [(p, (t, 1)) for p, t in self.points] if kind == 'moment' else [(o['p'], o) for o in self.things + self.events if self.w.fits(o['kinds'], (kind,))]
+            dom = [(True, (z3.IntVal(-1), 1))] + [(p, (t, 1)) for p, t in self.points] if kind == 'moment' else [(o['p'], o) for o in self.things + self.events if self.w.fits(o['kinds'], (kind,))]
             xs = [(z3.And(p, self.true(r, {**g, v: o})), self.true(b, {**g, v: o})) for p, o in dom]
             if q == 'all': return z3.And([z3.Implies(a, c) for a, c in xs])
             if q == 'ex': return z3.Or([z3.And(a, c) for a, c in xs])
@@ -190,7 +181,7 @@ class World:
         d = self.doc; old = d.fixed, d.begin
         try: d.fixed = set(); d.begin = got['first']; return d.run(events, things, set(old[0]) | set(got['fixed']))
         finally: d.fixed, d.begin = old
-def tell(doc, h, side=None):
+def tell(doc, h):
     """A history in a few lines"""
     say = Say(doc.words); out = []
     for f in sorted(h.fixed - doc.fixed, key=repr): out.append(say.fact(f[0], doc.words_of(f[1]), doc.words_of(f[2])))

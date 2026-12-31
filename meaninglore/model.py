@@ -10,7 +10,7 @@ class Event:
 
 class History:
     def __init__(self, words, things=None, events=(), fixed=(), start=()):
-        self.words = words; self.things = {n: ks for n, ks in words.names.items()}; self.things.update(things or {})
+        self.words = words; self.things = {**words.names, **(things or {})}
         self.events = sorted(events, key=lambda e: e.start); self.fixed = set(fixed); self.by_id = {e.id: e for e in self.events}
         self.points = sorted({p for e in self.events for p in (e.start, e.end)}); self.domains = {}
         self.spans = {}         # fact -> [[from, to], ...]: true after the point 'from' until the point 'to'
@@ -45,8 +45,7 @@ class History:
     def span(self, t, g):           # (first point, last point)
         k = t[0]
         if k == 'edge': p = self.span(t[2], g)[0 if t[1] == 'start' else 1]; return p, p
-        if k == 'date': return (t[1], -INF), (t[1], INF)
-        if k == 'unit': return (t[1], -INF), (t[1], INF)         # scene 6: everything numbered 6
+        if k in ('date', 'unit'): return (t[1], -INF), (t[1], INF)          # scene 6: everything numbered 6
         e = self.by_id[self.term(t, g)]; return e.start, e.end
     def moment(self, t, g):
         k = t[0]

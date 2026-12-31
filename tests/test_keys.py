@@ -55,7 +55,6 @@ MORE = [
  (["The server answered every request within 200 ms after the request.", ], lambda W: all(any(ot(r, a) for a in A(W, r)) for r in R(W))),
  (["Every request must be logged between the start of a maintenance and the end of the maintenance."], lambda W: all(any(inm(l, m) for m in W['maintenance'] for l in W['log'] if l['of'] == r['id']) for r in R(W))),
 ]
-NUM = {i: s for i, s in KEY.items()}
 def dense(rng):                 # answers, logs and maintenance packed together, so close readings come apart
     W = {k: [] for k in ('server', 'client', 'admin', 'service', 'owner', 'token', 'span', 'deploy', 'failure', 'retry', 'approval', 'has', 'covers')}
     W['server'] = [{'id': 'server'}]; W['client'] = [{'id': 'c0'}]

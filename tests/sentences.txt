@@ -157,6 +157,10 @@ The server must log 2 requests.
 
 There must be exactly 1 admin that approves no deploy.
     = there is exactly 1 admin where there is no deploy where there is an approval where the approval is by the admin, and the approval is of the deploy
+The server must not log more than 1 request.
+    = it is not so that there is more than 1 request where there is a log where the log is by the server, and the log is of the request
+The server must log some request.
+    REFUSED 'some': say 'a ...' or 'at least 1 ...'
 ## HOUSE
 When a character opens a door, the door must not already be locked.
     = for every character: for every door: for every opening where the opening is by the character, and the opening is of the door: the door is not locked just before the opening
@@ -430,3 +434,9 @@ Throughout every story night, Ana must not open any door.
     REFUSED 'open' happens; it doesn't hold at a moment. Say 'during ...', or 'within ... after ...'
 When a character unlocks a door, the door must be locked from the start of a story night until the unlocking.
     = for every character: for every door: for every unlocking where the unlocking is by the character, and the unlocking is of the door: there is a story night where the unlocking is after the start of the story night or at the same time, and at every moment when it is in the time from the start of the story night until the unlocking: the door is locked at that moment
+The baker must tell the letter during every story night to a guard.
+    = for every story night: there is a guard where there is a telling where the telling is by the baker, and the telling is of the letter, and the telling is to the guard, and the telling is during the story night
+Ana must know every clue throughout a story night.
+    = for every clue: there is a story night where at every moment when it is in the story night: Ana knows the clue at that moment
+Ana must know every clue at the end of a story night.
+    = for every clue: there is a story night where Ana knows the clue at the end of the story night

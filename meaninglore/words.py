@@ -19,7 +19,7 @@ BUILTIN = {'thing': (), 'person': ('thing',), 'place': ('thing',), 'event': (), 
 PREPOSITIONS = ('to', 'from', 'with', 'in', 'at', 'on', 'into', 'onto', 'about', 'for', 'against')
 UNITS = {'ms': 1, 'millisecond': 1, 's': 1000, 'second': 1000, 'min': 60000, 'minute': 60000, 'h': 3600000, 'hour': 3600000,
          'day': 86400000, 'week': 604800000}
-IRREGULAR = {'has': ('have', 'had', 'had'), 'goes': ('go', 'went', 'gone'), 'does': ('do', 'did', 'done')}
+IRREGULAR = {'has': ('have', 'had', 'had'), 'goes': ('go', 'went', 'gone'), 'does': ('do', 'did', 'done'), 'comes': ('come', 'came', 'come')}
 
 def plural(w):
     head, _, last = w.rpartition(' ')
@@ -33,17 +33,23 @@ def past_of(b):
     if re.fullmatch('[^aeiou]*[aeiou][^aeiouwxy]', b): return b + b[-1] + 'ed'        # log, stop, plan
     return b + 'd' if b.endswith('e') else b[:-1] + 'ied' if re.search('[^aeiou]y$', b) else b + 'ed'
 
+def an(w): return ('an ' if w[0].lower() in 'aeiou' and not re.match('(uni|use|one|eu)', w) else 'a ') + w
+
 class Verb:
     """An event verb. roles: role -> the kinds that can fill it. 'by' does it, 'of' is what it happens to; the rest are prepositions."""
-    def __init__(self, base, kind, roles, names, subject, lasting):
-        self.base, self.kind, self.roles, self.names, self.subject, self.lasting = base, kind, roles, names, subject, lasting
+    def __init__(self, base, kind, roles, names, subject, noun):
+        self.base, self.kind, self.roles, self.names, self.subject, self.noun = base, kind, roles, names, subject, noun
         self.effects = []       # (needs|starts|ends, text)
 
 class Words:
     def __init__(self, text=''):
-        self.kinds = dict(BUILTIN); self.names = {}; self.verbs = {}; self.states = {}; self.fixed = {}; self.event_roles = {}
-        self.role_names = {}; self.forms = {}; self.article = {}; self.shape = {}; self.unit = None
+        self.kinds = dict(BUILTIN); self.names = {}; self.verbs = {}; self.verb_of = {}; self.states = {}; self.fixed = {}; self.event_roles = {}
+        self.role_names = {}; self.forms = {}; self.shape = {}; self.unit = None
         for u in UNITS: self.form('Unit', u, UNITS[u]); self.form('Unit', plural(u), UNITS[u])
+        for b in ('happen', 'arrive', 'come', 'start', 'end'):
+            for c, x in self.verb_forms(b + 's', {}).items(): self.form('Occur.' + c, x, b)
+        for c, ws in (('Of', ('of',)), ('By', ('by',)), ('Which', ('which', 'what'))):
+            for x in ws: self.form(c, x, ws[0])
         self.form('Prep', 'with', 'with'); section = None; verb = None
         for no, raw in enumerate(text.split('\n'), 1):
             line = raw.split('#')[0].strip()
@@ -63,7 +69,7 @@ class Words:
         for n in ('person', 'thing'):
             if (n,) not in self.forms.get('Noun.sg', {}): self.add_noun(n)
         self.form('Noun.pl', 'people', 'person')
-        self.clash = {b: ' '.join(k) for k, bs in self.forms.get('Vt.pp', {}).items() for b in bs if ' '.join(k) in {**self.states, **self.fixed}}
+        self.forms['Vt.bare'] = {k: bs for k, bs in self.forms.get('Vt.pp', {}).items() if ' '.join(k) not in {**self.states, **self.fixed}}      # "is locked" is the state, not the action
 
     # ---- forms: class -> {words: values}
     def form(self, cls, text, value):
@@ -107,6 +113,8 @@ class Words:
     def kinds_of(self, name): return self.names.get(name, ())
     def fits(self, kinds, allowed): return any(self.is_a(k, a) for k in kinds for a in allowed)
     def might(self, kinds, allowed): return any(self.is_a(k, a) or self.is_a(a, k) for k in kinds for a in allowed)     # 'every person' can explain, if some people can
+    def takes(self, sigs, kx, ky, ok):          # does a fact about kx (and ky) match a line of the word list? ok: fits or might
+        return any(ok(kx, a) and (b is None if ky is None else ky == ('claim',) if b == 'claim' else b is not None and ok(ky, b)) for a, b in sigs)
     def kind_list(self, text):
         ks = tuple(re.sub('^(the|an?) ', '', k.strip().lower()) for k in text.split(' or '))
         for k in ks:
@@ -150,11 +158,11 @@ class Words:
         if kind in self.kinds: raise Problem("'%s' is already a kind" % kind)
         self.kinds[kind] = ('lasting event' if o.get('lasting') else 'event',)
         if noun: self.add_noun(kind, many)
-        v = Verb(b, kind, roles, names, subject, bool(o.get('lasting'))); self.verbs[b] = v; self.event_roles[kind] = roles
+        v = self.verbs[b] = self.verb_of[kind] = Verb(b, kind, roles, names, subject, noun and kind); self.event_roles[kind] = roles
         for r, n in names.items():
             if n: self.role_name(n, kind, r)
         for c, w in f.items(): self.form(('Vt.' if obj else 'Vi.') + c, w, b)
-        self.shape[b] = f; v.noun = noun and kind
+        self.shape[b] = f
         return v
     def add_fact(self, line, fixed):
         head, o = self.options(line); table = self.fixed if fixed else self.states
@@ -170,7 +178,7 @@ class Words:
                 self.form('Sprep', p, p); self.form('Prep', p, p)
                 if rest: raise Problem("too much after '%s'" % p)
             elif ws[0] == 'is':
-                p = ' '.join(ws[1:]).lower(); sig = (ks, None); f = None; self.form('Fadj' if fixed else 'Adj', p, p)
+                p = ' '.join(ws[1:]).lower(); sig = (ks, None); f = None; self.form('Adj', p, p)
             else:
                 f = self.verb_forms(ws[0].lower(), o); p = f['base']; _, obj, rest = self.take_arg(ws[1:]) if ws[1:] else (None, None, [])
                 if obj is None or rest: raise Problem("write it as 'character knows clue' or 'account is locked'")
@@ -180,5 +188,4 @@ class Words:
         table.setdefault(p, []).append(sig); self.shape.setdefault(p, f)
 
     # ---- saying things
-    def an(self, w): return ('an ' if w[0].lower() in 'aeiou' and not re.match('(uni|use|one|eu)', w) else 'a ') + w
-    def kinds_text(self, ks): return ' or '.join(self.an(k) for k in ks)
+    def kinds_text(self, ks): return ' or '.join(an(k) for k in ks)

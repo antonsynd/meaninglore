@@ -9,10 +9,10 @@ PEOPLE = ['Ana', 'the thief', 'g1']; GUARDS = ['Ana', 'g1']; DOORS = ['d1', 'd2'
 class World:
     """points: [(what, who, thing)], point i happens at i+1. snap[i]: what is so after i points"""
     def __init__(self, rng):
-        self.locked0 = {d for d in DOORS if rng.random() < .5}; self.awake0 = {p for p in PEOPLE if rng.random() < .5}; self.at0 = {p: rng.choice(ROOMS) for p in PEOPLE if rng.random() < .5}; self.points = []; night = 0
+        self.locked0 = {d for d in DOORS if rng.random() < .5}; self.awake0 = {p for p in PEOPLE if rng.random() < .5}; self.at0 = {p: rng.choice(ROOMS) for p in PEOPLE if rng.random() < .5}; self.points = []
         for _ in range(rng.randint(1, 9)):
             x = rng.choice(['lock', 'unlock', 'open', 'enter', 'enter', 'leave', 'wake', 'night', 'night'])
-            if x == 'night': night += (not self.open_night()); self.points.append(('dusk' if not self.open_night() else 'dawn', None, None))
+            if x == 'night': self.points.append(('dusk' if not self.open_night() else 'dawn', None, None))
             else: self.points.append((x, rng.choice(PEOPLE), rng.choice(DOORS if x in ('lock', 'unlock', 'open') else ROOMS if x != 'wake' else PEOPLE)))
         if self.open_night(): self.points.append(('dawn', None, None))
         locked, awake, at = set(self.locked0), set(self.awake0), dict(self.at0); self.snap = [(set(locked), set(awake), dict(at))]
@@ -43,12 +43,12 @@ CHECKS = {
  "At the end of every story night, every door must be locked.": lambda w: all(w.snap[b - 1][0] == set(DOORS) for _, b in w.nights()),
  "At the start of every story night, there must be a guard in the vault.": lambda w: all(any(w.snap[a][2].get(g) == 'the vault' for g in GUARDS) for a, _ in w.nights()),
  "When a story night starts, every door must already be locked.": lambda w: all(w.snap[a - 1][0] == set(DOORS) for a, _ in w.nights()),
- "When a story night ends, a door must then be locked.".replace('a door must', 'the thief must').replace('locked', 'awake'): lambda w: all('the thief' in w.snap[b][1] for _, b in w.nights()),
+ "When a story night ends, the thief must then be awake.": lambda w: all('the thief' in w.snap[b][1] for _, b in w.nights()),
  "When a character opens a door, the door must not already be locked.": lambda w: all(y not in w.snap[i - 1][0] for i, _, y in w.did('open')),
  "When a character enters a room, the character must already be awake.": lambda w: all(p in w.snap[i - 1][1] for i, p, _ in w.did('enter')),
  "When the thief enters a room, Ana must then be in the vault.": lambda w: all(w.snap[i][2].get('Ana') == 'the vault' for i, p, _ in w.did('enter') if p == 'the thief'),
  "When a character leaves a room, the character must not already be in the kitchen.": lambda w: all(w.snap[i - 1][2].get(p) != 'the kitchen' for i, p, _ in w.did('leave')),
- "When the thief leaves the vault, the thief must then not be in the kitchen.".replace('must then not be', 'must not then be'): lambda w: all(w.snap[i][2].get('the thief') != 'the kitchen' for i, p, r in w.did('leave') if p == 'the thief' and r == 'the vault'),
+ "When the thief leaves the vault, the thief must not then be in the kitchen.": lambda w: all(w.snap[i][2].get('the thief') != 'the kitchen' for i, p, r in w.did('leave') if p == 'the thief' and r == 'the vault'),
  "When the thief enters a room, the thief must then be in the vault.": lambda w: all(r == 'the vault' for _, p, r in w.did('enter') if p == 'the thief'),
  "When a character unlocks a door, the door must be locked from the start of a story night until the unlocking.": lambda w: all(any(a < i and all(y in s[0] for s in w.snap[a:i]) for a, _ in w.nights()) for i, _, y in w.did('unlock')),
  "While the thief is in the vault, Ana must be awake.": lambda w: all('Ana' in s[1] for s in w.snap if s[2].get('the thief') == 'the vault'),

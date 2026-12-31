@@ -2,15 +2,17 @@
 
 For each sentence: reading it either works or gives a reason. Every bracketing that a refusal offers is read back and has to give
 exactly that reading. Every accepted formula is judged by the plain evaluator on random histories and by the solver on its own
-examples; the two have to agree.      python3 tests/test_fuzz.py [seconds per process] [seed]"""
+examples; the two have to agree. And whatever comes first in the sentence has to be the widest.      python3 tests/test_fuzz.py [seconds per process] [seed]"""
 import sys, os, random, time, collections, multiprocessing, traceback
 sys.path[:0] = [os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
 from meaninglore import Document, Refused, readings
-from meaninglore.reading import INDEX, CLASSES, Many, read, hint, split
+from meaninglore.reading import INDEX, CLASSES
 from meaninglore.grammar import RULES, ONES
-from meaninglore.model import History, Event
+from meaninglore.model import Event
 from meaninglore.resolve import canon
+from meaninglore import meaning, reading
 from meaninglore.say import Say
+from meaninglore.words import an
 from words import LOGS, HOUSE
 DEPTH = {}
 def depths():                   # how deep the shallowest tree of each symbol is
@@ -57,7 +59,7 @@ class Typed:
         k = self.kind(ks); det = det or self.det(neg)
         if det == 'the': return 'the ' + (self.r.choice(self.seen) if self.seen else k)
         self.seen.append(k); n = k if not det.endswith('2') else ' '.join(next(p for p, v in self.w.forms['Noun.pl'].items() if k in v))
-        if det == 'a': det = self.w.an(k).split()[0]
+        if det == 'a': det = an(k).split()[0]
         return '%s %s%s' % (det, n, self.described(k, d) if d and self.chance(.35) else '')
     def described(self, k, d):
         if self.w.is_a(k, 'event'):
@@ -76,7 +78,7 @@ class Typed:
                 if b in vs: return ' '.join(ws)
     def when(self, d=1, neg=False):
         ev = [k for k in self.w.kinds if self.w.is_a(k, 'event') and k not in ('event', 'lasting event')]; long = [k for k in ev if self.w.is_a(k, 'lasting event')]
-        if self.chance(.45): return self.pick('during', 'during', 'during', 'outside', 'throughout') + ' ' + self.np(long[:], neg, d)
+        if self.chance(.45): return self.pick('during', 'during', 'during', 'outside', 'throughout') + ' ' + self.np(long, neg, d)
         x = self.np([k for k in ev if k not in long] if self.chance(.6) else long, neg, d, self.pick('the', 'a', 'any' if neg else 'a')); k = x.split(' ', 1)[1]
         if any(k.startswith(l) for l in long): x = self.pick('the start of ', 'the end of ') + x
         return self.pick('within 10 s after ', 'within 10 s after ', 'after ', 'before ', 'at least 200 ms after ', 'at most 3 s before ') + x
@@ -89,7 +91,7 @@ class Typed:
             s = '%s%s' % (adv, verb) if verb else '%s %s%s' % (be, adv, p)
             return s + (' ' + self.np(b, neg, d) if b else '') + (' ' + self.pick('throughout ', 'at the end of ', 'during ') + self.np(('lasting event',), neg, 0) if not adv and self.chance(.5) else '')
         if psv and (x < .55 or not vs): v = self.r.choice(psv); return '%s %s%s%s' % (be, self.form(v.base, 'pp'), ' by ' + self.np(v.roles['by'], neg, d) if self.chance(.6) else '', self.tail(v, neg, d))
-        if not vs: return be + ' ' + self.w.an(self.kind((k,)))
+        if not vs: return be + ' ' + an(self.kind((k,)))
         v = self.r.choice(vs); return self.form(v.base, f) + (' ' + self.np(v.roles['of'], neg, d) if 'of' in v.roles and v.subject != 'of' else '') + self.tail(v, neg, d)
     def tail(self, v, neg, d):
         s = ''.join(' %s %s' % (r, self.np(ks, neg, 0)) for r, ks in v.roles.items() if r not in ('by', 'of') and self.chance(.7)); x = self.r.random()
@@ -111,13 +113,24 @@ class Typed:
     def sentence(self):
         x = self.r.random(); w = self.w; self.seen = []; k = self.r.choice([k for k in w.kinds if (k,) in w.forms['Noun.sg'] and k != 'thing' and not w.is_a(k, 'event') and k not in ('person', 'place')])
         if x < .08:
-            f = self.pick('past', 'pr'); s = self.pick('which %s ' % k, 'how many %s ' % ' '.join(next(p for p, v in w.forms['Noun.pl'].items() if k in v))) + self.vp(k, 'past', False, 1) + '?'
+            s = self.pick('which %s ' % k, 'how many %s ' % ' '.join(next(p for p, v in w.forms['Noun.pl'].items() if k in v))) + self.vp(k, 'past', False, 1) + '?'
         elif x < .5: s = self.body() + '.'
         elif x < .8: s = '%s %s %s, %s.' % (self.pick('when', 'when', 'when', 'if', 'while'), self.np((k,), False, 0, self.pick('a', 'a', None)), self.vp(k, 's', False, 0), self.body(1))
         elif x < .85: s = 'at %s, %s.' % (self.pick('every moment', 'the end of every ' + self.kind(('lasting event',))), self.body())
         elif x < .9: s = 'there is a %s %s %s.' % (self.kind(('lasting event',)), self.pick('X such that', 'during which'), self.body())
         else: s = '%s, %s.' % (self.when(0), self.body(0))
         return s[0].upper() + s[1:]
+VARS = {}
+class Noted(meaning.Meaning):   # remembers where in the sentence each variable came from
+    def var(self, *a, **k): v = meaning.Meaning.var(self, *a, **k); VARS[v] = self.vars[v]; return v
+reading.Meaning = Noted
+def turned_round(f, outer=()):
+    """Quantifiers that are wider than one that comes before them, where the order matters"""
+    if not isinstance(f, tuple) or not f or f[0] == 'q' and any(g[0] == 'overlap' or g[0] == 'not' and g[1][0] == 'overlap' for g in f[4:]): return []       # 'outside every ...' is about one event wherever it stands
+    out = []
+    if f[0] == 'q' and not VARS[f[2]].hidden and VARS[f[2]].pos:
+        v = VARS[f[2]]; out = [(o.noun, v.noun) for q, o in outer if o.pos > v.pos and (q != f[1] or q not in ('all', 'ex'))]; outer += ((f[1], v),)
+    return out + [x for g in f for x in turned_round(g, outer)]
 def history(rng, doc):
     w = doc.words; things = {}; n = rng.randint(0, 2)
     for k in w.kinds:
@@ -150,7 +163,7 @@ def work(args):
         seen.add(s); n['sentences'] += 1; start = 'QUESTION' if s.endswith('?') else 'CLAIM'
         try: rs, _ = readings(w, s, start)
         except Refused as e:
-            n['refused'] += 1; n[str(e).split("'")[0][:60]] += 0
+            n['refused'] += 1
             continue
         except RecursionError: raise
         except Exception: bad.append((s, traceback.format_exc()[-600:])); continue
@@ -162,7 +175,8 @@ def work(args):
                     n['bracketings'] += 1; back, _ = readings(w, r.text, start)
                     if len(back) != 1 or canon(back[0].formula) != canon(r.formula): bad.append((s, 'brackets', r.text, len(back)))
                 continue
-            f = rs[0].formula
+            f = rs[0].formula; t = turned_round(f)
+            if t: bad.append((s, 'the order of the sentence is not the order of the formula', t))
             if rs[0].opens: n['refused'] += 1; continue
             n['accepted'] += 1; Say(w).of(f)
             if start == 'QUESTION':

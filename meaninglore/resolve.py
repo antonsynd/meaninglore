@@ -1,10 +1,11 @@
 """After the meaning rules: what 'the N', labels, 'it' and 'the same N' refer to, and whether everything has the right type."""
 import itertools
-from .meaning import Drop, Unclear, AND, TRUE
+from .meaning import Drop, Unclear
+from .words import an
 
 def sub(f): return isinstance(f, tuple) and f and isinstance(f[0], str)
 class Resolver:
-    def __init__(self, words, meaning, tokens): self.w, self.vars, self.names = words, meaning.vars, [(i, n) for i, n in tokens]; self.its = {}
+    def __init__(self, words, meaning, tokens): self.w, self.vars, self.names = words, meaning.vars, tokens; self.its = {}
     def say(self, x): return x[1] if x[0] == 'name' else 'the ' + self.vars[x[1]].noun if x[0] == 'v' else str(x)
     def person(self, kinds): return self.w.fits(kinds, ('person',))
 
@@ -23,7 +24,7 @@ class Resolver:
             if len(hits) != 1: raise Drop("nothing here is called %s" % f[1])
             return ('v', hits[0])
         if k == 'it':
-            c = [('v', v) for v, own in env if not own and not self.vars[v].hidden and self.vars[v].noun != 'moment' and self.vars[v].pos < f[1] and not self.person((self.vars[v].noun,))]
+            c = [('v', v) for v, own in env if not own and not self.vars[v].hidden and self.vars[v].pos < f[1] and not self.person((self.vars[v].noun,))]
             c += [('name', n) for i, n in self.names if i < f[1] and not self.person(self.w.kinds_of(n))]
             self.its.setdefault(f[1], [])
             for x in c:
@@ -38,7 +39,7 @@ class Resolver:
                 if own or ('v', v) == e: continue
                 hits += [(v, r) for r, ks in self.w.event_roles.get(self.vars[v].noun, {}).items() if self.w.might((noun,), ks)]
             if len(hits) != 1: raise (Unclear if hits else Drop)("'the same %s' as what?" % noun)
-            if not self.w.might((noun,), self.w.event_roles[self.vars[e[1]].noun].get(f[1], ())): raise Drop("%s is not %s %s" % (self.w.an(self.vars[e[1]].noun), f[1], self.w.an(noun)), True)
+            if not self.w.might((noun,), self.w.event_roles[self.vars[e[1]].noun].get(f[1], ())): raise Drop("%s is not %s %s" % (an(self.vars[e[1]].noun), f[1], an(noun)), True)
             return ('fills', f[1], e, ('role', hits[0][1], ('v', hits[0][0])))
         return tuple(go(c) if sub(c) else c for c in f)
     def lost(self, f): raise Drop("'it' has nothing to refer to")
@@ -62,26 +63,26 @@ class Resolver:
     def instant(self, t):       # something to measure from
         if t[0] in ('date', 'unit') or t[0] == 'edge' and t[2][0] == 'unit': return
         ks = self.kind(t[2] if t[0] == 'edge' else t); an = self.w.kinds_text(ks)
-        if not self.w.fits(ks, ('event',)): raise Drop('%s has no time' % an)
+        if not self.w.fits(ks, ('event',)): raise Drop('%s has no time' % an, vague=True)
         lasts = self.w.fits(ks, ('lasting event',))
         if t[0] == 'edge' and not lasts: raise Drop('%s has no start and end: it happens at one moment' % an)
         if t[0] != 'edge' and lasts: raise Unclear("%s lasts, so say 'the end of' or 'the start of' it" % an)
     def check(self, f):
         k = f[0]; w = self.w
         if k == 'fills':
-            ev = self.kind(f[2]); an = w.kinds_text(ev); ks = next((w.event_roles[e] for e in ev if e in w.event_roles), {}).get(f[1])
-            if ks is None: raise Drop("%s has no '%s ...'" % (an, f[1]), True)
+            ev = self.kind(f[2]); ks = next((w.event_roles[e] for e in ev if e in w.event_roles), {}).get(f[1])
+            if ks is None: raise Drop("%s has no '%s ...'" % (w.kinds_text(ev), f[1]), True)
             x = self.kind(f[3])
             if x and not w.might(x, ks): self.misfit(ev[0], f[1], ks, x)
-        if k == 'isa' and not (w.might(self.kind(f[1]), (f[2],))): raise Drop('%s is never %s' % (w.kinds_text(self.kind(f[1])), w.an(f[2])), True)
+        if k == 'isa' and not (w.might(self.kind(f[1]), (f[2],))): raise Drop('%s is never %s' % (w.kinds_text(self.kind(f[1])), an(f[2])), True)
         if k in ('fixed', 'holds', 'that'):
             p, x, y = f[1:4]; sigs = (w.fixed if k == 'fixed' or k == 'that' and f[5] else w.states)[p]
             kx, ky = self.kind(x), self.kind(y) if y else None
-            if not any(w.might(kx, a) and (b is None if ky is None else ky == ('claim',) if b == 'claim' else b is not None and w.might(ky, b)) for a, b in sigs):
+            if not w.takes(sigs, kx, ky, w.might):
                 raise Drop("the word list doesn't let %s %s%s" % (w.kinds_text(kx), "be '%s'" % p if ky is None or p in ('in', 'at', 'on') else "'%s'" % p, ' ' + (w.kinds_text(ky) if ky != ('claim',) else 'that') if ky else ''), True)
         if k in ('during', 'overlap', 'window', 'after', 'before', 'apart'):
             if f[1][0] == 'edge': self.instant(f[1])
-            elif not w.fits(self.kind(f[1]), ('event',)): raise Drop('%s has no time' % w.kinds_text(self.kind(f[1])))
+            elif not w.fits(self.kind(f[1]), ('event',)): raise Drop('%s has no time' % w.kinds_text(self.kind(f[1])), vague=True)
             if f[1] == f[2]: raise Drop("a time can't be measured from itself")
             if k in ('window', 'after', 'before'): self.instant(f[2])
         if k in ('during', 'overlap') and f[2][0] != 'date' or k == 'inside' and f[2][0] == 'period' and f[2][1][0] != 'date':
@@ -94,7 +95,7 @@ class Resolver:
         for c in f:
             if sub(c): self.check(c)
     def misfit(self, ev, role, ks, x):
-        v = next((v for v in self.w.verbs.values() if v.kind == ev), None); a = self.w.kinds_text(x)
+        v = self.w.verb_of.get(ev); a = self.w.kinds_text(x)
         if v and role == v.subject: raise Drop("%s can't %s: the word list says %s does" % (a, v.base, self.w.kinds_text(ks)), True)
         if v and role == 'of': raise Drop("the word list says you %s %s, not %s" % (v.base, self.w.kinds_text(ks), a), True)
         raise Drop("the word list wants %s after '%s', not %s" % (self.w.kinds_text(ks), role, a), True)

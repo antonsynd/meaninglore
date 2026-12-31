@@ -6,13 +6,13 @@ import json, re
 from .words import Words, Problem, Refused
 from .reading import Chart, build, read, split, explain
 from .model import History, Event, INF
-from .meaning import Drop, Meaning, TRUE
+from .meaning import Drop
 from .say import Say
 
 WORD_SECTIONS = ('KINDS', 'NAMES', 'EVENTS', 'STATES', 'FIXED'); LINES = ('SCENES', 'STEPS', 'DAYS')
 class Document:
     def __init__(self, text, log=None):
-        parts = {}; section = None; start = {}
+        parts = {}; section = None; ws = []
         for no, raw in enumerate(text.split('\n'), 1):
             line = raw.split('#')[0].rstrip()
             if re.fullmatch('[A-Z]+', line.strip()):
@@ -21,16 +21,13 @@ class Document:
             elif line.strip():
                 if not section: raise Problem('line %d: start with a section such as KINDS' % no)
                 parts.setdefault(section, []).append((no, line))
-        lines = text.split('\n'); section = None; ws = []
-        for raw in lines:               # the word list keeps its line numbers
-            if re.fullmatch('[A-Z]+', raw.split('#')[0].strip()): section = raw.split('#')[0].strip()
-            ws.append(raw if section in WORD_SECTIONS else '')
+            ws.append(raw if section in WORD_SECTIONS else '')      # the word list keeps its line numbers
         self.words = w = Words('\n'.join(ws)); self.say = Say(w)
         for k in LINES:
             if k in parts:
                 if w.unit: raise Problem('use only one of SCENES, STEPS and DAYS')
                 w.unit = k[:-1].lower(); w.forms['Unit'][(w.unit,)] = w.forms['Unit'][(w.unit + 's',)] = [1]
-        self.effects = {v.base: [(k, t, self.fact(t, v)) for k, t in v.effects] for v in w.verbs.values()}
+        self.effects = {v.kind: [(k, t, self.fact(t, v)) for k, t in v.effects] for v in w.verbs.values()}
         self.rules = []; self.questions = []; self.problems = []; self.notes = []
         for no, s in self.sentences(parts.get('RULES', [])):
             try: notes = []; self.rules.append((no, s, read(w, s, notes, 'CLAIM').formula)); self.notes += [(no, s, n) for n in notes]
@@ -88,18 +85,19 @@ class Document:
         def make(o): return self.settle(o, verb)
         return self.one(self.parse(text, 'FACT'), make)
     def settle(self, o, verb):
-        d, p, y, fixed, yes = o; w = self.words; x = self.who(d, verb); fixed = p in w.fixed if fixed is None else fixed
-        if y: y = ('that', y[2], *self.settle((y[1], y[2], y[3], y[4], y[5]), verb)[2:]) if y[0] == 'that' else self.who(y, verb)
+        d, p, y, yes = o; w = self.words; x = self.who(d, verb); fixed = p in w.fixed
+        if y: y = ('that', y[2], *self.settle(y[1:], verb)[2:]) if y[0] == 'that' else self.who(y, verb)
         kx, ky = self.kinds(x, verb), self.kinds(y, verb) if y else None
-        if not any(w.fits(kx, a) and (b is None if y is None else ky == ('claim',) if b == 'claim' else b is not None and w.fits(ky, b)) for a, b in (w.fixed if fixed else w.states)[p]):
+        if not w.takes((w.fixed if fixed else w.states)[p], kx, ky, w.fits):
             raise Drop("the word list doesn't let %s be '%s'%s" % (w.kinds_text(kx), p, ' with ' + w.kinds_text(ky) if y else ''))
         return (fixed, p, x, y, yes)
-    def ground(self, f, ev=None):   # one fact for every choice of 'every ...' and 'any ...'
+    def ground(self, f, ev=None, h=None):   # one fact for every choice of 'every ...' and 'any ...'. h: a log can add things to the word list's
         def each(x):
             if x is None: return [None]
             if x[0] == 'name': return [x[1]]
             if x[0] == 'role': return [ev.roles[x[1]]]
             if x[0] == 'that': return [('that', x[1], a, b, x[-1]) for a in each(x[2]) for b in each(x[3])]
+            if h: return h.domain(x[1])
             return [n for n, ks in self.words.names.items() if self.words.fits(ks, (x[1],))]
         return [(f[0], f[1], a, b) for a in each(f[2]) for b in each(f[3])]
     def line(self, text):
@@ -121,13 +119,12 @@ class Document:
         w = self.words; events = [Event('%s %d' % (w.verbs[l[1]].kind, i), w.verbs[l[1]].kind, (t, i), None, i, **l[2]) for i, (_, t, _, l) in enumerate(self.scenes) if l[0] == 'event']
         return self.run(events)
     def run(self, events, things=None, fixed=()):
-        h = History(self.words, things, events, self.fixed | set(fixed), self.begin); by_kind = {v.kind: v for v in self.words.verbs.values()}
+        h = History(self.words, things, events, self.fixed | set(fixed), self.begin)
         for e in h.events:
-            v = by_kind.get(e.kind)
             for want in ('ends', 'starts'):         # an ending comes before a start
-                for k, _, f in self.effects[v.base] if v else ():
+                for k, _, f in self.effects.get(e.kind, ()):
                     if k == want:
-                        for g in self.ground(f, e): (h.begin if k == 'starts' else h.finish)(g[1:], e.end)
+                        for g in self.ground(f, e, h): (h.begin if k == 'starts' else h.finish)(g[1:], e.end)
         return h
     def load(self, log):
         """log: lines of JSON. {"event": noun, "t": ms, "end": ms, "id": ..., role: id, ...}, {"thing": id, "kind": ...} or {"fact": "has", "of": [a, b]}"""
@@ -173,26 +170,19 @@ class Document:
             prev = next((i for i in range(m, -1, -1) if h.holds(fact, i) == want), None)
             by = prev is not None and next((e for e in h.events if h.before(e.end) == prev), None)
             return '"%s", which %s' % (f, 'stopped at %s' % self.where(by.line) if by else 'was never so')
-        by_kind = {v.kind: v for v in self.words.verbs.values()}
+        def verify(f, ev, m, line, source, intro):     # a fact that has to hold at moment m
+            for fixed, *fact in self.ground(f, ev, h):
+                fact = tuple(fact)
+                if ((fact in h.fixed) if fixed else h.holds(fact, m)) != f[4]: add('broken' if fixed else self.judge(fact, m, f[4]), line, source, fact, intro + story(fact, m, f[4]))
         for e in h.events:
-            v = by_kind.get(e.kind)
-            for k, text, f in self.effects[v.base] if v else ():
-                if k != 'needs': continue
-                m = h.before(e.start)
-                for g in self.ground(f, e):
-                    if g[0]: ok = (g[1:] in h.fixed) == f[4]
-                    else: ok = h.holds(g[1:], m) == f[4]
-                    if not ok: add('broken' if g[0] else self.judge(g[1:], m, f[4]), e.line, 'need', g[1:], "'%s' needs %s" % (v.base, story(g[1:], m, f[4]) if not g[0] else text))
-        for i, (no, t, text, l) in enumerate(self.scenes):
-            if l[0] != 'fact': continue
-            m = h.before((t, i)); f = l[1]
-            for g in self.ground(f):
-                ok = (g[1:] in h.fixed) == f[4] if g[0] else h.holds(g[1:], m) == f[4]
-                if not ok: add('broken' if g[0] else self.judge(g[1:], m, f[4]), i, 'claim', g[1:], 'this says %s' % story(g[1:], m, f[4]))
+            for k, _, f in self.effects.get(e.kind, ()):
+                if k == 'needs': verify(f, e, h.before(e.start), e.line, 'need', "'%s' needs " % self.words.verb_of[e.kind].base)
+        for i, (_, t, _, l) in enumerate(self.scenes):
+            if l[0] == 'fact': verify(l[1], None, h.before((t, i)), i, 'claim', 'this says ')
         for n, (no, s, f) in enumerate(self.rules, 1):
             for env, leaf, m in self.failures(f, {}, True):
                 line = max((h.by_id[x].line for x in env.values() if x in h.by_id), default=None)
-                if m is not None and leaf[0] != 'holds': line = next((e.line for e in h.events if h.after(e.end) == m), None); 
+                if m is not None and leaf[0] != 'holds': line = next((e.line for e in h.events if h.after(e.end) == m), None)
                 if leaf[0] == 'holds' and m is None and leaf[4][0] in ('prior', 'post', 'at', 'now'):
                     fact = (leaf[1], h.term(leaf[2], env), leaf[3] and h.term(leaf[3], env)); at = h.moment(leaf[4], env); want = leaf[5]
                     add(self.judge(fact, at, want), line, n, fact, 'rule %d needs %s' % (n, story(fact, at, want)))
@@ -218,7 +208,6 @@ class Document:
                     if bad and not bad_before: out += [(e, l, x) for e, l, _ in self.failures(f[5], g, want, x)]
                     bad_before = bad
                 else: out += self.failures(f[5], g, want, m)
-            if any(l[0] == 'q' and l[3] == 'moment' for l in (f[5],)): pass
             return out
         return [(env, (*f, want) if k == 'holds' else f, m)]
 

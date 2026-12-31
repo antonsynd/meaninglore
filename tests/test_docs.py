@@ -12,7 +12,7 @@ page = open(ROOT + '/docs/language.md', encoding='utf-8').read(); d = Document(r
 if d.problems or [r[0] for r in d.reports()] != ['gap'] or d.answer_text(d.questions[0][2]) != 'the baker, the apprentice': wrong('the document in language.md', d.problems, d.reports())
 part = page[page.index('## Sentences'):page.index('## Reports')]; ss = set(re.findall(r'\| ([A-Z][^|]*\.) \|', part) + re.findall(r'"([A-Z][^"]*\w\.?)"', part)); n = 0
 for s in ss:
-    if '...' in s or ' ' not in s or s in ('A guard opened every door', 'When'): continue
+    if '...' in s or ' ' not in s or s == 'A guard opened every door': continue
     n += 1; why = []
     for w in (LOGS, HOUSE):
         try: read(Words(w), s, None, 'CLAIM'); break

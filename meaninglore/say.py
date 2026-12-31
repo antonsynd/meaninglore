@@ -1,9 +1,11 @@
 """Say a formula back in plain words, with the scope and the time spelled out, so an author can check what a sentence means."""
+from .words import an, plural
+
 class Say:
     def __init__(self, words): self.w = words
     def of(self, f): self.names = {}; self.used = {}; self.bound = {}; return self.f(f)
     def new(self, v, kind):
-        n = self.used[kind] = self.used.get(kind, 0) + 1; self.names[v] = '%s%s' % (kind, '' if n == 1 else ' %d' % n); self.bound[v] = kind; return self.names[v]
+        n = self.used[kind] = self.used.get(kind, 0) + 1; self.names[v] = '%s%s' % (kind, '' if n == 1 else ' %d' % n); return self.names[v]
     def t(self, t):
         k = t[0]
         if k == 'v': return 'the ' + self.names.get(t[1], '?')
@@ -41,29 +43,29 @@ class Say:
         if k == 'not': return self.f(f[1], not yes)
         if k in ('and', 'or'): return 'it is not so that (%s)' % self.f(f)
         if k == 'q':
-            _, q, v, kind, r, b = f; kind = self.event(kind)
+            _, q, v, kind, r, b = f; self.bound[v] = kind; kind = self.event(kind)
             if kind == 'moment':
                 self.names[v] = 'moment'; w = '' if r == ('true',) else ' when ' + self.f(r)
                 return {'all': 'at every moment%s: ', 'ex': 'at some moment%s: '}[q] % w + self.f(b) if yes else {'all': 'not at every moment%s: ', 'ex': 'at no moment%s: '}[q] % w + self.f(b)
-            old = dict(self.used); n = self.new(v, kind); two = n.split(' ')[-1].isdigit() and n != kind; an = 'another ' + kind + ' (%s)' % n if two else self.w.an(kind)
+            n = self.new(v, kind); two = n.split(' ')[-1].isdigit() and n != kind; one = 'another ' + kind + ' (%s)' % n if two else an(kind)
             r1 = [] if r == ('true',) else [self.f(r)]
             if q == 'all': return ('for every %s%s: ' if yes else 'not for every %s%s: ') % (n, ' where ' + r1[0] if r1 else '') + self.f(b)
             parts = r1 + ([] if b == ('true',) else [self.f(b)]); w = ' where ' + ', and '.join(parts) if parts else ''
-            if q == 'ex': return ('there is ' + an if yes else 'there is no ' + n) + w
-            op, m = q; return ('there %s %s %d %s%s' if yes else 'there are not %s%s %d %s%s'[0:0] + 'it is not so that there %s %s %d %s%s') % ('is' if m == 1 else 'are', {'=': 'exactly', '<=': 'at most', '>=': 'at least', '>': 'more than', '<': 'fewer than'}[op], m, n if m == 1 else plural_(kind) + n[len(kind):], w)
+            if q == 'ex': return ('there is ' + one if yes else 'there is no ' + n) + w
+            op, m = q; return ('there %s %s %d %s%s' if yes else 'it is not so that there %s %s %d %s%s') % ('is' if m == 1 else 'are', {'=': 'exactly', '<=': 'at most', '>=': 'at least', '>': 'more than', '<': 'fewer than'}[op], m, n if m == 1 else plural(kind) + n[len(kind):], w)
         a = lambda i: self.t(f[i]); be = 'is ' if yes else 'is not '
         if k == '=': return a(1) + ' ' + be + a(2)
         if k == 'fills':
             kind = self.bound.get(f[2][1]) if f[2][0] == 'v' else None
-            v = next((v for v in self.w.verbs.values() if self.event(v.kind) == kind), None)
+            v = self.w.verb_of.get(kind)
             if v and v.subject == f[1] != 'by' and f[3][0] in ('v', 'name'): return '%s %s%s%s' % (self.t(f[2]), be, a(3), "'s")
-            r = 'by' if f[1] == 'by' or v and v.subject == f[1] else f[1]
+            r = 'by' if v and v.subject == f[1] else f[1]
             if v is None: return '%s %s%s' % (self.names[f[2][1]] and 'its ' + f[1], be, a(3))
             return '%s %s%s %s' % (self.t(f[2]), be, r, a(3))
-        if k == 'isa': return a(1) + ' ' + be + self.w.an(f[2])
+        if k == 'isa': return a(1) + ' ' + be + an(f[2])
         if k in ('fixed', 'holds'): return self.fact(f[1], a(2), f[3] and a(3), yes) + ('' if k == 'fixed' else ' ' + self.moment(f[4]))
         if k == 'inside': return 'it is %sin %s' % (no, self.per(f[2]))
-        if k in ('during', 'overlap'): return '%s %s%s %s' % (a(1), be, 'during' if yes or k == 'during' else 'during', a(2))
+        if k in ('during', 'overlap'): return '%s %sduring %s' % (a(1), be, a(2))
         if k in ('after', 'before'): return '%s %s%s %s' % (a(1), be, k, a(2))
         if k == 'window':
             lo, hi, way = f[3:]
@@ -72,4 +74,3 @@ class Say:
         if k == 'apart': return '%s and %s are %sat least %s apart' % (a(1), a(2), no, self.d(f[3]))
         if k == 'open': return '(open: %s)' % f[1]
         raise ValueError(f)
-from .words import plural as plural_

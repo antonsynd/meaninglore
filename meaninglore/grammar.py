@@ -21,58 +21,47 @@ rule('D', "D 's Role", lambda d, r: ('of', r, d)); rule('D', "D 's Noun.sg", lam
 rule('D', 'Its Role', lambda i, r: ('of', r, i)); rule('D', 'Its Noun.sg', lambda i, n: ('of', n[0], i))
 ONES = {'every': ('everyone', 'everybody'), 'a': ('someone', 'somebody'), 'any': ('anyone', 'anybody'), 'no': ('nobody',)}      # said of the kind 'person'
 rule('CMP', 'exactly', lambda: '='); rule('CMP', 'at least', lambda: '>='); rule('CMP', 'at most', lambda: '<='); rule('CMP', 'more than', lambda: '>'); rule('CMP', 'fewer than', lambda: '<')
+def det(q, mark=()): return lambda n: ('np', q, n, *mark)
+def counted(mark=()): return lambda c, k, n: ('np', (c, k), n, *(() if c == '>' else mark))
 for t in TENSE:
+    N = '%s N.%s.mix.' + t
     for p in POL:
-        P = '%s.%s' % (p, t); inner = 'mix'; I = '%s.%s' % (inner, t)
-        for u in FIN:
-            rule('NP.%s.%s' % (u, P), 'QP.%s.%s' % (u, P))
+        P = '%s.%s' % (p, t)
+        # Refused wordings are still readings, marked with why: "must not log any request during a maintenance" mustn't quietly become "[any request during a maintenance]"
+        no = ('neg',) if p == 'neg' else (); any_ = ('pos',) if p == 'pos' else ()
         rule('NP.sg.' + P, 'D')
-        a, b = ('sg', 'pl') if p == 'pos' else ('sg', 'sg')
-        if p != 'neg':
-            rule('NP.sg.' + P, 'every N.sg.' + I, lambda n: ('np', 'every', n))
-            for art in ('a', 'an'): rule('NP.sg.' + P, art + ' N.sg.' + I, lambda n: ('np', 'a', n))
-            rule('NP.sg.' + P, 'no N.sg.' + I, lambda n: ('np', 'no', n))
-            rule('NP.sg.' + P, 'CMP One N.sg.' + I, lambda c, k, n: ('np', (c, k), n)); rule('NP.pl.' + P, 'CMP Many N.pl.' + I, lambda c, k, n: ('np', (c, k), n))
-            for w in ('NP.sg.', 'NP.pl.'):
-                rule('NP.pl.' + P, 'NP.sg.%s and %s%s' % (P, w, P), lambda x, y: ('both', x, y))
-                rule(w + P, 'NP.sg.%s or %s%s' % (P, w, P), lambda x, y: ('either', x, y))
-        else:
-            rule('NP.sg.' + P, 'NP.sg.%s or NP.sg.%s' % (P, P), lambda x, y: ('either', x, y)); rule('NP.pl.' + P, 'NP.sg.%s and NP.sg.%s' % (P, P), lambda x, y: ('both', x, y))
-        # Refused wordings are still readings: "must not log any request during a maintenance" mustn't quietly become "[any request during a maintenance]"
-        if p == 'neg':
-            for w, q in (('every', 'every'), ('a', 'a'), ('an', 'a'), ('no', 'no')): rule('NP.sg.' + P, w + ' N.sg.' + I, lambda n, q=q: ('np', q, n, 'neg'))
-            rule('NP.sg.' + P, 'CMP One N.sg.' + I, lambda c, k, n: ('np', (c, k), n, 'neg')); rule('NP.pl.' + P, 'CMP Many N.pl.' + I, lambda c, k, n: ('np', (c, k), n, 'neg') if c != '>' else ('np', (c, k), n))
-        if p == 'pos': rule('NP.sg.' + P, 'any N.sg.' + I, lambda n: ('np', 'any', n, 'pos')); rule('NP.pl.' + P, 'any N.pl.' + I, lambda n: ('np', 'any', n, 'pos'))
-        if p != 'pos':
-            rule('NP.sg.' + P, 'any N.sg.' + I, lambda n: ('np', 'any', n)); rule('NP.pl.' + P, 'any N.pl.' + I, lambda n: ('np', 'any', n))
+        for w, q in (('every', 'every'), ('a', 'a'), ('an', 'a'), ('no', 'no')): rule('NP.sg.' + P, N % (w, 'sg'), det(q, no))
+        rule('NP.sg.' + P, N % ('CMP One', 'sg'), counted(no)); rule('NP.pl.' + P, N % ('CMP Many', 'pl'), counted(no))
+        for u in FIN: rule('NP.%s.%s' % (u, P), N % ('any', u), det('any', any_))
+        for u in ('sg',) if p == 'neg' else FIN:
+            rule('NP.pl.' + P, 'NP.sg.%s and NP.%s.%s' % (P, u, P), lambda x, y: ('both', x, y)); rule('NP.%s.%s' % (u, P), 'NP.sg.%s or NP.%s.%s' % (P, u, P), lambda x, y: ('either', x, y))
         for u in FIN: rule('OB.' + P, 'NP.%s.%s' % (u, P))
-        for q in (('every', 'a', 'no') if p == 'pos' else ('any',) if p == 'neg' else tuple(ONES)): rule('NP.sg.' + P, 'ONE.%s.%s' % (q, t), lambda n, q=q: ('np', q, n))
+        for q in {'pos': ('every', 'a', 'no'), 'neg': ('any',), 'mix': tuple(ONES)}[p]: rule('NP.sg.' + P, 'ONE.%s.%s' % (q, t), det(q))
 
 # ---------------- descriptions: "request that arrives during a maintenance", "key in the box", "answer by the server"
 for t in TENSE:
-    for p in ('mix',):      # inside a description both 'a' and 'any' are fine: "every request that arrives during any maintenance"
-        P = '%s.%s' % (p, t)
-        for u in FIN:
-            N = 'N.%s.%s' % (u, P)
-            rule(N, 'Noun.' + u, lambda n: ('n', n[0], (), None, n[1])); rule(N, 'Noun.%s Label' % u, lambda n, l: ('n', n[0], (), l, n[1]))
-            rule(N, 'Fadj ' + N, lambda a, n: mod(n, ('is', a, True))); rule(N, 'Adj ' + N, lambda a, n: mod(n, ('is', a, False)))
-            rule(N, '%s RC.%s.%s' % (N, u, P), mod); rule(N, '%s TP.%s' % (N, P), lambda n, x: mod(n, ('tp', x)))
-            for prep in ('Prep', 'Of', 'By'): rule(N, '%s %s OB.%s' % (N, prep, P), lambda n, r, o: mod(n, ('pp', r, o)))
-            for prep in ('Of', 'By', 'Prep'): rule(N, '%s %s the same Noun.sg' % (N, prep), lambda n, r, m: mod(n, ('same', r, m[0])))
-            for art in ('a', 'an'): rule(N, '%s without %s N.sg.%s' % (N, art, P), lambda n, m: mod(n, ('without', ('np', 'any', m))))
-            for w in ('that', 'who'):
-                rule('RC.%s.%s' % (u, P), '%s VP.%s.%s' % (w, u, P), lambda v, w=w: ('rel', v, w))
-                rule('RC.%s.%s' % (u, P), '%s NOT.%s.%s' % (w, u, t), lambda v, w=w: ('rel', v, w))
-            for v in FIN:
-                rule('RC.%s.%s' % (u, P), 'that NP.%s.%s GAP.%s.%s' % (v, P, v, P), lambda s, v: ('relobj', s, v))
-                rule('RC.%s.%s' % (u, P), 'that NP.%s.%s %s not GAP.do.neg.%s' % (v, P, DO[t][v], t), lambda s, v: ('relobj', s, ('not', v)))
-            rule('RC.%s.%s' % (u, P), 'such that NP.sg.%s VP.%s.%s' % (P, u, P), lambda s, v: ('suchthat', s, v))
+    P = 'mix.' + t
+    for u in FIN:
+        N = 'N.%s.%s' % (u, P)
+        rule(N, 'Noun.' + u, lambda n: ('n', n[0], (), None, n[1])); rule(N, 'Noun.%s Label' % u, lambda n, l: ('n', n[0], (), l, n[1]))
+        rule(N, 'Adj ' + N, lambda a, n: mod(n, ('is', a)))
+        rule(N, '%s RC.%s.%s' % (N, u, P), mod); rule(N, '%s TP.%s' % (N, P), lambda n, x: mod(n, ('tp', x)))
+        for prep in ('Prep', 'Of', 'By'): rule(N, '%s %s OB.%s' % (N, prep, P), lambda n, r, o: mod(n, ('pp', r, o)))
+        for prep in ('Prep', 'Of', 'By'): rule(N, '%s %s the same Noun.sg' % (N, prep), lambda n, r, m: mod(n, ('same', r, m[0])))
+        for art in ('a', 'an'): rule(N, '%s without %s N.sg.%s' % (N, art, P), lambda n, m: mod(n, ('without', ('np', 'any', m))))
+        for w in ('that', 'who'):
+            rule('RC.%s.%s' % (u, P), '%s VP.%s.%s' % (w, u, P), lambda v, w=w: ('rel', v, w))
+            rule('RC.%s.%s' % (u, P), '%s NOT.%s.%s' % (w, u, t), lambda v, w=w: ('rel', v, w))
+        for v in FIN:
+            rule('RC.%s.%s' % (u, P), 'that NP.%s.%s GAP.%s.%s' % (v, P, v, P), lambda s, v: ('relobj', s, v))
+            rule('RC.%s.%s' % (u, P), 'that NP.%s.%s %s not GAP.do.neg.%s' % (v, P, DO[t][v], t), lambda s, v: ('relobj', s, ('not', v)))
+        rule('RC.%s.%s' % (u, P), 'such that NP.sg.%s VP.%s.%s' % (P, u, P), lambda s, v: ('suchthat', s, v))
 
 for t in TENSE:
     for q in ONES:
         N = 'ONE.%s.%s' % (q, t); rule(N, 'One.' + q, lambda i: ('n', 'person', (), None, i))
         rule(N, '%s RC.sg.mix.%s' % (N, t), mod); rule(N, '%s TP.mix.%s' % (N, t), lambda n, x: mod(n, ('tp', x)))
-        for prep in ('Prep',): rule(N, '%s %s OB.mix.%s' % (N, prep, t), lambda n, r, o: mod(n, ('pp', r, o)))
+        rule(N, '%s Prep OB.mix.%s' % (N, t), lambda n, r, o: mod(n, ('pp', r, o)))
 
 for u in FIN: rule('RC.%s.mix.now' % u, 'RC.%s.mix.past' % u)       # "every request that failed must be logged"
 
@@ -102,7 +91,7 @@ for t in TENSE:
 # ---------------- what happens or holds
 #   ('event', verb, object) ('passive', verb, doer) ('state', pred, object, fixed) ('statepsv', pred, holder) ('occurs', time)
 #   and around those: ('tp', vp, time) ('count', vp, c) ('frame', vp, c, time) ('total', vp, c, time) ('each', vp, noun, time) ('pp', vp, prep, thing)
-#   ('adv', word, vp) ('and'/'or', vp, vp) ('not', vp)
+#   ('adv', vp, word) ('and'/'or', vp, vp) ('not', vp)
 for art in ('once', 'twice'): rule('CNT', 'CMP ' + art, lambda c, k={'once': 1, 'twice': 2}[art]: (c, k))
 rule('CNT', 'CMP One time', lambda c, k: (c, k)); rule('CNT', 'CMP Many times', lambda c, k: (c, k))
 rule('ADV', 'already', lambda: 'already'); rule('ADV', 'then', lambda: 'then'); rule('ADV', 'always', lambda: 'always')
@@ -111,30 +100,27 @@ for t in TENSE:
         P = '%s.%s' % (p, t); OB = 'OB.' + P; TP = 'TP.' + P
         PR = 'PR.' + P
         for op in ('and', 'or'): rule('BOTH.' + P, 'VP.pr.%s %s VP.pr.%s' % (P, op, P), lambda x, y, op=op: (op, x, y))
-        rule(PR, 'Adj', lambda a: ('state', a, None, False)); rule(PR, 'Fadj', lambda a: ('state', a, None, True)); rule(PR, 'Sprep ' + OB, lambda s, o: ('state', s, o, False))
-        for art in ('a', 'an'): rule(PR, art + ' Noun.sg', lambda n: ('state', ('isa', n[0]), None, True))
-        rule(PR, 'Vt.pp', lambda v: ('passive', v, None)); rule(PR, 'Vt.pp by ' + OB, lambda v, o: ('passive', v, o))
+        rule(PR, 'Adj', lambda a: ('state', a, None)); rule(PR, 'Sprep ' + OB, lambda s, o: ('state', s, o))
+        for art in ('a', 'an'): rule(PR, art + ' Noun.sg', lambda n: ('state', ('isa', n[0]), None))
+        rule(PR, 'Vt.bare', lambda v: ('passive', v, None)); rule(PR, 'Vt.pp by ' + OB, lambda v, o: ('passive', v, o))
         for op in ('and', 'or'): rule(PR, 'Vt.pp %s Vt.pp by %s' % (op, OB), lambda v, w, o, op=op: ('shared', op, ('passive', v, 'gap'), ('passive', w, 'gap'), o))
         rule(PR, 'Vs.pp by ' + OB, lambda v, o: ('statepsv', v, o)); rule(PR, TP, lambda x: ('occurs', x, 'be'))
-        for f in FORMS:
+        for f in FORMS if t == 'now' else FORMS[1:]:       # only 'must' and 'may' take the base form
             V = 'VP.%s.%s' % (f, P); G = 'GAP.%s.%s' % (f, P); c = verb_class(f, t)
             if f != 'pr':
-                for S, obj in ((V, OB), (G, None)):
-                    if obj:
-                        rule(S, 'Vt.%s %s' % (c, obj), lambda v, o: ('event', v, o)); rule(S, 'Vi.' + c, lambda v: ('event', v, None))
-                        for op in ('and', 'or'): rule(S, 'Vt.%s %s Vt.%s %s' % (c, op, c, obj), lambda v, w, o, op=op: ('shared', op, ('event', v, 'gap'), ('event', w, 'gap'), o))
-                        rule(S, 'Vs.%s %s' % (c, obj), lambda v, o: ('state', v, o, None)); rule(S, 'ADV Vs.%s %s' % (c, obj), lambda a, v, o: ('adv', a, ('state', v, o, None)))
-                        rule(S, 'Vb.%s that BELIEF' % c, lambda v, b: ('state', v, b, False)); rule(S, 'ADV Vb.%s that BELIEF' % c, lambda a, v, b: ('adv', a, ('state', v, b, False)))
-                        rule(S, 'Occur.%s %s' % (c, TP), lambda w, x: ('occurs', x, w))
-                    else:
-                        rule(S, 'Vt.' + c, lambda v: ('event', v, 'gap')); rule(S, 'Vs.' + c, lambda v: ('state', v, 'gap', None)); rule(S, 'ADV Vs.' + c, lambda a, v: ('adv', a, ('state', v, 'gap', None)))
-                        for prep in ('Prep',): rule(S, '%s %s' % (V, prep), lambda v, r: ('pp', v, r, 'gap'))
+                rule(V, 'Vt.%s %s' % (c, OB), lambda v, o: ('event', v, o)); rule(V, 'Vi.' + c, lambda v: ('event', v, None))
+                for op in ('and', 'or'): rule(V, 'Vt.%s %s Vt.%s %s' % (c, op, c, OB), lambda v, w, o, op=op: ('shared', op, ('event', v, 'gap'), ('event', w, 'gap'), o))
+                rule(V, 'Vs.%s %s' % (c, OB), lambda v, o: ('state', v, o)); rule(V, 'ADV Vs.%s %s' % (c, OB), lambda a, v, o: ('adv', ('state', v, o), a))
+                rule(V, 'Vb.%s that BELIEF' % c, lambda v, b: ('state', v, b)); rule(V, 'ADV Vb.%s that BELIEF' % c, lambda a, v, b: ('adv', ('state', v, b), a))
+                rule(V, 'Occur.%s %s' % (c, TP), lambda w, x: ('occurs', x, w))
+                rule(G, 'Vt.' + c, lambda v: ('event', v, 'gap')); rule(G, 'Vs.' + c, lambda v: ('state', v, 'gap')); rule(G, 'ADV Vs.' + c, lambda a, v: ('adv', ('state', v, 'gap'), a))
+                rule(G, V + ' Prep', lambda v, r: ('pp', v, r, 'gap'))
             be = 'be' if f == 'base' else BE[t].get(f, '') if f in FIN else '' if f == 'pr' else None
             if be is not None:
-                rule(V, ('%s %s' % (be, PR)).strip()); rule(V, ('%s ADV %s' % (be, PR)).strip(), lambda a, v: ('adv', a, v))
+                rule(V, ('%s %s' % (be, PR)).strip()); rule(V, ('%s ADV %s' % (be, PR)).strip(), lambda a, v: ('adv', v, a))
                 if f != 'pr':       # "must be answered or logged"
                     rule(V, '%s BOTH.%s' % (be, P))
-                if f == 'base': rule(V, 'ADV be ' + PR, lambda a, v: ('adv', a, v))
+                if f == 'base': rule(V, 'ADV be ' + PR, lambda a, v: ('adv', v, a))
             for S in (V, G):
                 rule(S, '%s %s' % (S, TP), lambda v, x: ('tp', v, x)); rule(S, S + ' CNT', lambda v, k: ('count', v, k)); rule(S, '%s FRAME.%s' % (S, P), lambda v, k: ('frame', v, *k))
                 rule(S, '%s %s CNT' % (S, TP), lambda v, x, k: ('total', v, k, x))
@@ -147,15 +133,14 @@ for t in TENSE:
     for u in FIN:
         rule('NOT.%s.%s' % (u, t), '%s not VP.do.neg.%s' % (DO[t][u], t), lambda v: ('not', v)); rule('NOT.%s.%s' % (u, t), '%s not VP.pr.neg.%s' % (BE[t][u], t), lambda v: ('not', v))
 # what someone believes: one plain fact, with nothing quantified in it
-for w, yes in (('', True), ('not', False)):
-    neg = lambda x, y=yes: ('that', *x, y)
-    rule('BELIEF', 'D is %s Adj' % w, lambda d, a, n=neg: n((d, a, None, False))); rule('BELIEF', 'D is %s Fadj' % w, lambda d, a, n=neg: n((d, a, None, True)))
-    rule('BELIEF', 'D is %s Sprep D' % w, lambda d, a, o, n=neg: n((d, a, o, False)))
-rule('BELIEF', 'D Vs.s D', lambda d, v, o: ('that', d, v, o, None, True)); rule('BELIEF', 'D does not Vs.base D', lambda d, v, o: ('that', d, v, o, None, False))
-rule('BELIEF', 'D Vb.s that BELIEF', lambda d, v, b: ('that', d, v, b, False, True)); rule('BELIEF', 'D does not Vb.base that BELIEF', lambda d, v, b: ('that', d, v, b, False, False))
+for S, D, tag in (('BELIEF', 'D', ('that',)), ('FACT', 'WHO', ())):         # FACT: the same, as a line of a story or the word list
+    for no, does, c, yes in (('', '', 's', True), ('not ', 'does not ', 'base', False)):
+        end = lambda x, p, y=None, tag=tag, yes=yes: (*tag, x, p, y, yes)
+        rule(S, '%s is %sAdj' % (D, no), end); rule(S, '%s is %sSprep %s' % (D, no, D), end)
+        rule(S, '%s %sVs.%s %s' % (D, does, c, D), end); rule(S, '%s %sVb.%s that BELIEF' % (D, does, c), end)
 
 # ---------------- rules: what must be so
-rule('CLAIM', 'BODY.now .', lambda b: ('claim', b)); rule('CLAIM', 'BODY.past .', lambda b: ('claim', b))
+for t in TENSE: rule('CLAIM', 'BODY.%s .' % t)
 rule('BODY.now', 'RULE'); rule('BODY.past', 'REPORT.past'); rule('BODY.now', 'REPORT.now', lambda s: ('present', s))
 for S in ('RULE', 'REPORT.past', 'REPORT.now'):
     t = 'past' if S.endswith('past') else 'now'; P = 'pos.' + t; Q = ('mix' if S == 'RULE' else 'pos') + '.' + t
@@ -169,8 +154,7 @@ for S in ('RULE', 'REPORT.past', 'REPORT.now'):
         rule('FRONT.' + t, 'if NP.%s.%s NOT.%s.%s' % (u, P, u, t), lambda n, v: ('if', n, v)); rule('FRONT.' + t, 'while NP.%s.%s VP.%s.%s' % (u, P, u, P), lambda n, v: ('while', n, v))
         rule('FRONT.' + t, 'while NP.%s.%s NOT.%s.%s' % (u, P, u, t), lambda n, v: ('while', n, v))
     rule('FRONT.' + t, 'TP.' + Q, lambda x: ('tp', x)); rule('FRONT.' + t, 'at every moment', lambda: ('moment',)); rule('FRONT.' + t, 'at any moment', lambda: ('moment',))
-    for n in ('sg',):
-        for w in ('start', 'end'): rule('FRONT.' + t, 'when %s %s' % ('NP.sg.' + P, {'now': w + 's', 'past': w + 'ed'}[t]), lambda n, w=w: ('edge', w, n))
+    for w in ('start', 'end'): rule('FRONT.' + t, 'when %s %s' % ('NP.sg.' + P, {'now': w + 's', 'past': w + 'ed'}[t]), lambda n, w=w: ('edge', w, n))
     rule('FRONT.' + t, 'for every N.sg.mix.' + t, lambda n: ('for', n))
 for u in FIN:
     rule('S.RULE', 'NP.%s.pos.now must VP.base.pos.now' % u, lambda s, v: ('must', s, v, False)); rule('S.RULE', 'NP.%s.pos.now must each VP.base.pos.now' % u, lambda s, v: ('must', s, v, True))
@@ -192,7 +176,7 @@ for t in TENSE:
         if t == 'past': rule(S, 'there %s not OB.neg.past' % BE[t][u], lambda n: ('not', ('there', n)))
 
 # ---------------- questions
-rule('QUESTION', 'Q ?', lambda q: ('question', q))
+rule('QUESTION', 'Q ?')
 for t in TENSE:
     P = 'mix.' + t
     for u in FIN:
@@ -210,9 +194,5 @@ for t in TENSE:
 rule('LINE', 'D Vt.s D PPS', lambda s, v, o, x: ('happens', s, v, o, x)); rule('LINE', 'D Vi.s PPS', lambda s, v, x: ('happens', s, v, None, x))
 rule('LINE', 'D Vt.s D', lambda s, v, o: ('happens', s, v, o, ())); rule('LINE', 'D Vi.s', lambda s, v: ('happens', s, v, None, ()))
 rule('PPS', 'Prep D', lambda p, d: ((p, d),)); rule('PPS', 'PPS Prep D', lambda x, p, d: x + ((p, d),)); rule('LINE', 'FACT', lambda f: ('fact', f))
-for w, yes in (('', True), ('not', False)):
-    rule('FACT', 'WHO is %s Adj' % w, lambda d, a, y=yes: (d, a, None, False, y)); rule('FACT', 'WHO is %s Fadj' % w, lambda d, a, y=yes: (d, a, None, True, y)); rule('FACT', 'WHO is %s Sprep WHO' % w, lambda d, a, o, y=yes: (d, a, o, False, y))
-rule('FACT', 'WHO Vs.s WHO', lambda d, v, o: (d, v, o, None, True)); rule('FACT', 'WHO does not Vs.base WHO', lambda d, v, o: (d, v, o, None, False))
-rule('FACT', 'WHO Vb.s that BELIEF', lambda d, v, b: (d, v, b, False, True)); rule('FACT', 'WHO does not Vb.base that BELIEF', lambda d, v, b: (d, v, b, False, False))
 rule('WHO', 'D'); rule('WHO', 'the Role', lambda r: ('ref', r, 0))
 for q in ('every', 'any', 'no'): rule('WHO', q + ' Noun.sg', lambda n, q=q: (q, n[0]))
