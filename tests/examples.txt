@@ -16,7 +16,7 @@ step 6, the admin unlocks the wallet
   contradiction: 'unlock' needs "the wallet is locked", which stopped at step 4, the admin unlocks the wallet
 (exit 1)
 
-$ python3 -m meaninglore check examples/service.txt --log examples/service.log
+$ python3 -m meaninglore check examples/service.txt --log examples/service.jsonl
 line 26 is refused: The server must log every request that has a token during a maintenance.
   it has 2 readings:
     The server must log every [request that has a token during a maintenance].
@@ -54,7 +54,7 @@ line 26 is refused: The server must log every request that has a token during a 
 
 (exit 1)
 
-$ python3 -m meaninglore ask examples/service.txt 'Which requests were answered during a maintenance?' --log examples/service.log
+$ python3 -m meaninglore ask examples/service.txt 'Which requests were answered during a maintenance?' --log examples/service.jsonl
 r2
 (exit 0)
 

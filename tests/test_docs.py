@@ -19,7 +19,7 @@ for s in ss:
         except Refused as e: why.append(str(e))
     else: wrong(s, *why)
 os.chdir(ROOT); out = ''
-RUNS = [['check', 'examples/riddle.txt'], ['check', 'examples/account.txt'], ['check', 'examples/service.txt', '--log', 'examples/service.log'], ['read', 'examples/service.txt'], ['ask', 'examples/service.txt', 'Which requests were answered during a maintenance?', '--log', 'examples/service.log'], ['read', 'examples/service.txt', 'The server must log requests.']]
+RUNS = [['check', 'examples/riddle.txt'], ['check', 'examples/account.txt'], ['check', 'examples/service.txt', '--log', 'examples/service.jsonl'], ['read', 'examples/service.txt'], ['ask', 'examples/service.txt', 'Which requests were answered during a maintenance?', '--log', 'examples/service.jsonl'], ['read', 'examples/service.txt', 'The server must log requests.']]
 for r in RUNS:
     f = io.StringIO()
     with contextlib.redirect_stdout(f): code = main(r)

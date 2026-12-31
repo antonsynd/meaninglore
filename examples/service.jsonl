@@ -1,0 +1,10 @@
+{"event": "request", "id": "r1", "t": 0, "sender": "ann"}
+{"event": "answer", "t": 120, "by": "the server", "of": "r1"}
+{"event": "request", "id": "r2", "t": 1000, "sender": "bob"}
+{"event": "maintenance", "t": 900, "end": 1100}
+{"event": "answer", "t": 1050, "by": "the server", "of": "r2"}
+{"event": "failure", "t": 1060, "of": "r2"}
+{"event": "request", "id": "r3", "t": 2000, "sender": "ann"}
+{"event": "answer", "t": 2300, "by": "the server", "of": "r3"}
+{"event": "retry", "t": 9000, "by": "bob", "of": "r2"}
+{"fact": "has", "of": ["r2", "t1"]}

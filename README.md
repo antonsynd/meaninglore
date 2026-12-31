@@ -21,7 +21,7 @@ Python 3 is enough (tried on 3.13), except for `clash`, which needs `pip install
 
 ```
 python3 -m meaninglore check examples/riddle.txt                              # who knows what, scene by scene
-python3 -m meaninglore check examples/service.txt --log examples/service.log  # rules against a log
+python3 -m meaninglore check examples/service.txt --log examples/service.jsonl  # rules against a log
 python3 -m meaninglore read examples/service.txt                              # say back what each rule means
 python3 -m meaninglore clash examples/service.txt --for "the server"          # can the server always keep the rules?
 ```
