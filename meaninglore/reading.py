@@ -14,7 +14,7 @@ NUMBERS = dict(zip('one two three four five six seven eight nine ten eleven twel
 ORD = {**{w: i for i, w in enumerate('first second third fourth fifth sixth seventh eighth ninth tenth'.split(), 1)}, 'last': -1}
 INDEX = {}
 for _i, (_l, _r, _f) in enumerate(ALL): INDEX.setdefault(_l, []).append(_i)
-CLASSES = {'Noun.sg', 'Noun.pl', 'Name', 'Role', 'Prep', 'Sprep', 'Adj', 'Unit', 'Label', 'It', 'Its', 'Num', 'One', 'Many', 'Dec', 'Frac', 'Ord', 'Amt', 'AU', 'More', 'Date', 'Of', 'By', 'Which', 'One.every', 'One.a', 'One.any', 'One.no', 'Vt.bare'} | {a + b for a in ('Vt.', 'Vi.', 'Vs.', 'Vb.', 'Vm.', 'Last.', 'Occur.') for b in ('base', 's', 'past', 'pp')}
+CLASSES = {'Noun.sg', 'Noun.pl', 'Name', 'Role', 'Prep', 'Sprep', 'Adj', 'Unit', 'Label', 'It', 'Its', 'Num', 'One', 'Many', 'Dec', 'Frac', 'Ord', 'Amt', 'AU', 'More', 'Date', 'Of', 'By', 'Which', 'One.every', 'One.a', 'One.any', 'One.no', 'Vt.bare'} | {a + b for a in ('Vt.', 'Vi.', 'Vs.', 'Vk.', 'Vb.', 'Vm.', 'Last.', 'Occur.') for b in ('base', 's', 'past', 'pp')}
 CLOSED = ('Label', 'It', 'Its', 'Num', 'One', 'Many', 'Dec', 'Frac', 'Ord', 'Date', 'One.every', 'One.a', 'One.any', 'One.no')       # classes that word() knows without the word list
 KNOWN = {w for _, r, _ in ALL for w in r if w.islower()} | {'it', 'its'} | set(NUMBERS) | set(ORD) | {w for ws in ONES.values() for w in ws}      # words that are in every document
 BEGINS = {}             # word, class or symbol -> the symbols that can begin with it
@@ -173,9 +173,11 @@ def hint(words, text, far):          # far: how many words could be read
 def explain(words, text, start):
     """Why nothing could be read: a hint, or how far it got"""
     for i, t in enumerate(text):        # would 'any' for 'a', or the other way round, be a sentence?
-        for x in ({'a': ('any',), 'an': ('any',), 'any': ('a', 'every'), 'some': ('a', 'any'), 'less': ('fewer',), 'fewer': ('less',)}.get(t.lower(), ())):
+        for x in ({'a': ('any',), 'an': ('any',), 'any': ('a', 'every'), 'some': ('a', 'any'), 'less': ('fewer',), 'fewer': ('less',), 'someone': ('anyone',), 'somebody': ('anybody',), 'anyone': ('everyone', 'someone'), 'anybody': ('everybody', 'somebody')}.get(t.lower(), ())):
             new = [*text[:i], x, *text[i + 1:]]
             if Chart(words, new).trees(start):
+                if x[:3] == 'any' != x: return "after 'not', 'no' or 'never', say '%s', not '%s': 'not ... %s' can mean none, or not one of them" % (x, t.lower(), t.lower())
+                if t.lower()[:3] == 'any' != t.lower(): return "'%s' goes with 'not', 'no', 'only' or a description. Here say '%s' or '%s'" % (t.lower(), t.lower().replace('any', 'every'), t.lower().replace('any', 'some'))
                 noun = text[i + 1]
                 if t.lower() == 'some': return told('some')
                 if x == 'fewer': return "for things that are counted, say 'fewer than'"

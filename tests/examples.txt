@@ -42,6 +42,45 @@ Who knows who opened the vault now? Ana, the baker, the thief
 Which openings does Ana know now? the opening in scene 1, the opening in scene 5
 (exit 1)
 
+$ python3 -m meaninglore check examples/roof.txt
+if 'the cellar' or 'the front door' is picked:
+  scene 5, Ana accuses the thief
+    broken: rule 1 is broken for the accusation in scene 5: When Ana accuses the thief, Ana must already know that the thief opened the vault.
+if 'the roof' is picked and this is skipped: scene 3, Ana sees the opening
+  scene 5, Ana accuses the thief
+    broken: rule 1 is broken for the accusation in scene 5: When Ana accuses the thief, Ana must already know that the thief opened the vault.
+the answers are for the story with nothing skipped:
+Who knows who opened the vault now?
+  if 'the roof' is picked: Ana, the thief
+  if 'the cellar' is picked: the baker, the thief
+  if 'the front door' is picked: nobody
+Who accused the thief? Ana
+(exit 1)
+
+$ python3 -m meaninglore check examples/market.txt
+if 'the sword' is picked:
+  scene 2, Ana pays the smith with a worth of 5 coins
+    broken: rule 2 is broken: The smith must never be more than 8 coins richer than Ana. (the purse of the smith is 11 coins, and the purse of Ana is 1 coin)
+  scene 5, Ana pays the guide with a worth of 3 coins
+    broken: rule 2 is broken: The smith must never be more than 8 coins richer than Ana. (the purse of the smith is 11 coins, and the purse of Ana is 2 coins)
+if 'the sword' is picked and this is skipped: 'the day at the forge'
+  scene 4, Ana enters the harbour
+    broken: rule 1 is broken for the entry in scene 4: When Ana enters the harbour, Ana must already have a purse of at least 3 coins. (the purse of Ana is 1 coin)
+  scene 5, Ana pays the guide with a worth of 3 coins
+    contradiction: this brings the purse of Ana to -2 coins, and it can't be below 0
+the answers are for the story with nothing skipped:
+What is the purse of Ana now?
+  if 'the sword' is picked: 2 coins
+  if 'the map' is picked: 1 coin
+Who was richer than Ana at the end of scene 2? the smith, the guide
+(exit 1)
+
+$ python3 -m meaninglore ask examples/roof.txt 'Who knows who opened the vault now?'
+if 'the roof' is picked: Ana, the thief
+if 'the cellar' is picked: the baker, the thief
+if 'the front door' is picked: nobody
+(exit 0)
+
 $ python3 -m meaninglore check examples/account.txt
 step 3, the customer opens the wallet
   contradiction: rule 1 needs "the wallet is not locked", which stopped at step 2, the admin locks the wallet

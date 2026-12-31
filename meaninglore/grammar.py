@@ -70,6 +70,9 @@ for t in TENSE:
 for w, o in (('exactly', '='), ('at least', '>='), ('at most', '<='), ('more than', '>'), ('less than', '<')): rule('CMPA', w, lambda o=o: o)
 rule('VALUE', 'Dec AU', lambda n, u: ('num', n * u[1], u[0])); rule('VALUE', 'Dec', lambda n: ('num', n, None))
 def than(name, op, n): return ('measure', name, op, n if n[0] in ('num', 'amt', 'agg') else ('amt', name, n))
+def by(o, d, op, n):            # "at least 5 cm taller than Ana": >= her height and 5 cm. o: None if it says neither 'exactly' nor 'at least'
+    return ({'=': '=', '>=': '<=', '>': '<'}.get(o, o) if op == '<' else o or '=', ('plus', n, (d[0], -d[1] if op == '<' else d[1], d[2]), 'low' if d[1] <= 0 else None if o in ('=', '>', '>=') else 'bare' if o is None else 'most'))
+def farther(name, o, d, op, n): m = than(name, op, n); o, y = by(o, d, op, m[3]); return ('measure', name, o, y)
 for t in TENSE:
     for p in POL:
         P = '%s.%s' % (p, t); NP = 'NP.sg.' + P; A = 'AMT.' + P
@@ -78,6 +81,7 @@ for t in TENSE:
             for all_ in ('', 'all '): rule(A, 'the %s Amt of %sN.pl.mix.%s' % (f, all_, t), lambda a, n, f=f, p=p: ('agg', f, a, n, p))
         rule('RHS.' + P, 'VALUE'); rule('RHS.' + P, A)
         rule('QTY.' + P, 'RHS.' + P, lambda r: ('=', r)); rule('QTY.' + P, 'CMPA RHS.' + P, lambda o, r: (o, r))          # "5 MB" alone is exactly 5 MB
+        for w, op in (('more', '>'), ('less', '<')): rule('QTY.' + P, 'CMPA VALUE %s than %s' % (w, A), lambda o, d, n, op=op: by(o, d, op, n)); rule('QTY.' + P, 'VALUE %s than %s' % (w, A), lambda d, n, op=op: by(None, d, op, n))
         for art in ('a', 'an'): rule('SIZE.' + P, art + ' Amt of QTY.' + P, lambda a, q: ('measure', a, *q))
         rule('THAN.' + P, 'VALUE'); rule('THAN.' + P, NP)
     for N in ('N.sg.mix.' + t, 'N.pl.mix.' + t, *['ONE.%s.%s' % (q, t) for q in ONES]): rule(N, '%s with SIZE.mix.%s' % (N, t), lambda n, m: mod(n, ('rel', m, 'that')))
@@ -145,6 +149,7 @@ for t in TENSE:
         rule(PR, 'Adj', lambda a: ('state', a, None)); rule(PR, 'Sprep ' + OB, lambda s, o: ('state', s, o))
         for art in ('a', 'an'): rule(PR, art + ' Noun.sg', lambda n: ('state', ('isa', n[0]), None))
         rule(PR, 'QTY.' + P, lambda q: ('measure', None, *q)); rule(PR, 'More than THAN.' + P, lambda m, n: than(*m, n))
+        rule(PR, 'CMPA VALUE More than NP.sg.' + P, lambda o, d, m, n: farther(m[0], o, d, m[1], n)); rule(PR, 'VALUE More than NP.sg.' + P, lambda d, m, n: farther(m[0], None, d, m[1], n))
         rule(PR, 'D', lambda d: ('state', ('same',), d)); rule(PR, 'D or D', lambda d, e: ('state', ('same',), ('either', d, e)))         # "that is not Ana"
         rule('GAP.pr.' + P, 'Sprep', lambda s: ('state', s, 'gap')); rule('GAP.pr.' + P, 'ADV Sprep', lambda a, s: ('adv', ('state', s, 'gap'), a))
         rule(PR, 'Vt.bare', lambda v: ('passive', v, None)); rule(PR, 'Vt.pp by ' + OB, lambda v, o: ('passive', v, o))
@@ -157,10 +162,12 @@ for t in TENSE:
                 for op in ('and', 'or'): rule(V, 'Vt.%s %s Vt.%s %s' % (c, op, c, OB), lambda v, w, o, op=op: ('shared', op, ('event', v, 'gap'), ('event', w, 'gap'), o))
                 rule(V, 'Vs.%s %s' % (c, OB), lambda v, o: ('state', v, o)); rule(V, 'ADV Vs.%s %s' % (c, OB), lambda a, v, o: ('adv', ('state', v, o), a))
                 for a, adv in (('', lambda v, k: ('state', v, k)), ('ADV ', lambda a, v, k: ('adv', ('state', v, k), a))):         # "knows who opened the vault"
-                    rule(V, a + 'Vs.%s KNOWN.%s' % (c, p), adv)
+                    rule(V, a + 'Vk.%s KNOWN.%s' % (c, p), adv)
                 rule(V, 'Vb.%s that BELIEF.%s' % (c, P), lambda v, b: ('state', v, b)); rule(V, 'ADV Vb.%s that BELIEF.%s' % (c, P), lambda a, v, b: ('adv', ('state', v, b), a))
-                rule(V, 'Vm.%s QTY.%s' % (c, P), lambda a, q: ('measure', a, *q)); rule(V, '%s SIZE.%s' % (HAVE[c], P)); rule(V, 'Last.%s LONG' % c, lambda a, q: ('measure', a, *q))
-                for w, op in (('more', '>'), ('less', '<')): rule(V, 'Vm.%s %s than %s' % (c, w, 'NP.sg.' + P), lambda a, n, op=op: than(a, op, n))
+                for a, adv in (('', lambda v: v), ('ADV ', lambda a, v: ('adv', v, a))):            # "must then have a balance of 5 euros"
+                    rule(V, a + 'MEAS.%s.%s' % (c, P), adv)
+                M = 'MEAS.%s.%s' % (c, P); rule(M, 'Vm.%s QTY.%s' % (c, P), lambda a, q: ('measure', a, *q)); rule(M, '%s SIZE.%s' % (HAVE[c], P)); rule(V, 'Last.%s LONG' % c, lambda a, q: ('measure', a, *q))
+                for w, op in (('more', '>'), ('less', '<')): rule(M, 'Vm.%s %s than %s' % (c, w, 'NP.sg.' + P), lambda a, n, op=op: than(a, op, n)); rule(M, 'Vm.%s CMPA VALUE %s than NP.sg.%s' % (c, w, P), lambda a, o, d, n, op=op: farther(a, o, d, op, n)); rule(M, 'Vm.%s VALUE %s than NP.sg.%s' % (c, w, P), lambda a, d, n, op=op: farther(a, None, d, op, n))
                 rule(V, 'Occur.%s %s' % (c, TP), lambda w, x: ('occurs', x, w))
                 rule(G, 'Vt.' + c, lambda v: ('event', v, 'gap')); rule(G, 'Vs.' + c, lambda v: ('state', v, 'gap')); rule(G, 'ADV Vs.' + c, lambda a, v: ('adv', ('state', v, 'gap'), a))
                 rule(G, V + ' Prep', lambda v, r: ('pp', v, r, 'gap'))
@@ -199,6 +206,8 @@ for D, have, c in (('WHO', 'has', 's'), ('WHOS', 'have', 'base')):
     for art in ('a', 'an'): rule('FACT', '%s %s %s Amt of VALUE' % (D, have, art), given)
     rule('FACT', 'the Amt of %s is VALUE' % D, lambda a, x, n: given(x, a, n)); rule('FACT', '%s Vm.%s VALUE' % (D, c), given)
 rule('FACT', "D 's Amt is VALUE", given)
+for w in ('by', 'to'):          # what an event does: "raises the balance of the payee by the size of the payment"
+    rule('CHANGE', 'the Amt of WHO %s VALUE' % w, lambda a, x, n, w=w: (a, x, w, n)); rule('CHANGE', 'the Amt of WHO %s the Amt of WHO' % w, lambda a, x, b, y, w=w: (a, x, w, ('amt', b, y)))
 
 # ---------------- rules: what must be so
 for t in TENSE: rule('CLAIM', 'BODY.%s .' % t)
@@ -251,7 +260,8 @@ for t in TENSE:
 rule('QUESTION', 'Q ?')
 for w, t in (('is', 'now'), ('was', 'past')):
     for f in ('average', 'total'):
-        for all_ in ('', 'all '): rule('Q', 'what %s the %s Amt of %sN.pl.mix.%s' % (w, f, all_, t), lambda a, n, f=f: ('askamount', ('agg', f, a, n, 'ask')))
+        for all_ in ('', 'all '):
+            for tp in ('', ' TP.mix.' + t): rule('Q', 'what %s the %s Amt of %sN.pl.mix.%s%s' % (w, f, all_, t, tp), lambda a, n, *x, f=f: ('askamount', ('agg', f, a, n, 'ask'), *x))
 for t in TENSE:
     P = 'mix.' + t
     for u in FIN:
@@ -264,9 +274,9 @@ for t in TENSE:
         rule('Q', '%s NP.%s.%s VP.do.%s' % (DO[t][u], u, P, P), lambda s, v: ('ask', s, v)); rule('Q', '%s NP.%s.%s VP.pr.%s' % (BE[t][u], u, P, P), lambda s, v: ('ask', s, v))
         rule('Q', 'when %s NP.%s.%s VP.do.%s' % (DO[t][u], u, P, P), lambda s, v: ('askwhen', s, v)); rule('Q', 'when %s NP.%s.%s VP.pr.%s' % (BE[t][u], u, P, P), lambda s, v: ('askwhen', s, v))
     for n in TENSE:             # "what is the size of the first request that failed?"
-        NP = 'NP.sg.pos.' + n; rule('Q', 'what %s the Amt of %s' % (BE[t]['sg'], NP), lambda a, d: ('askamount', ('amt', a, d)))
+        NP = 'NP.sg.pos.' + n; rule('Q', 'what %s the Amt of %s' % (BE[t]['sg'], NP), lambda a, d: ('askamount', ('amt', a, d))); rule('Q', 'what %s the Amt of %s TP.%s' % (BE[t]['sg'], NP, P), lambda a, d, x: ('askamount', ('amt', a, d), x))
         rule('Q', 'how long %s %s Last.base' % (DO[t]['sg'], NP), lambda d, a: ('askamount', ('amt', a, d))); rule('Q', 'how long %s %s' % (BE[t]['sg'], NP), lambda d: ('askamount', ('amt', 'lasts', d)))
-    rule('Q', "what %s D 's Amt" % BE[t]['sg'], lambda d, a: ('askamount', ('amt', a, d)))
+    rule('Q', "what %s D 's Amt" % BE[t]['sg'], lambda d, a: ('askamount', ('amt', a, d))); rule('Q', "what %s D 's Amt TP.%s" % (BE[t]['sg'], P), lambda d, a, x: ('askamount', ('amt', a, d), x))
     rule('WH.sg.' + t, 'who', lambda: ('which', ('n', 'person', (), None, 0))); rule('WH.sg.' + t, 'what', lambda: ('which', ('n', 'thing', (), None, 0)))
     rule('WH.pl.' + t, 'how many N.pl.mix.' + t, lambda n: ('howmany', n))
     for all_ in ('', 'all '): rule('WH.pl.' + t, 'what percentage of ' + all_ + 'N.pl.mix.' + t, lambda n: ('share', n))

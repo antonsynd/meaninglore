@@ -31,7 +31,7 @@ class Resolver:
                 if x not in self.its[f[1]]: self.its[f[1]].append(x)
             if not c: raise Drop(self.out_of_reach(f[1]) or "'it' has nothing to refer to. For a person, repeat 'the ...'")
             return pick[f[1]] if pick and f[1] in pick and pick[f[1]] in c else f if not pick else self.lost(f)
-        if k == 'agg': return (*f[:5], self.run(f[5], env + ((f[3], True),), pick))
+        if k == 'agg': return (*f[:5], self.run(f[5], env + ((f[3], True),), pick), *map(go, f[6:]))
         if k == 'name': return ('name', f[1])
         if k == 'of': return self.of(f[1], go(f[2]))
         if k == 'fills' and sub(f[3]) and f[3][0] == 'sameas':
@@ -63,7 +63,7 @@ class Resolver:
         if k == 'role': return next((self.w.event_roles[n].get(t[1], ()) for n in self.kind(t[2]) if n in self.w.event_roles), ())
         if k == 'unit': return ('lasting event',)
         if k == 'that': return ('claim',)
-        if k in ('amount', 'agg'): return ('amount',)
+        if k in ('amount', 'agg', 'plus'): return ('amount',)
         return ()
     def instant(self, t):       # something to measure from
         if t[0] == 'date' and t[1] != t[2]: raise Unclear('a date is a whole day. Give the time too: 2026-01-31T14:00')
@@ -81,7 +81,9 @@ class Resolver:
             x = self.kind(f[3])
             if x and not w.might(x, ks): self.misfit(ev[0], f[1], ks, x)
         if k == 'isa' and not (w.might(self.kind(f[1]), (f[2],))): raise Drop('%s is never %s' % (w.kinds_text(self.kind(f[1])), an(f[2])), True)
-        if k == 'cmp': self.like(f[2], f[3])
+        if k == 'cmp': self.like(f[2], f[3][1] if f[3][0] == 'plus' else f[3])
+        if k == 'plus' and self.dim(f[1]) != f[2][2]: self.like(f[1], f[2])
+        if k in ('amount', 'agg') and f[1] != 'lasts' and w.amounts[f[1]].changes and len(f) == (3 if k == 'amount' else 6): raise Unclear("the %s can change, so say when" % f[1])
         if k == 'value': self.dim(f[1])
         if k == 'is' and f[1][0] != 'role' != f[2][0]:
             if f[1] == f[2]: raise Drop("that is always so, so it says nothing")
@@ -110,6 +112,7 @@ class Resolver:
             if sub(c): self.check(c)
     def dim(self, t):               # what an amount is measured in
         if t[0] == 'num': return t[2]
+        if t[0] == 'plus': return self.dim(t[1])
         name, ks = t[1], (t[4],) if t[0] == 'agg' else self.kind(t[2])
         if name == 'lasts':
             if not self.w.fits(ks, ('lasting event',)): raise Drop("%s doesn't last. In the word list, 'lasting event' does" % self.w.kinds_text(ks), True)
@@ -158,12 +161,12 @@ def canon(f, env=None, d=0):
         e = {**env, f[2]: d}
         if f[1] != 'all' and f[1][0] != 'share': return ('q', f[1], d, f[3], canon(('and', f[4], f[5]), e, d + 1))         # "there is a door that ..." and "a door ..." are the same
         return ('q', f[1], d, f[3], canon(f[4], e, d + 1), canon(f[5], e, d + 1))
-    if k == 'agg': return (*f[:3], d, f[4], canon(f[5], {**env, f[3]: d}, d + 1))
+    if k == 'agg': return (*f[:3], d, f[4], canon(f[5], {**env, f[3]: d}, d + 1), *[canon(m, env, d) for m in f[6:]])
     if k == 'v': return ('v', env.get(f[1], f[1]))
     if k == 'cmp':                  # larger than Y is the same as Y smaller than
-        op, x, y = f[1], canon(f[2], env, d), canon(f[3], env, d)
-        if op[0] == '>' or op == '=' and repr(x) > repr(y): op, x, y = op.replace('>', '<'), y, x
-        return ('cmp', op, x, y)
+        op, x, y = f[1], canon(f[2], env, d), canon(f[3], env, d); x, y, n = (x, y[1], y[2]) if y[0] == 'plus' else (x, y, None)
+        if op[0] == '>' or op == '=' and repr(x) > repr(y): op, x, y, n = op.replace('>', '<'), y, x, n and (n[0], -n[1], n[2])
+        return ('cmp', op, x, ('plus', y, n) if n else y)
     if k == 'is': return ('is', *sorted((canon(c, env, d) for c in f[1:]), key=repr))
     if k in ('and', 'or'):
         cs = {x for c in f[1:] for y in [canon(c, env, d)] for x in (y[1:] if y[0] == k else (y,)) if k == 'or' or x != ('true',)}; return (k, *sorted(cs, key=repr)) if len(cs) != 1 else cs.pop()

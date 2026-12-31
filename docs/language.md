@@ -39,7 +39,7 @@ Everything else is built from these:
 | State ("the door is locked") | A claim with its time left open |
 | Fixed fact ("the key fits the door") | A claim that never changes |
 | Tag or kind ("animal") | A fixed fact about one entity |
-| Amount ("the weight of the key") | A quantity that belongs to an entity and never changes |
+| Amount ("the weight of the key") | A quantity that belongs to an entity. It never changes, unless the word list has an event that changes it |
 | Place | An entity in a role such as "in ..." |
 | Question ("who knows the riddle?") | A claim with an entity left open |
 
@@ -84,7 +84,7 @@ FIXED                                   # never changes
 character has key
 key fits door | past fitted
 
-AMOUNTS                                 # numbers. They never change either
+AMOUNTS                                 # numbers. They never change either, unless an event raises, lowers or sets them
 key has weight in g | verb weighs | more heavier | less lighter
 room has temperature in °C | more warmer | less colder | can be negative
 character or door has height in cm | more taller | less shorter
@@ -141,6 +141,22 @@ SCENES
 ```
 
 `check` first reports what is wrong with every scene in the story. Then a solver looks at every choice of scenes. For each thing that only goes wrong when some are skipped, it gives one example, with as few scenes skipped as possible. A scene about something that was skipped, such as "Ana sees the opening", is reported as a gap and left out with it. A line or a rule that already fails with every scene in isn't looked at again, so fix those first. The answers to questions are for the story with every scene in it. See `examples/vault.txt`.
+
+**Scenes of which only one side is played** belong to a choice. `CHOICES` has one choice on each line, and exactly one of its names is picked. A scene says which one it belongs to.
+
+```
+CHOICES
+the roof, the cellar or the front door
+SCENES
+2  (if the roof) the thief opens the vault
+3  (if the roof) (optional) Ana sees the opening
+2  (if the cellar) the baker opens the vault
+5  Ana accuses the thief
+```
+
+A side can have any number of scenes, or none, as "the front door" here. Each side counts its scenes on from what comes before it. A scene can have several marks and is played if all of them allow it. "The opening" in a scene only looks at what can be in the same story.
+
+`check` then goes through everything that can be picked and skipped. It says what has to be picked for something to go wrong, as in "if 'the cellar' or 'the front door' is picked:". Without such a line, it goes wrong whatever is picked. A question is answered for each side if that makes a difference. See `examples/roof.txt`.
 
 Instead of scenes, a log can be checked: one JSON object per line. Times are in whole ms.
 
@@ -210,7 +226,29 @@ In a condition, "a request" means every one, and so does "any request".
 
 "Must never know who ..." is refused: it can mean knowing none of them, or not all. For none, say "For every door, for every character X, Ana must never know that X opened the door", or "must never know any opening of the door".
 
-"... knows that someone opened the door" and "... knows that the door was opened" are refused too: that can be without knowing who. So is "knows that Ana opened a door", without knowing which. What someone knows is one thing that happened, with names, and without "not", "or", "every" or "twice". Nobody knows it unless an event makes it so, not even the one who did it. An earlier opening by the same person counts too. For the one that has just happened, say "must then know the opening". "Remember" and "recall" work in the same way as "know". What is so can only be believed: "believes that the door is locked".
+**Knowing that it happened, but not who did it,** is a second state: "character knows of opening". Events start and end it like any other. Who finds the door open knows of the opening, and who sees it happen knows the opening.
+
+```
+EVENTS
+character discovers opening | noun discovery
+    starts  the character knows of the opening
+character sees opening | noun sighting
+    starts  the character knows the opening
+STATES
+character knows opening
+character knows of opening
+```
+
+| Form | True when |
+| --- | --- |
+| For every door, Ana must always know that someone opened the door. | Someone has opened it by then, and Ana knows of such an opening |
+| For every door, the baker must never know that anyone opened the door. | The baker knows of no opening of it |
+| For every door, Ana must always know that the door was opened. | The same as "someone opened the door" |
+| Which openings does Ana know of now? | Lists them |
+
+Who knows an opening knows of it too, and who stops knowing of it stops knowing it. The program does both by itself. Without the line "character knows of opening", "... knows that someone opened the door" is refused, because it can be without knowing who.
+
+"... knows that a guard opened the door" and "... knows that Ana opened a door" are refused: that can be without knowing which. What someone knows is one thing that happened, with names, and without "not", "or", "every" or "twice". Nobody knows it unless an event makes it so, not even the one who did it. An earlier opening by the same person counts too. For the one that has just happened, say "must then know the opening". "Remember" and "recall" work in the same way as "know". What is so can only be believed: "believes that the door is locked".
 
 ## Who and how many
 
@@ -237,15 +275,52 @@ These need a line under AMOUNTS, except for how long something lasts.
 | a share | At least 90% of requests must be answered within 200 ms after the request. |
 | a share that is allowed | At most 5% of requests may fail. |
 | the average, the total | The average delay of all answers must be at most 200 ms. |
+| a difference, with that word | Every answer must be at least 2 MB smaller than its request. |
+| a difference, with `more than` or `less than` | The height of Ana must be exactly 5 cm more than the height of the thief. |
 
 - The limits are "exactly", "at least", "at most", "more than" and "less than". A number alone is exact: "a height of 170 cm". For things that are counted, say "fewer than".
 - Only the same unit can be compared.
+- A difference takes "exactly", "at least" or "more than". "5 cm taller than" alone can mean two of these, so it is refused. So is "at most 5 cm taller than", because it leaves open whether being shorter is fine. If it is, say "must not be more than 5 cm taller than ...".
 - Said of a guard, "taller than every guard" means every other guard.
 - A share of nothing and an average of nothing are kept: with no requests, "at least 90% of requests" asks for nothing. The total of nothing is 0.
 - In a question, a report or after "unless", it is the other way round: a share or an average of nothing is never so.
 - A share works like a number: for one that is the same all the time, say "must each ...". It is a share of everything the words describe, ever, so with a time in front it is refused. Say "For every maintenance, at most 50% of requests during the maintenance may fail."
 - An average or a total is over everything the words describe: "the total size of all requests that failed".
 - In `clash`, whoever causes an event chooses its amounts, and the others choose those of things, unless START gives them. START with only amounts says nothing about how states begin, so the others still choose that. When the rules that are not up to you can't all be kept, `clash` says so and stops.
+
+**Amounts that change.** An event can raise, lower or set the amount of a thing. The lines go under the event, like "starts" and "ends".
+
+```
+EVENTS
+payer (character) pays payee (character) | noun payment
+    lowers  the purse of the payer by the worth of the payment
+    raises  the purse of the payee by the worth of the payment
+character retires | noun retirement
+    sets    the purse of the character to 0 euros
+AMOUNTS
+character has purse in euros | more richer | less poorer
+payment has worth in euros
+START
+The purse of every character is 10 euros.
+```
+
+Such an amount needs a time, like a state:
+
+| Form | Example |
+| --- | --- |
+| always, never, throughout, at the end of | Ana must never have a purse of less than 5 euros. |
+| already, then | When a character pays Ana, Ana must then be richer than the character. |
+| while | While Ana is poorer than the thief, Ana must not pay any character. |
+| in what an action has | Ana must not pay any character with a worth of more than the purse of Ana. |
+| a question | What was the purse of Ana at the end of the last story night? |
+
+- START, or the log, says how much it is at first. If nobody said, and it was never set, the check stops when something needs it.
+- The change is an amount of the event or of a thing in it, or a number. It can't be an amount that changes itself.
+- An event that takes more than there is, is reported as a contradiction, unless the amount can be negative. Everything goes on with the number that comes out.
+- "Sets" has to be the only change of that amount in one event.
+- In "with a worth of more than the purse of Ana", the purse counts just before the payment.
+- The amounts of an event never change.
+- In `clash`, the others can't take more than there is either. If you could need any number of your own events to reach an amount, the answer is that the solver can't tell.
 
 ## Time
 
@@ -257,8 +332,8 @@ These need a line under AMOUNTS, except for how long something lasts.
 | before, after or within 10 s after someone does something | events, in rules |
 | for the first, second or last time | events |
 | the first answer of the request, the last deploy | things that happen |
-| already, then | states, after "When ...": just before it, just after it |
-| always, throughout, from ... until, at some moment during, at the end of, at the start of, now | states |
+| already, then | states and amounts that change, after "When ...": just before it, just after it |
+| always, throughout, from ... until, at some moment during, at the end of, at the start of, now | states and amounts that change |
 | At every moment, | states, in front |
 
 - Limits include their ends. Exactly 10 s after is within 10 s.
@@ -309,17 +384,18 @@ Each comes with a suggestion.
 | the total size of all answers by a server | Of each server, or of all together. Say "any server" for all |
 | must not ... more than twice unless ... | Whether the lifted ones count too |
 | Who entered the vault for the first time? | The first of all, or everyone who ever did |
+| 5 cm taller than, at most 5 cm taller than | Exactly or at least, and whether shorter is fine |
 | as tall as, most, half | Say "the height of ... must be the height of ...", "more than 50% of ..." |
 | except, until on its own, soon, usually | Left open. Say it as a condition, a limit or a number |
 
 ## Not there yet
 
-- Amounts that change, such as a balance, and sums with them ("5 MB larger than").
+- "How much larger is ...?", a sum of two amounts, comparing an amount with what it was earlier, and an event that needs an amount to be high enough for another reason than not to go below 0.
 - "before the thief entered the vault" in a report or a question. Say "before the entry".
 - Who did something first of all, and an order for things that don't happen, such as "the first door".
 - "How long" about several things at once.
 - Beliefs with "no", "not every" or a number, and knowing what is so or what someone else knows.
-- Knowing that something happened without knowing who did it.
-- Scenes of which exactly one is played, and "why".
+- Knowing only a part of what happened, such as who did something but not to what, or that it was a guard.
+- Rules and questions about what is picked or skipped, such as "If the roof is picked, ...", and "why".
 - Very long sentences: a rule or a question has at most 400 words. A list in a scene or under START can have any length.
 - Scene numbers and dates in `clash`.

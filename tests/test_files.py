@@ -101,6 +101,32 @@ STATES
 door is locked
 character knows opening or locking | past knew | participle known
 '''
+RUMOUR = VAULT.replace('STATES\n', 'character discovers opening | noun discovery\n  starts the character knows of the opening\ncharacter forgets opening | noun forgetting\n  ends the character knows of the opening\ncharacter confuses opening | noun confusion\n  ends the character knows the opening\nSTATES\ncharacter knows of opening\n')
+BANK = '''KINDS
+client: person
+account
+wage
+NAMES
+Ana, Bo: client
+the pot, the jar: account
+the pay: wage
+EVENTS
+client moves account to receiver (account) | noun move
+  lowers the balance of the account by the size of the move
+  raises the balance of the receiver by the size of the move
+client drains account | noun drain
+  sets the balance of the account to 0 euros
+client feeds account | noun feeding
+  raises the balance of the account by 5 euros
+client halts | noun halt
+  sets the balance of every account to 1 euro
+client banks wage in account | noun deposit
+  raises the balance of the account by the worth of the wage
+AMOUNTS
+account has balance in euros | more richer | less poorer
+move has size in euros
+wage has worth in euros
+'''
 MANY = ['guest %s%s' % (a, b) for a in 'abcdefghijklmnopqrst' for b in 'abcdefghijklmnopqrst']
 # name, file, log or None, then what to expect: a part of the refusal, or the reports as (kind, line), or answers to questions, or a tuple of what goes wrong when scenes are skipped: (which, the reports)
 CASES = [
@@ -307,7 +333,7 @@ CASES = [
  ('two openings in one line', VAULT + 'SCENES\n1 the thief opens the oak gate\n2 the thief opens the iron gate\n3 the thief knows the opening of the oak gate and the opening of the iron gate\n', None, []),
  ('the same opening twice', VAULT + 'SCENES\n1 the thief opens the oak gate\n3 the thief knows the opening and the opening\n', None, 'this names the same one twice'),
  ('to whom', 'KINDS\ncharacter: person\nletter\nNAMES\nAna, Bo, the thief: character\nthe note: letter\nEVENTS\ncharacter sends letter to character | past sent | noun sending\ncharacter describes sending to character | noun description\nSCENES\n1 the thief sends the note to Ana\n2 Ana describes the sending to Bo\n', None, {'Who described [a sending] to Bo?': 'Ana'}),
- ('knowing what is still to come', VAULT.replace('starts  the character knows the deed', 'starts the character knows the deed').replace('  starts the character knows the deed\n', '  starts the character knows every opening\n') + 'SCENES\n1 the baker opens the iron gate\n1 Ana sees the opening\n2 the thief opens the oak gate\n', None, {'Did Ana know [that the thief opened the oak gate] at the end of scene 1?': 'no', 'Did Ana know who opened the oak gate at the end of scene 1?': 'no', 'Does Ana know that the thief opened the oak gate now?': 'yes'}),
+ ('knowing what is still to come', VAULT.replace('starts  the character knows the deed', 'starts the character knows the deed').replace('  starts the character knows the deed\n', '  starts the character knows every opening\n') + 'SCENES\n1 the baker opens the iron gate\n1 Ana sees the opening\n2 the thief opens the oak gate\n', None, {'Did Ana know [that the thief opened the oak gate] at the end of scene 1?': 'no', 'Did Ana know who opened the oak gate at the end of scene 1?': 'no', 'Does Ana know that the thief opened the oak gate now?': 'no'}),
  ('nothing to know at the start', VAULT + 'START\nAna knows every opening\n', None, 'nothing has happened yet at the start'),
  ('a door called the opening', VAULT.replace('NAMES\n', 'NAMES\nthe opening: door\n') + 'SCENES\n1 Ana opens the oak gate\n2 Ana opens the oak gate\n3 the opening is not locked\n', None, []),
  ('a door called opening 0', VAULT.replace('NAMES\n', 'NAMES\nopening 0: door\n') + 'SCENES\n1 (optional) Ana opens the oak gate\n2 the thief opens opening 0\n', None, ()),
@@ -329,7 +355,7 @@ CASES = [
  ('either is enough', VAULT + 'START\nthe oak gate is locked\nSCENES\n1 (optional: the well) Ana unlocks the oak gate\n1 (optional: the attic) Ana unlocks the oak gate\n2 the oak gate is not locked\n', None, ((('the well', 'the attic'), [('contradiction', 2)]),)),
  ('a rule about scenes that are skipped', VAULT + 'RULES\nAna must open the oak gate before scene 3.\nThe thief must open the oak gate.\nSCENES\n1 (optional: the well) Ana opens the oak gate\n2 (optional: the attic) Ana opens the oak gate\n3 the baker opens the iron gate\n', None, ((('the well', 'the attic'), [('broken', None)]),)),
  ('what is seen has been skipped', VAULT + 'SCENES\n1 (optional: the well) Ana opens the oak gate\n2 the thief sees the opening\n3 (optional: the well) the baker sees the opening\n', None, ((('the well',), [('gap', 1)]),)),
- ('the first of what can be skipped', VAULT + 'SCENES\n1 (optional) Ana opens the oak gate\n2 Ana opens the iron gate\n3 the thief sees the first opening\n', None, "some of those can be skipped, so 'the first opening' isn't always the same one"),
+ ('the first of what can be skipped', VAULT + 'SCENES\n1 (optional) Ana opens the oak gate\n2 Ana opens the iron gate\n3 the thief sees the first opening\n', None, "some of those can be left out, so 'the first opening' isn't always the same one"),
  ('a first one that cannot be skipped', VAULT + 'SCENES\n1 Ana opens the oak gate\n2 (optional) Ana opens the iron gate\n3 the thief opens the oak gate\n4 the baker sees the first opening\n5 the baker sees the last opening\n', None, ()),
  ('apart, with scenes skipped', VAULT + 'RULES\nEvery 2 openings of the same door must be at least 2 scenes apart.\nSCENES\n1 (optional) Ana opens the oak gate\n2 (optional) Ana opens the iron gate\n5 Ana opens the oak gate\n', None, ()),
  ('a line about an event', VAULT + 'SCENES\n1 the thief opens the oak gate\n2 (optional: the well) Ana sees the opening\n3 Ana knows the opening\n', None, ((('the well',), [('gap', 2)]),)),
@@ -343,6 +369,61 @@ CASES = [
  ('the same twice, both can be skipped', VAULT + 'SCENES\n1 (optional: the well) Ana opens the oak gate\n2 (optional: the attic) Ana opens the oak gate\n3 the thief sees the opening\n', None, 'Give this line the mark of the one you mean'),
  ('all of it in one optional part', VAULT + 'SCENES\n1 (optional: the well) Ana opens the oak gate\n2 (optional: the well) Ana opens the iron gate\n3 (optional: the well) the thief sees the last opening\n', None, ()),
  ('a mark that is not finished', VAULT + 'SCENES\n1 (optional:) Ana opens the oak gate\n', None, "write '(optional)' in front"),
+ # knowing that something happened, but not who did it
+ ('that someone opened it', RUMOUR + 'SCENES\n1 the thief opens the oak gate\n2 Ana discovers the opening\n3 the baker sees the opening\n4 the baker confuses the opening\n5 the thief forgets the opening\n', None, {
+  'Who knew who opened the oak gate at the end of scene 2?': 'the thief', 'Who knew that someone opened the oak gate at the end of scene 2?': 'Ana, the thief', 'Who knew that the oak gate was opened at the end of scene 3?': 'Ana, the thief, the baker', 'Who knew that the thief opened the oak gate at the end of scene 3?': 'the thief, the baker',
+  'Who knows who opened the oak gate now?': 'nobody', 'Who knows that someone opened the oak gate now?': 'Ana, the baker', 'Which openings does Ana know of now?': 'the opening in scene 1', 'Did anyone know that anyone opened the iron gate at the end of scene 5?': 'no'}),
+ ('never know that anyone opened it', RUMOUR + 'RULES\nThe baker must never know that anyone opened the oak gate.\nAna must know that someone opened the oak gate at the end of scene 2.\nSCENES\n1 the thief opens the oak gate\n2 Ana discovers the opening\n3 the baker sees the opening\n', None, [('broken', 2)]),
+ ('knowing it at the start', RUMOUR + 'START\nAna knows of every opening\nSCENES\n1 Ana opens the oak gate\n', None, 'nothing has happened yet at the start'),
+ ('knowing of it, with a scene to skip', RUMOUR + 'RULES\nWhen Ana opens the iron gate, Ana must already know that someone opened the oak gate.\nSCENES\n1 the thief opens the oak gate\n2 (optional: the well) Ana discovers the opening\n3 (optional: the attic) Ana forgets the opening\n4 (optional) Ana sees the opening\n5 Ana opens the iron gate\n', None, ((((33,),), [('broken', 4)]),)),
+ # amounts that change
+ ('an amount that depends on another choice', BANK + 'START\nThe balance of every account is 6 euros.\nCHOICES\na or b\nc or d\nSCENES\n1 (if b) (if c) Ana moves the pot to the jar with a size of 7 euros\n2 (optional: x) (if d) Ana feeds the pot\n3 Ana moves the pot to the jar with a size of 7 euros\n', None, (((('if', 'a'), ('if', 'c')), [('contradiction', 2)]), ((('if', 'b'), ('if', 'c')), [('contradiction', 0), ('contradiction', 2)]), ((('if', 'd'), 'x'), [('contradiction', 2)]))),
+ ('two at the same moment: who took too much', BANK, [{'fact': 'balance', 'of': 'the pot', 'is': 3}, {'fact': 'balance', 'of': 'the jar', 'is': 0}, {'event': 'move', 't': 1, 'by': 'Ana', 'of': 'the pot', 'to': 'the jar', 'size': 9}, {'event': 'feeding', 't': 1, 'by': 'Ana', 'of': 'the pot'}, {'event': 'feeding', 't': 2, 'by': 'Ana', 'of': 'the pot'}], [('contradiction', 2)]),
+ ('a missing balance hides no other rule', BANK + 'RULES\nThere must be at least 1 feeding.\nCHOICES\na or b\nSCENES\n1 (if a) Ana moves the pot to the jar with a size of 3 euros\n2 (if b) Ana drains the pot\n', None, ((((), [('broken', None)])), ((('if', 'a'),), [('gap', None)]))),
+ ('a line that hangs on one side of a choice', RUMOUR + 'CHOICES\na or b\nSCENES\n1 (if a) Ana opens the oak gate\n3 the baker sees the opening\n2 (if b) the thief opens the oak gate\n', None, (((('if', 'b'),), [('gap', 1)]),)),
+ ('nobody knows what is still to come', RUMOUR.replace('STATES\n', 'character studies | noun study\n  starts the character knows of every opening\nSTATES\n') + 'SCENES\n1 the baker opens the iron gate\n2 Ana studies\n3 the thief opens the oak gate\n', None, {'Which openings did Ana know of at the end of scene 1?': 'none', 'Which openings did Ana know of at the end of scene 2?': 'the opening in scene 1', 'Which openings does Ana know of now?': 'the opening in scene 1'}),
+ ('a role that the word list lacks', VAULT + 'SCENES\n1 Ana opens the oak gate with the iron gate\n', None, "doesn't give 'open' a 'with ...'"),
+ ('a balance', BANK + 'START\nThe balance of the pot is 10 euros.\nThe jar has a balance of 2 euros.\nThe worth of the pay is 7 euros.\nSCENES\n1 Ana moves the pot to the jar with a size of 8 euros\n2 Bo feeds the pot\n3 Bo drains the jar\n5 Ana banks the pay in the jar\n6 Bo moves the jar to the jar with a size of 3 euros\n7 Ana halts\n', None, {
+  'What was the balance of the pot at the end of scene 1?': '2 euros', 'What was the balance of the jar at the end of scene 1?': '10 euros', 'What was the balance of the pot at the end of scene 2?': '7 euros', 'What was the balance of the jar at the end of scene 4?': '0 euros', 'What was the total balance of all accounts at the end of scene 6?': '14 euros',
+  'What is the average balance of all accounts now?': '1 euro', 'Which account was richer than the pot at the end of scene 1?': 'the jar', 'How long was the jar poorer than the pot?': 'from the start until scene 1, from scene 3 until scene 5', 'Was the balance of the jar always at least 1 euro?': 'no', 'Was the balance of the jar 0 euros at the end of scene 3?': 'yes',
+  'Was the pot at least 5 euros richer than the jar at the end of scene 3?': 'yes', 'Was the pot more than 7 euros richer than the jar at the end of scene 3?': 'no', 'How many accounts had a balance of exactly 7 euros at the end of scene 5?': '2'}),
+ ('more than there is', BANK + 'START\nThe balance of every account is 3 euros.\nSCENES\n1 Ana moves the pot to the jar with a size of 3 euros\n2 Ana moves the pot to the jar with a size of 1 euro\n3 Ana feeds the pot\n', None, [('contradiction', 1)]),
+ ('more than there is, with "can be negative"', BANK.replace('less poorer', 'less poorer | can be negative') + 'START\nThe balance of every account is 3 euros.\nRULES\nThe pot must always have a balance of at least 0 euros.\nSCENES\n1 Ana moves the pot to the jar with a size of 3 euros\n2 Ana moves the pot to the jar with a size of 1 euro\n3 Ana feeds the pot\n', None, [('broken', 1)]),
+ ('a balance that nobody gave', BANK + 'SCENES\n1 Ana moves the pot to the jar with a size of 3 euros\n', None, 'the pot has no balance, and a rule or a question needs it'),
+ ('a balance that is set needs no start', BANK + 'RULES\nThe balance of the pot must be 5 euros at the end of scene 2.\nSCENES\n1 Ana drains the pot\n2 Ana feeds the pot\n3 Ana feeds the jar\n', None, []),
+ ('a size that nobody gave', BANK + 'START\nThe balance of every account is 3 euros.\nSCENES\n1 Ana moves the pot to the jar\n', None, 'the move in scene 1 has no size'),
+ ('a balance in a log', BANK, [{'fact': 'balance', 'of': 'the pot', 'is': 5}, {'fact': 'balance', 'of': 'the jar', 'is': 0}, {'thing': 'a1', 'kind': 'account', 'balance': 1}, {'event': 'move', 't': 5, 'by': 'Ana', 'of': 'the pot', 'to': 'a1', 'size': 1.5}, {'event': 'drain', 't': 9, 'by': 'Ana', 'of': 'the pot'}], {'What is the balance of the pot now?': '0 euros', 'What was the balance of the pot at the end of 1970-01-01?': None, 'Which account has a balance of 2.5 euros now?': 'a1', 'How long was the pot richer than the a1?': None, 'How long was the balance of the pot more than 1 euro?': 'at least 4 ms'}),
+ ('what takes too much is known only with a scene skipped', BANK + 'START\nThe balance of every account is 0 euros.\nSCENES\n1 (optional) Ana feeds the pot\n2 (optional: the well) Ana feeds the pot\n3 Ana moves the pot to the jar with a size of 5 euros\n', None, ((((28,), 'the well'), [('contradiction', 2)]),)),
+ ('an amount that is set to another', BANK.replace('the balance of every account to 1 euro', 'the balance of the pot to the balance of the jar'), None, 'the balance can change itself'),
+ ('set and raised', BANK.replace('  sets the balance of the account to 0 euros', '  sets the balance of the account to 0 euros\n  raises the balance of the pot by 1 euro'), None, 'has to be the only change'),
+ ('raised to', BANK.replace('by 5 euros', 'to 5 euros'), None, "say 'raises the balance of ... by ...'"),
+ ('raised by nothing', BANK.replace('by 5 euros', 'by 0 euros'), None, 'a number above 0'),
+ ('set below 0', BANK.replace('to 0 euros', 'to -1 euros'), None, "'balance' is never below 0"),
+ ('raised in another unit', BANK.replace('by 5 euros', 'by 5 cm').replace('AMOUNTS\n', 'AMOUNTS\nclient has height in cm\n'), None, "the word list gives 'balance' in euros"),
+ ('raised without a unit', BANK.replace('by 5 euros', 'by 5'), None, "the word list gives 'balance' in euros"),
+ ('raised by something else', BANK.replace('wage has worth in euros', 'wage has worth in g'), None, "aren't measured in the same unit"),
+ ('raises something without a balance', BANK.replace('raises the balance of the account by 5 euros', 'raises the balance of the client by 5 euros'), None, "doesn't give a client a balance"),
+ ('raises something that is no amount', BANK.replace('raises the balance of the account by 5 euros', 'raises the account by 5 euros'), None, "write it as 'raises the balance of the account by 5 euros'"),
+ ('changes the amount of an event', BANK.replace('raises the balance of the account by 5 euros', 'raises the size of the move by 5 euros'), None, 'the size of an event never changes'),
+ ('a balance in a scene', BANK + 'SCENES\n1 The balance of the pot is 5 euros\n', None, 'An event can change it'),
+ ('a choice', VAULT + 'START\nthe oak gate is locked\nCHOICES\nthe roof, the cellar, or the front door\nSCENES\n2 (if the roof) Ana unlocks the oak gate\n3 (if The  Cellar) Ana opens the iron gate\n1 (if the cellar) Ana sees the opening\n4 the thief opens the oak gate\n', None, 'line 27: scene 3 comes after scene 1'),
+ ('each side counts on its own', VAULT + 'START\nthe oak gate is locked\nCHOICES\nthe roof, the cellar, or the front door\nSCENES\n2 (if the roof) Ana unlocks the oak gate\n1 (if The  Cellar) Ana opens the iron gate\n1 (if the cellar) the thief sees the opening\n4 the thief opens the oak gate\n', None, (((('if', 'the cellar', 'the front door'),), [('contradiction', 3)]),)),
+ ('wrong whatever is picked', VAULT + 'START\nthe oak gate is locked\nCHOICES\nthe roof or the cellar\nSCENES\n2 (if the roof) Ana opens the iron gate\n4 the thief opens the oak gate\n', None, (((), [('contradiction', 1)]),)),
+ ('a choice and a scene to skip', VAULT + 'START\nthe oak gate is locked\nCHOICES\nthe roof or the cellar\nSCENES\n2 (if the roof) (optional: the well) Ana unlocks the oak gate\n2 (optional) (if the cellar) Ana unlocks the oak gate\n4 the thief opens the oak gate\n', None, (((('if', 'the roof'), 'the well'), [('contradiction', 2)]), ((('if', 'the cellar'), (26,)), [('contradiction', 2)]))),
+ ('two choices', VAULT + 'START\nthe oak gate is locked\nCHOICES\nthe roof or the cellar\nthe rope or the ladder\nSCENES\n2 (if the roof) (if the rope) Ana unlocks the oak gate\n2 (if the cellar) Ana unlocks the oak gate\n4 the thief opens the oak gate\n', None, (((('if', 'the roof'), ('if', 'the ladder')), [('contradiction', 2)]),)),
+ ('answers for each side', VAULT + 'CHOICES\nthe roof, the cellar or the front door\nthe rope or the ladder\nSCENES\n2 (if the roof) Ana opens the oak gate\n2 (if the front door) Ana opens the oak gate\n3 (if the rope) Ana opens the iron gate\n', None, ('answers', {'Who opened the oak gate?': [((('if', 'the roof', 'the front door'),), 'Ana'), ((('if', 'the cellar'),), 'nobody')], 'Who opened the iron gate?': [((('if', 'the rope'),), 'Ana'), ((('if', 'the ladder'),), 'nobody')], 'Who locked the oak gate?': [((), 'nobody')]})),
+ ('answers that take both choices', VAULT + 'CHOICES\nthe roof or the cellar\nthe rope or the ladder\nSCENES\n2 (if the roof) (if the rope) Ana opens the oak gate\n', None, ('answers', {'Who opened the oak gate?': [((('if', 'the roof'), ('if', 'the rope')), 'Ana'), ((('if', 'the roof'), ('if', 'the ladder')), 'nobody'), ((('if', 'the cellar'), ('if', 'the rope')), 'nobody'), ((('if', 'the cellar'), ('if', 'the ladder')), 'nobody')]})),
+ ('the opening on this side', VAULT + 'CHOICES\nthe roof or the cellar\nSCENES\n1 (if the roof) Ana opens the oak gate\n1 (if the cellar) the thief opens the oak gate\n2 (if the roof) the baker sees the opening\n2 (if the cellar) the baker sees the first opening\n', None, ()),
+ ('the opening on another side', VAULT + 'CHOICES\nthe roof or the cellar\nSCENES\n1 (if the roof) Ana opens the oak gate\n2 (if the cellar) the baker sees the opening\n', None, 'an opening before this line is only there if something else is picked'),
+ ('the opening on either side', VAULT + 'CHOICES\nthe roof or the cellar\nSCENES\n1 (if the roof) Ana opens the oak gate\n1 (if the cellar) the thief opens the oak gate\n2 the baker sees the opening\n', None, 'write this line once for each'),
+ ('about one side only', VAULT + 'CHOICES\nthe roof, the cellar or the front door\nthe rope or the ladder\nSCENES\n1 (if the roof) Ana opens the oak gate\n2 (if the rope) the baker sees the opening\n', None, (((('if', 'the cellar', 'the front door'), ('if', 'the rope')), [('gap', 1)]),)),
+ ('an amount on one side', VAULT + 'AMOUNTS\nopening has noise in dB\nRULES\nThe noise of the first opening must be at most 3 dB.\nCHOICES\nthe roof, the cellar or the front door\nSCENES\n1 (if the cellar) Ana opens the oak gate with a noise of 5 dB\n1 (if the roof) Ana opens the oak gate with a noise of 2 dB\n', None, (((('if', 'the cellar'),), [('broken', 0)]),)),
+ ('both sides at once', VAULT + 'CHOICES\nthe roof or the cellar\nSCENES\n1 (if the roof) (if the cellar) Ana opens the oak gate\n', None, 'nobody would ever see this'),
+ ('a side that is not there', VAULT + 'CHOICES\nthe roof or the cellar\nSCENES\n1 (if the rope) Ana opens the oak gate\n', None, "nothing under CHOICES is called 'the rope'"),
+ ('a choice that is never used', VAULT + 'CHOICES\nthe roof or the cellar\nSCENES\n1 Ana opens the oak gate\n', None, "no scene says '(if the roof)'"),
+ ('a choice of one', VAULT + 'CHOICES\nthe roof\nSCENES\n1 (if the roof) Ana opens the oak gate\n', None, 'write what can be picked as'),
+ ('the same side twice', VAULT + 'CHOICES\nthe roof or the cellar\nthe rope or The roof\nSCENES\n1 (if the roof) Ana opens the oak gate\n', None, "'The roof' is there twice"),
+ ('a side that is skipped', VAULT + 'CHOICES\nthe roof or the cellar\nSCENES\n1 (optional: the roof) Ana opens the oak gate\n', None, "Say '(if the roof)'"),
  ('questions are about the whole story', VAULT + 'SCENES\n1 (optional) Ana opens the oak gate\n', None, {'Who opened the oak gate?': 'Ana'}),
 ]
 def check(file, log, want):
@@ -353,6 +434,7 @@ def check(file, log, want):
         try: return d.answer_text(read(d.words, q, None, 'QUESTION'))
         except Problem as e: return str(e).split('.')[0]
     if isinstance(want, dict): return {q: a and ask(q) for q, a in want.items()}
+    if isinstance(want, tuple) and want[:1] == ('answers',): return ('answers', {q: d.answers(read(d.words, q, None, 'QUESTION')) for q in want[1]})
     if isinstance(want, tuple): return tuple((skip, [r[:2] for r in rs]) for skip, rs in d.paths())
     try: return [r[:2] for r in d.reports()]
     except Problem as e: return want if isinstance(want, str) and want in str(e) else str(e)

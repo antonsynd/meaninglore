@@ -40,6 +40,7 @@ dog: animal
 door
 key
 clue
+treasure
 room: place
 story night: lasting event
 siren call: lasting event
@@ -49,6 +50,7 @@ Ana: guard
 the vault, the kitchen: room
 the letter: clue
 the kettle: animal
+the coin: treasure
 EVENTS
 character opens door | noun opening
   starts the character knows the opening
@@ -67,8 +69,23 @@ character sees animal or character with key | past saw | participle seen | noun 
 character gives key to character | past gave | participle given | noun gift
 animal poops | noun poop
 character hides key in room | past hid | participle hidden | noun hiding
+character hears opening | noun hearing
+  starts the character knows of the opening
+character broods | noun brooding
+  starts the character knows of every opening
 waker (character) wakes sleeper (character) | past woke | participle woken | noun waking
   starts the sleeper is awake
+payer (character) pays payee (character) | noun payment
+  lowers the purse of the payer by the worth of the payment
+  raises the purse of the payee by the worth of the payment
+character finds treasure in room | noun find
+  raises the purse of the character by 2 euros
+character squanders treasure | noun squandering
+  sets the purse of the character to 1 euro
+character heats room | noun heating
+  raises the warmth of the room by 1.5 °C
+character airs room | noun airing
+  lowers the warmth of the room by 5 °C
 STATES
 door is locked
 character is awake
@@ -76,6 +93,7 @@ character is in room
 key is in room
 character knows clue | past knew | participle known
 character knows opening
+character knows of opening
 character believes that
 FIXED
 character has key
@@ -86,6 +104,9 @@ character or door has height in cm | more taller | less shorter
 key has weight in g | verb weighs | more heavier | less lighter
 room has temperature in °C | more warmer | less colder | can be negative
 door has price in euros
+character has purse in euros | more richer | less poorer
+payment has worth in euros
+room has warmth in °C | more cosier | less chillier | can be negative
 '''
 # names that look like each other, and events that last
 GATES = '''KINDS
@@ -108,3 +129,20 @@ door or lamp is locked
 lamp is lit
 '''
 DOORS = HOUSE.replace('NAMES\n', 'NAMES\nthe oak door, the side door: door\noak door: key\nthe very old iron gate: door\n').replace('door\nkey\n', 'door\nkey\noutage: lasting event\nperson\n', 1).replace('| noun entry', '| noun entry | lasting')
+# an amount that changes
+BANK = '''KINDS
+client: person
+bank: person
+NAMES
+Ana: client
+the bank: bank
+EVENTS
+client pays bank | noun payment
+  lowers the balance of the client by the size of the payment
+bank charges client | noun charge
+  lowers the balance of the client by 5 euros
+bank asks client | noun request
+AMOUNTS
+client has balance in euros | more richer | less poorer
+payment has size in euros
+'''

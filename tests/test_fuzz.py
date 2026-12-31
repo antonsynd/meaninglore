@@ -87,8 +87,12 @@ class Typed:
         good = [a for a in self.amounts(k) if a.words]
         if not good: return None
         a = self.r.choice(good); more = self.r.choice(a.words); x = self.r.random()
-        if x < .5: return '%s than %s' % (more, self.value(a))
-        return more + ' than ' + (self.np(a.kinds, False, 0) if x < .8 else 'the %s %s of all %s' % (self.pick('average', 'total'), a.name, self.plural(self.kind(a.kinds))))
+        adv, tp = self.timed(a)
+        if x < .4: return '%s%s than %s%s' % (adv, more, self.value(a), tp)
+        return adv + (self.pick('at least ', 'exactly ', 'more than ') + self.value(a) + ' ' if self.chance(.3) else '') + more + ' than ' + (self.np(a.kinds, False, 0) if x < .8 else 'the %s %s of all %s' % (self.pick('average', 'total'), a.name, self.plural(self.kind(a.kinds)))) + tp
+    def timed(self, a):             # when an amount that changes is so: (what goes before it, what goes after it)
+        if not a.changes or self.chance(.05): return '', ''
+        return (self.pick('always ', 'already ', 'then '), '') if self.chance(.6) else ('', ' %s %s' % (self.pick('at the end of', 'throughout', 'at the start of'), self.np(('lasting event',), False, 0)))
     def plural(self, k): return ' '.join(next(p for p, v in self.w.forms['Noun.pl'].items() if k in v))
     def share(self):
         k = self.r.choice([k for k in self.w.kinds if tuple(k.split()) in self.w.forms['Noun.sg'] and k != 'thing' and k not in ('person', 'place', 'event', 'lasting event')])
@@ -113,7 +117,7 @@ class Typed:
         w = self.w; st = [(p, a, b) for p, sg in [*w.states.items(), *w.fixed.items()] for a, b in sg if b != 'claim' and w.fits((k,), a)]; vs = [v for v in w.verbs.values() if v.subject in v.roles and w.fits((k,), v.roles[v.subject])]
         psv = [v for v in w.verbs.values() if v.subject == 'by' and 'of' in v.roles and w.fits((k,), v.roles['of'])]; x = self.r.random(); be = {'base': 'be', 's': 'is', 'past': 'was'}[f]
         if self.chance(.12) and (m := self.size(k, d)): return '%s %s' % (be, m)
-        if self.chance(.08) and self.amounts(k): a = self.r.choice(self.amounts(k)); return '%s %s %s of %s%s' % (HAVE[f], *an(a.name).split(' ', 1), self.limit(), self.value(a))
+        if self.chance(.08) and self.amounts(k): a = self.r.choice(self.amounts(k)); adv, tp = self.timed(a); return '%s%s %s %s of %s%s%s' % (adv, HAVE[f], *an(a.name).split(' ', 1), self.limit(), self.value(a), tp)
         if self.w.shape.get('believe') and self.w.is_a(k, 'character') and self.chance(.08): return self.pick('', 'always ', 'already ') + self.w.shape['believe'][f] + ' that ' + self.np(('door',), neg, 0) + ' is locked'
         if st and (x < .35 or not vs and not psv):
             p, a, b = self.r.choice(st); adv = self.pick('', '', 'already ', 'then ', 'always '); verb = self.form(p, f) if self.w.shape.get(p) else None
@@ -142,7 +146,7 @@ class Typed:
         if x < .7: return s + ' ' + self.vp(k, 'past', False, d)
         return s + ' must ' + self.vp(k, 'base', False, d)
     def knows(self):                # what someone knows of what happened, with a door to talk about
-        who = self.pick('Ana', 'the thief', 'every guard', 'at least 2 characters', 'a guard'); by = self.pick('who', 'who', 'that Ana', 'that the baker', 'that the thief', 'that a guard', 'that Ana or the thief'); no = self.chance(.3) and by != 'who' and 'Ana or' not in by
+        who = self.pick('Ana', 'the thief', 'every guard', 'at least 2 characters', 'a guard'); by = self.pick('who', 'who', 'that Ana', 'that the baker', 'that the thief', 'that a guard', 'that Ana or the thief', 'that someone', 'that a character', 'that anyone'); no = by == 'that anyone' or self.chance(.3) and by not in ('who', 'that someone', 'that a character') and 'Ana or' not in by
         what = ' %sknow %s opened the door%s'; tail = self.pick('', '', '', ' after ' + self.pick('the first gift', 'the last departure') if by == 'who' else '')
         return self.pick('When a character %s a door, ' % self.pick('opens', 'locks', 'unlocks') + (who + ' must' + ' not' * no if who != 'a guard' else 'there must be a guard that') + what.replace('know', 'know' if who != 'a guard' else 'knows') % (self.pick('already ', 'then '), by, tail),
             'for every door, ' + (who if who != 'a guard' else 'Ana') + (' must never' if no else ' must always') + what % ('', by, tail),
@@ -151,7 +155,7 @@ class Typed:
         x = self.r.random(); w = self.w; self.seen = []
         if self.chance(.04) and ('opening',) in [b for _, b in w.states.get('know', ())]: s = self.knows(); return s[0].upper() + s[1:]
         k = self.r.choice([k for k in w.kinds if tuple(k.split()) in w.forms['Noun.sg'] and k != 'thing' and not w.is_a(k, 'event') and k not in ('person', 'place')])
-        if x < .02: a = self.r.choice(list(w.amounts.values())); return 'What is the %s %s of all %s?' % (self.pick('average', 'total'), a.name, self.plural(self.kind(a.kinds)))
+        if x < .02: a = self.r.choice(list(w.amounts.values())); return 'What %s the %s %s of all %s%s?' % (*(('was', 'average') if self.chance(.5) else ('is', 'total')), a.name, self.plural(self.kind(a.kinds)), self.pick(' now', ' at the end of the last story night') if a.changes else '')
         if x < .03: k = self.share()[0]; return 'What percentage of %s %s?' % (self.plural(k), self.vp(k, 'past', False, 1))
         if x < .04: k = self.r.choice(list(w.names)); return 'How long was %s %s?' % (k, self.vp(w.names[k][0], 's', False, 0).split(' ', 1)[-1])
         if x < .08:
@@ -226,7 +230,7 @@ def work(args):
             f = rs[0].formula; t = [] if 'nless ' in s else turned_round(f)          # what lifts a rule doesn't depend on whom the rule is about
             if t: bad.append((s, 'the order of the sentence is not the order of the formula', t))
             if rs[0].opens: n['refused'] += 1; continue
-            n['accepted'] += 1; Say(w).of(f)
+            n['accepted'] += 1; Say(w).of(f); n['of them about amounts that change'] += any(x in repr(f) for x in ("'purse'", "'warmth'")); n['of them about a difference'] += "'plus'" in repr(f)
             if start == 'QUESTION':
                 for _ in range(3): d.history = history(rng, d); d.answer(rs[0])
                 continue

@@ -24,14 +24,21 @@ def check(d, a):
         for kind, line, source, fact, text in sorted(rs, key=lambda r: -1 if r[1] is None else r[1]):
             if d.where(line) != last: last = d.where(line); print(tab + last)
             print('%s  %s: %s' % (tab, kind, text))
-    rs = d.reports(); show_reports(rs); ps = d.paths()
-    for skip, more in ps:
-        if skip is None: print('the solver gave up on %d of the checks with scenes skipped' % len(more)); continue
-        print('if %s skipped: ' % ('this is' if len(skip) == 1 else 'these are') + '; '.join(map(d.scenes_of, skip))); show_reports(more, '  ')
-    if not rs and not ps and (d.scenes or d.history.events): print('no gaps, contradictions or broken rules' + ', whichever scenes are skipped' * bool(d.optional))
-    if d.optional and d.questions: print('the answers are for the story with every scene in it:')
-    for no, s, r in d.questions: print('%s %s' % (s, d.answer_text(r)))
+    rs = [] if d.choices else d.reports(); show_reports(rs); ps = d.paths(); skipped = any(m[0] != 'if' for ms in d.marks.values() for m in ms)
+    for what, more in ps:
+        if what is None: print('the solver gave up on %d of the checks with scenes left out' % len(more)); continue
+        if what: print(d.takes(what))
+        show_reports(more, '  ' * bool(what))
+    if not rs and not ps and (d.scenes or d.history.events): print('no gaps, contradictions or broken rules' + ', ' * bool(d.marks) + ' and '.join(['whatever is picked'] * bool(d.choices) + ['whichever scenes are skipped'] * skipped))
+    if skipped and d.questions: print('the answers are for the story with every scene in it:' if not d.choices else 'the answers are for the story with nothing skipped:')
+    for no, s, r in d.questions: answer(d, s + ' ', r)
     return int(bool(rs or ps or d.problems))
+def answer(d, q, r):            # one line, or one for each way to pick
+    got = d.answers(r)
+    if len(got) == 1 and not got[0][0]: print(q + got[0][1]); return
+    if q: print(q.strip())
+    for what, a in got: print('  ' * bool(q) + '%s %s' % (d.takes(what), a))
+    if len(got) == 1: print('  ' * bool(q) + "(there are too many choices to go through them all)")
 def show(d, r): print('  = ' + ('' if not r.ask else {'yes': 'is it so that ', 'number': 'how many: ', 'when': 'at what times: ', 'list': 'list them: ', 'amount': 'how much: ', 'long': 'how long: ', 'share': ''}[r.ask[0]]) + d.say.of(r.formula).removeprefix('at some moment: ' if r.ask and r.ask[0] == 'long' else ''))
 def read_all(d, a):
     if a.sentence: r = read(d.words, a.sentence, n := []); show(d, r); [print('  another reading was ruled out: ' + x) for x in n]; return 0
@@ -44,7 +51,7 @@ def words(d, a):
         if section != last: print(section); last = section
         print('  %-14s %s' % (w, forms))
     return 0
-def ask(d, a): print(d.answer_text(read(d.words, a.sentence or '', None, 'QUESTION'))); return 0
+def ask(d, a): answer(d, '', read(d.words, a.sentence or '', None, 'QUESTION')); return 0
 def clash(d, a):
     from . import solve
     refused(d)

@@ -1933,7 +1933,7 @@ At the end of every story night, Ana must know that the thief opened a door.
 For every door, the baker must never know that the thief opened the door.
     = for every door: at no moment: there is an opening of the door by the thief up to that moment where the baker knows the opening at that moment
 For every door, the baker must never know that anyone opened the door.
-    REFUSED 'know that ... any character ...' can mean knowing which character, or only that there was one. Say '... know any opening ...' or 'For every character X, ...'
+    = for every door: at no moment: there is a person where there is an opening of the door by the person up to that moment where the baker knows of the opening at that moment
 For every door, the baker must never know who opened the door.
     REFUSED 'not know who ...' can mean none of them, or not all of them. For none of them, say 'For every character X, ... never know that X ...' or '... never know any opening ...'
 When the thief opens a door, the baker must not then know who opened the door.
@@ -2017,16 +2017,170 @@ For every door, for every character X that opened the door, Ana must always know
 Ana must never know any opening by the thief.
     = at no moment: there is an opening by the thief where Ana knows the opening at that moment
 For every door, Ana must always know that the door was opened.
-    REFUSED that can mean knowing who did it, or only that it happened. Say 'by ...' with a name, or '... know an opening ...', with 'any' after 'not' or 'never'
+    = for every door: at every moment: there is an opening of the door up to that moment where Ana knows of the opening at that moment
 For every door, Ana must never know that the door was opened.
-    REFUSED that can mean knowing who did it, or only that it happened. Say 'by ...' with a name, or '... know an opening ...', with 'any' after 'not' or 'never'
+    = for every door: at no moment: there is an opening of the door up to that moment where Ana knows of the opening at that moment
 For every door, Ana must always know that the door was opened by the thief.
     = for every door: at every moment: there is an opening of the door by the thief up to that moment where Ana knows the opening at that moment
 For every door, Ana must never know that the door was opened by anyone.
-    REFUSED 'know that ... any character ...' can mean knowing which character, or only that there was one. Say '... know any opening ...' or 'For every character X, ...'
+    = for every door: at no moment: there is an opening up to that moment where (there is a person where the opening is of the door, and the opening is by the person), and Ana knows of the opening at that moment
 At the end of every story night, Ana must know who opened a door.
     REFUSED 'know who ... a door' can be about one door or about each. Give a name, or say 'For every door X, ...'
 Does Ana know that anyone opened a door now?
     REFUSED 'know that ... a door ...' can mean knowing which door, or only that there was one. Say '... know an opening ...' or give a name
 Does nobody know any opening now?
     = yes: there is no person where there is an opening where the person knows the opening now
+For every door, Ana must always know that someone opened the door.
+    = for every door: at every moment: there is a person where there is an opening of the door by the person up to that moment where Ana knows of the opening at that moment
+For every door, Ana must never know that someone opened the door.
+    REFUSED after 'not', 'no' or 'never', say 'anyone', not 'someone': 'not ... someone' can mean none, or not one of them
+For every door, the baker must never know that a character opened the door.
+    REFUSED after 'not', 'no' or 'never', say 'any character': 'a character' can mean none, or not one of them
+Ana must always know that someone opened a door.
+    REFUSED 'know that ... a door ...' can mean knowing which door, or only that there was one. Say '... know an opening ...' or give a name
+For every door, Ana must always know that a guard opened the door.
+    REFUSED 'know that ... a guard ...' can mean knowing which guard, or only that there was one. Say '... know an opening ...' or give a name
+Ana must always know of an opening by the thief.
+    = at every moment: there is an opening by the thief where Ana knows of the opening at that moment
+Ana must never know of any opening.
+    = at no moment: there is an opening where Ana knows of the opening at that moment
+The thief must open every door of which Ana knows.
+    REFUSED it isn't a sentence this language knows. It could be followed up to 'The thief must open every door'
+When a character forgets a riddle, the character must already know of the last opening.
+    REFUSED 'forgets' is not in the language or the word list
+When a character opens a door, Ana must then know of the opening.
+    = for every character: for every door: for every opening of the door by the character: Ana knows of the opening just after the opening
+When a character opens a door, Ana must then know that the door was opened.
+    = for every character: for every door: for every opening of the door by the character: there is an opening (opening 2) of the door up to the opening where Ana knows of the opening 2 just after the opening
+Ana must always know that anyone opened the vault.
+    REFUSED 'anyone' goes with 'not', 'no', 'only' or a description. Here say 'everyone' or 'someone'
+For every door X, when a character opens X, there must be no guard that already knows that anyone opened X.
+    = for every door: for every character: for every opening of the door by the character: there is no guard where there is a person where there is an opening (opening 2) of the door by the person before the opening where the guard knows of the opening 2 just before the opening
+Which openings does Ana know of now?
+    = list: there is an opening where Ana knows of the opening now
+Did Ana know of the first opening at the end of the last story night?
+    = yes: there is an opening where (there is no opening 2 before the opening), and there is a story night where (there is no story night 2 where the start of the story night 2 is after the start of the story night), and Ana knows of the opening at the end of the story night
+For every door, Ana must always know that someone woke the baker.
+    REFUSED the word list doesn't say who can know what happened. Add a line such as 'character knows of waking' under STATES
+For every door, Ana must always know that someone that was awake opened the door.
+    REFUSED say when: 'always', 'throughout ...' or 'at the end of ...'
+There must be no character that always knows that the baker was woken.
+    REFUSED the word list doesn't say who can know what happened. Add a line such as 'character knows of waking' under STATES
+For every door, when a character locks the door, there must be a guard that already knows that the door was opened.
+    = for every door: for every character: for every locking of the door by the character: there is a guard where there is an opening of the door before the locking where the guard knows of the opening just before the locking
+Ana must always be richer than the thief.
+    = at every moment: the purse of Ana is more than the purse of the thief at that moment
+Ana must be richer than the thief.
+    REFUSED say when: 'already' (just before), 'then' (just after), 'always', 'throughout ...' or 'at the end of ...'
+Ana must never have a purse of less than 5 euros.
+    = at no moment: the purse of Ana is less than 5 euros at that moment
+The purse of Ana must be at least 5 euros throughout every story night.
+    = for every story night: at every moment when it is in the story night: the purse of Ana is at least 5 euros at that moment
+The purse of Ana must be at least 5 euros during every story night.
+    REFUSED 'during' with 'purse' can mean all the time or at some moment. Say 'throughout ...', 'from ... until ...' or 'at some moment during ...'
+When a character pays Ana, Ana must then have a purse of at least 5 euros.
+    = for every character: for every payment of Ana by the character: the purse of Ana is at least 5 euros just after the payment
+When a character pays Ana, Ana must already be at least 2 euros richer than the character.
+    = for every character: for every payment of Ana by the character: the purse of Ana is at least 2 euros more than the purse of the character just before the payment
+When Ana pays a character that has a purse of more than 5 euros, the character must then be awake.
+    = for every character: for every payment of the character by Ana where the purse of the character is more than 5 euros just before the payment: the character is awake just after the payment
+While Ana is poorer than the thief, Ana must not pay any character.
+    = there is no character where there is a payment of the character by Ana where the purse of Ana is less than the purse of the thief just before the payment
+If Ana is poorer than the thief, Ana must not pay any character.
+    REFUSED say 'While ...' for something that can change
+While Ana is taller than the thief, Ana must not pay any character.
+    REFUSED 'While' needs something that can change. Say 'If ...' for what never changes, or 'When ...' for something that happens
+Ana must not pay the thief unless Ana is richer than the thief.
+    = there is no payment of the thief by Ana where the purse of Ana is not more than the purse of the thief just before the payment
+Ana must not pay any character with a worth of more than the purse of the thief.
+    = there is no character where there is a payment of the character by Ana where the worth of the payment is more than the purse of the thief just before the payment
+Every character must always be richer than the average purse of all guards.
+    = for every character: at every moment: either (there is no guard), or the purse of the character is more than the average purse of all guards at that moment
+The total purse of all characters must always be 10 euros.
+    = at every moment: the total purse of all characters is exactly 10 euros at that moment
+At the end of every story night, every guard must be at least 1 euro richer than every guard.
+    = for every story night: for every guard: for every guard 2: either the guard is the guard 2, or the purse of the guard is at least 1 euro more than the purse of the guard 2 at the end of the story night
+At every moment, there must be a guard that is richer than the thief.
+    = at every moment: there is a guard where the purse of the guard is more than the purse of the thief at that moment
+There must be a guard that is always richer than the thief.
+    = there is a guard where at every moment: the purse of the guard is more than the purse of the thief at that moment
+Every guard must always be richer than a guard.
+    = for every guard: at every moment: there is a guard (guard 2) where the purse of the guard is more than the purse of the guard 2 at that moment
+The warmth of the vault must be at least 5 °C before the thief enters the vault.
+    REFUSED that can mean all the time, or only at that moment. Say 'When ..., ... must already ...'
+Ana must be then richer than the thief.
+    REFUSED 'then' needs a 'When ...' to say at which moment
+Ana must pay the thief before Ana is richer than the thief.
+    REFUSED after 'before' or 'after', say one thing that happens
+What is the purse of Ana?
+    REFUSED say at which moment: 'now' or 'at the end of ...'
+What is the purse of Ana now?
+    = amount: the purse of Ana now
+What is the height of Ana now?
+    REFUSED 'height' never changes, so it takes no time
+What was the purse of Ana at the end of the last story night?
+    = amount: for every story night where there is no story night 2 where the start of the story night 2 is after the start of the story night: the purse of Ana at the end of the story night
+What was the purse of Ana throughout the last story night?
+    REFUSED say at which moment: 'now' or 'at the end of ...'
+What is the average purse of all guards now?
+    = amount: the average purse of all guards now
+How long was Ana richer than the thief?
+    = long: at some moment: the purse of Ana is more than the purse of the thief at that moment
+How long was Ana taller than the thief?
+    REFUSED 'how long' asks about something that can change, such as being in a place. For what happens, ask 'when'
+Who is richer than the thief now?
+    = list: there is a character where the purse of the character is more than the purse of the thief now
+Which guards had a purse of more than 5 euros at the end of every story night?
+    = list: there is a guard where for every story night: the purse of the guard is more than 5 euros at the end of the story night
+Ana must be at least 5 cm taller than the thief.
+    = the height of Ana is at least 5 cm more than the height of the thief
+Ana must be exactly 5 cm shorter than the thief.
+    = the height of Ana is exactly 5 cm less than the height of the thief
+Ana must be more than 5 cm taller than every guard.
+    = for every guard: either Ana is the guard, or the height of Ana is more than 5 cm more than the height of the guard
+Ana must be 5 cm taller than the thief.
+    REFUSED '5 cm more' can mean exactly that much, or at least that much. Say which
+Ana must be at most 5 cm taller than the thief.
+    REFUSED it isn't clear whether that rules out the other way round too. Say '... must not be more than 5 cm ... than ...'
+Ana must not be more than 5 cm taller than the thief.
+    = the height of Ana is not more than 5 cm more than the height of the thief
+Ana must be at least 0 cm taller than the thief.
+    REFUSED a difference is more than 0
+Ana must be at least 5 g taller than the thief.
+    REFUSED the word list gives 'height' in cm, so say '... cm'
+Ana must be at least 5 cm taller than the average height of all guards.
+    = either (there is no guard), or the height of Ana is at least 5 cm more than the average height of all guards
+The height of Ana must be at least 5 cm more than the height of the thief.
+    = the height of Ana is at least 5 cm more than the height of the thief
+The height of Ana must be at least 5 cm less than the height of Ana.
+    REFUSED nothing can be compared with itself
+Every key must weigh at least 5 g more than a key.
+    = for every key: there is a key (key 2) where the weight of the key is at least 5 g more than the weight of the key 2
+Every key must weigh at least 5 g less than the average weight of all keys.
+    = for every key: either (there is no key 2), or the weight of the key is at least 5 g less than the average weight of all keys
+Every guard must have a height of exactly 5 cm more than the height of a door.
+    = for every guard: there is a door where the height of the guard is exactly 5 cm more than the height of the door
+Who is at least 5 cm taller than Ana?
+    = list: there is a character where the height of the character is at least 5 cm more than the height of Ana
+What is the average purse of all guards in the vault now?
+    = amount: the average purse of all guards for which the guard is in the vault now now
+What was the total purse of all guards that were awake at the end of the last story night?
+    REFUSED it has 2 readings:
+        What was the total purse of all guards that [were awake at the end of the last story night]?   (say at which moment: 'now' or 'at the end of ...')
+        What was the total purse of all guards [that were awake] at the end of the last story night?
+What is the total purse of all guards that opened a door now?
+    = amount: the total purse of all guards for which there is a door where there is an opening of the door by the guard now
+What was the total purse of all guards that opened a door at the end of the last story night?
+    REFUSED 'open' happens; it doesn't hold at a moment. Say 'during ...', or 'within ... after ...'
+The total purse of all characters that are taller than Ana must always be at least 3 euros.
+    = at every moment: the total purse of all characters for which the height of the character is more than the height of Ana is at least 3 euros at that moment
+The average height of all guards that are at least 5 cm taller than Ana must be at most 200 cm.
+    = either (there is no guard where the height of the guard is at least 5 cm more than the height of Ana), or the average height of all guards for which the height of the guard 2 is at least 5 cm more than the height of Ana is at most 200 cm
+The average height of all characters that are taller than every guard must be at most 200 cm.
+    = either (there is no character where for every guard: either the character is the guard, or the height of the character is more than the height of the guard), or the average height of all characters for which for every guard 2: either the character 2 is the guard 2, or the height of the character 2 is more than the height of the guard 2 is at most 200 cm
+Ana must never be richer than the thief at the end of any story night unless Ana is awake.
+    REFUSED say when: 'always', 'throughout ...' or 'at the end of ...'
+Ana must be in the vault or the kitchen throughout every story night.
+    REFUSED with 'or', it isn't clear whether it has to be the same one all the time. If not, put the time in front: 'Throughout ..., ... or ...'
+Throughout every story night, Ana must be in the vault or the kitchen.
+    = for every story night: at every moment when it is in the story night: either Ana is in the vault at that moment, or Ana is in the kitchen at that moment

@@ -4,7 +4,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [os.path.dirna
 try: import z3
 except ImportError: print('z3-solver is not installed, so this test is skipped'); sys.exit(0)
 from meaninglore import Document, read, solve
-from words import LOGS, HOUSE, DOORS, GATES, CPUS
+from words import LOGS, HOUSE, DOORS, GATES, BANK, CPUS
 A = "The server must answer every request within 200 ms after the request."
 B = "During every maintenance, the server must not answer any request."
 A2 = "The server must answer every request that arrives outside every maintenance within 200 ms after the request."
@@ -14,6 +14,8 @@ C = "When a request fails, its sender must retry the request within 10 s after t
 D = "Every 2 retries of the same request must be at least %d s apart."
 LOCK = "When Ana enters the vault, every door must already be locked."
 ENTER = "Ana must enter the vault."
+PAY = "When the bank asks a client, the client must pay the bank with a size of at least 3 euros within 10 s after the request."; EARN = BANK.replace('AMOUNTS\n', 'client earns bank | noun income\n  raises the balance of the client by 1 euro\nAMOUNTS\n')
+def rich(n, words=BANK): return words + 'START\nThe balance of Ana is %s euros.\n' % n
 CLASHES = [     # word list, rules, who, clash? (the numbers of the rules that clash), size of the world if not 1
     (LOGS, [A], 'the server', None), (LOGS, [A, B], 'the server', [0, 1]), (LOGS, [A2, B], 'the server', None), (LOGS, [A2, B, L], 'the server', [0, 1, 2]), (LOGS, [A, L], 'the server', None),
     (LOGS, [C, D % 6], 'client', [0, 1]), (LOGS, [C, D % 5], 'client', None),        # retries at 0, 5 and 10 s just fit
@@ -47,7 +49,11 @@ CLASHES = [     # word list, rules, who, clash? (the numbers of the rules that c
     (DOORS, ["Ana must open the oak door.", "While a door is locked, Ana must not open it.", "Ana must not unlock any door."], 'Ana', [0, 1, 2]), (DOORS + 'START\nThe oak door has a height of 200 cm.\n', ["Ana must open the oak door.", "While a door is locked, Ana must not open it.", "Ana must not unlock any door."], 'Ana', [0, 1, 2]),         # an amount says nothing about how states begin
     (HOUSE, ["Before the thief enters the vault, Ana must enter the kitchen."], 'Ana', [0]), (HOUSE, ["Ana must enter the kitchen within 2 min after the thief enters the vault."], 'Ana', None),
     (HOUSE, ["Every guard that is not Ana must open every door.", "No guard may open any door."], 'guard', [0, 1]), (HOUSE, ["Every guard that is not Ana must open every door.", "No guard that is not Ana may open any door."], 'guard', [0, 1]), (HOUSE, ["Every guard that is not Ana must open every door.", "No character may open any door unless the character is a guard."], 'guard', None),
-    (LOGS.replace('noun retry', 'noun retry\n  needs every request is marked') + 'STATES\nrequest is marked\nserver is ready\nSTART\nThe server is ready.\n', ["Every request must be retried."], 'client', [0])]
+    (LOGS.replace('noun retry', 'noun retry\n  needs every request is marked') + 'STATES\nrequest is marked\nserver is ready\nSTART\nThe server is ready.\n', ["Every request must be retried."], 'client', [0]),
+    (BANK, [PAY], 'Ana', [0]), (rich(20), [PAY], 'Ana', None), (rich(4), [PAY], 'Ana', None), (rich(7), [PAY], 'Ana', [0]),       # a charge can leave 2 euros of 7, but there is none of 4
+    (rich(2, EARN), [PAY], 'Ana', None), (rich(2, EARN), [PAY, "Ana must not earn the bank."], 'Ana', 'unknown'), (rich(3), [PAY, "Ana must always have a balance of at least 1 euro."], 'Ana', [0, 1]), (rich(4), [PAY, "Ana must always have a balance of at least 1 euro."], 'Ana', None),
+    (rich(0, BANK.replace('size in euros', 'size in euros | can be negative')), [PAY.replace('3', '60'), "Ana must not pay the bank with a size of less than -1 euro."], 'Ana', 'unknown'),         # paying less than nothing makes Ana richer
+    (rich(9), ["Ana must have a balance of less than 5 euros now."], 'Ana', None), (rich(9), ["Ana must have a balance of less than 4 euros now.", "Ana must not pay the bank."], 'Ana', 'unknown')]         # how many of our own events a balance takes isn't worked out
 FOLLOWS = [     # word list, rules, claim, does it follow?
     (LOGS, [A], A.replace('200', '300'), 'yes'), (LOGS, [A], A.replace('200', '100'), 'no'), (LOGS, [A], "Every request must be answered.", 'yes'),
     (LOGS, ["There must be an admin that approves every deploy."], "Every deploy must be approved by an admin.", 'yes'), (LOGS, ["Every deploy must be approved by an admin."], "There must be an admin that approves every deploy.", 'no'),
@@ -58,7 +64,11 @@ FOLLOWS = [     # word list, rules, claim, does it follow?
     (LOGS, [], "No request may fail.", 'no'), (LOGS + 'STATES\nrequest is open\nEVENTS\nclient greets server | noun greeting\n  starts every request is open\n', [], "When a client greets a server, every request must then be open.", 'yes'),
     (LOGS, ["No request may be larger than 2 MB."], "Every request must be smaller than 2.5 MB.", 'yes'), (LOGS, ["No request may be larger than 2.5 MB."], "Every request must be smaller than 2.5 MB.", 'no'),
     (LOGS, ["No request may be larger than 2 MB."], "The average size of all requests must be at most 2 MB.", 'yes'), (LOGS, ["The average size of all requests must be at most 2 MB."], "No request may be larger than 2 MB.", 'no'), (LOGS, ["At least 50% of requests must be answered."], "Every request must be answered.", 'no'),
-    (HOUSE, ["No character may open any door."], "Only a guard may open a door.", 'yes'), (HOUSE, ["Only a guard may open a door."], "The thief must not open any door.", 'yes')]     # the word list says the thief is a character, not a guard
+    (HOUSE, ["No character may open any door."], "Only a guard may open a door.", 'yes'), (HOUSE, ["Only a guard may open a door."], "The thief must not open any door.", 'yes'),
+    (BANK, [], "When the bank charges Ana, Ana must already have a balance of at least 5 euros.", 'yes'), (BANK, [], "When the bank charges Ana, Ana must already have a balance of at least 6 euros.", 'no'), (EARN, [], "When the bank charges Ana, Ana must already have a balance of at least 5 euros.", 'no'),        # an income can come at the same moment
+    (BANK, ["Ana must always have a balance of at least 2 euros."], "When the bank charges Ana, Ana must already have a balance of at least 7 euros.", 'yes'), (rich(9), [], "Ana must always have a balance of at most 9 euros.", 'yes'), (rich(9, EARN), [], "Ana must always have a balance of at most 9 euros.", 'no'),
+    (HOUSE, ["Ana must be at least 5 cm taller than the thief."], "Ana must be at least 3 cm taller than the thief.", 'yes'), (HOUSE, ["Ana must be at least 5 cm taller than the thief."], "Ana must be at least 6 cm taller than the thief.", 'no'), (HOUSE, ["Ana must be at least 5 cm taller than the thief."], "The thief must be shorter than Ana.", 'yes'), (HOUSE, ["Ana must not be more than 5 cm taller than the thief."], "Ana must be taller than the thief.", 'no'),
+    (HOUSE, ["The thief must be exactly 5 cm shorter than Ana."], "Ana must be exactly 5 cm taller than the thief.", 'yes')]     # the word list says the thief is a character, not a guard
 def one(job):
     kind, words, rules, x, want, *size = job; d = Document(words + 'RULES\n' + '\n'.join(rules)); assert not d.problems, d.problems; fs = [f for _, _, f in d.rules]
     if kind == 'clash':

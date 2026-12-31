@@ -5,7 +5,7 @@
     EVENTS    teller (character) tells clue to listener (character) | past told | noun telling
                   needs the teller knows the clue
                   starts the listener knows the clue
-    STATES    account is locked        character knows clue | past knew | participle known
+    STATES    account is locked        character knows clue | past knew | participle known        character knows of opening
     FIXED     request has token        key is red
     AMOUNTS   request has size in MB | more larger | less smaller        deploy has cost in euros | verb costs
 """
@@ -52,9 +52,10 @@ class Verb:
         self.base, self.kind, self.roles, self.names, self.subject, self.noun = base, kind, roles, names, subject, noun
         self.effects = []       # (needs|starts|ends, text, line number)
 
+CHANGES = {'raises': 'by', 'lowers': 'by', 'sets': 'to'}        # what an event can do to an amount
 class Amount:
     """dim: what it is measured in, so that only like is compared with like. scale: how many of the smallest unit one of its own unit is."""
-    def __init__(self, name, kinds, dim, scale, unit, negative): self.name, self.kinds, self.dim, self.scale, self.unit, self.negative = name, kinds, dim, scale, unit, negative; self.words = []; self.verb = None
+    def __init__(self, name, kinds, dim, scale, unit, negative): self.name, self.kinds, self.dim, self.scale, self.unit, self.negative = name, kinds, dim, scale, unit, negative; self.words = []; self.verb = None; self.changes = False
     def too_low(self, n): return n < 0 and not self.negative and "'%s' is never below 0. If it can be, add '| can be negative' to its line in the word list" % self.name
 
 class Words:
@@ -73,7 +74,7 @@ class Words:
             if not line: continue
             if re.fullmatch('[A-Z]+', line): section = line; continue
             try:
-                m = re.match(r'(needs|starts|ends)\s+(.*)', line)
+                m = re.match(r'(needs|starts|ends|raises|lowers|sets)\s+(.*)', line)
                 if m and section == 'EVENTS':
                     if not verb: raise Problem('there is no event above this line')
                     verb.effects.append((m[1], m[2].rstrip('.'), no))
@@ -88,6 +89,14 @@ class Words:
             if (n,) not in self.forms.get('Noun.sg', {}): self.add_noun(n)
         self.form('Noun.pl', 'people', 'person')
         for a in self.amounts.values(): self.one_sense(a)
+        for v in self.verbs.values():
+            for what, line, no in v.effects:
+                if what in CHANGES:
+                    a = max((a for a in self.amounts.values() if line.lower().startswith('the %s of ' % a.name)), key=lambda a: len(a.name), default=None)
+                    if not a: raise Problem("line %d: write it as '%s the balance of the account %s 5 euros', with something from AMOUNTS" % (no, what, CHANGES[what]))
+                    if any(self.is_a(k, 'event') for k in a.kinds): raise Problem("line %d: the %s of an event never changes. Only a thing can have an amount that changes" % (no, a.name))
+                    a.changes = True
+                    if what == 'sets' and sum(w in CHANGES and l.lower().startswith('the %s of ' % a.name) for w, l, _ in v.effects) > 1: raise Problem("line %d: 'sets the %s' has to be the only change of a %s in one event, because the order would matter" % (no, a.name, a.name))
         for kind, roles in self.event_roles.items():        # "an answer with a token": the answer has it, or it was used to answer?
             for r, ks in roles.items():
                 p = 'have' if r == 'with' else r
@@ -218,14 +227,17 @@ class Words:
             elif ws[0] == 'is':
                 p = ' '.join(ws[1:]).lower(); sig = (ks, None); f = None; self.form('Adj', p, p)
             else:
-                f = self.verb_forms(ws[0].lower(), o); p = f['base']; _, obj, rest = self.take_arg(ws[1:]) if ws[1:] else (None, None, [])
+                f = self.verb_forms(ws[0].lower(), o); p = f['base']
+                for c, w in f.items(): self.form('Vk.' + c, w, p)
+                if ws[1:2] == ['of']: f = {c: w + ' of' for c, w in f.items()}; p = f['base']; del ws[1]         # "character knows of opening": that it happened, but not who did it
+                _, obj, rest = self.take_arg(ws[1:]) if ws[1:] else (None, None, [])
                 if obj is None or rest: raise Problem("write it as 'character knows clue' or 'account is locked'")
                 sig = (ks, obj)
                 for c, w in f.items(): self.form('Vs.' + c, w, p)
         if p in self.verbs or p in (self.states if fixed else self.fixed): raise Problem("'%s' already has a meaning: one word, one sense" % p)
         table.setdefault(p, []).append(sig); self.shape.setdefault(p, f)
 
-    # ---- amounts: numbers that never change, such as "request has size in MB | more larger | less smaller"
+    # ---- amounts: numbers that never change unless an event changes them, such as "request has size in MB | more larger | less smaller"
     def add_amount(self, line):
         head, o = self.options(line, ('more', 'less', 'verb', 'past', 'participle', 'base', 'can')); m = re.fullmatch(r'(.+?) has (?:an? )?(.+?)(?: in (.+))?', head)
         if not m: raise Problem("write an amount as 'request has size in MB', or 'story has rating' for a plain number")
@@ -278,6 +290,6 @@ class Words:
         verb = lambda b: '%s, %s, %s' % (self.shape[b]['s'], self.shape[b]['past'], self.shape[b]['pp'])
         out = [('KINDS', k, many[k]) for k in self.kinds if k in many and k not in self.verb_of and k not in ('thing', 'person')]
         out += [('EVENTS', b, verb(b) + ('; %s, %s' % (v.noun, many[v.noun]) if v.noun else '; no noun')) for b, v in self.verbs.items()]
-        out += [('AMOUNTS', a.name, '; '.join(filter(None, (a.unit and 'in ' + a.unit or 'a plain number', a.verb and '%s, %s, %s' % (a.verb['s'], a.verb['past'], a.verb['pp']), ', '.join(a.words))))) for a in self.amounts.values()]
+        out += [('AMOUNTS', a.name, '; '.join(filter(None, (a.unit and 'in ' + a.unit or 'a plain number', a.changes and 'can change', a.verb and '%s, %s, %s' % (a.verb['s'], a.verb['past'], a.verb['pp']), ', '.join(a.words))))) for a in self.amounts.values()]
         return out + [(s, p, verb(p) if self.shape[p] else 'is ' + p) for s, t in (('STATES', self.states), ('FIXED', self.fixed)) for p in t]
     def kinds_text(self, ks): return ' or '.join(an(k) for k in ks)

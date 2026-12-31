@@ -76,9 +76,9 @@ class LongWay(Chart):           # tries every symbol at every word
 def changed(h, id=lambda x: x, time=lambda t: t):       # the same history with other ids or times
     def of(x): return ('that', x[1], of(x[2]), of(x[3]), x[4]) if isinstance(x, tuple) else id(x) if x and x not in h.words.names else x
     evs = [Event(id(e.id), e.kind, (time(e.start[0]), e.start[1]), (time(e.end[0]), e.end[1]), e.line, **{r: of(x) for r, x in e.roles.items()}) for e in h.events]
-    d = Document.__new__(Document); d.words, d.effects, d.start, d.sizes, d.begin = h.words, h.doc.effects, None, [], [(p, of(a), of(b)) for p, a, b in h.first]
+    d = Document.__new__(Document); d.words, d.effects, d.changes, d.start, d.sizes, d.begin = h.words, h.doc.effects, h.doc.changes, None, [], [(p, of(a), of(b)) for p, a, b in h.first]
     return d.run(evs, {id(x): k for x, k in h.things.items() if x not in h.words.names}, [(p, of(a), of(b)) for p, a, b in h.fixed], {(a, of(x)): n for (a, x), n in h.amounts.items()})
-plain = lambda f: re.sub(r'Fraction\((\d+), (\d+)\)', r"('part', \1, \2)", repr(f))
+plain = lambda f: re.sub(r'Fraction\((-?\d+), (\d+)\)', lambda m: str(int(m[1]) / int(m[2])), repr(f))
 def as_log(rng, d, h):          # written out as a log, with the lines in any order
     rows = [{'event': d.words.verb_of[e.kind].noun or d.words.verb_of[e.kind].base if e.kind in d.words.verb_of else e.kind, 'id': e.id, 't': e.start[0], 'end': e.end[0], **e.roles, **{a: float(n / d.words.amounts[a].scale) for (a, x), n in h.amounts.items() if x == e.id}} for e in h.events]; ids = {e.id for e in h.events}
     rows += [{'thing': x, 'kind': ', '.join(k)} for x, k in h.things.items() if x not in d.words.names] + [{'fact': p, 'of': [x for x in xs if x]} for p, *xs in h.fixed] + [{'fact': a, 'of': x, 'is': float(n / d.words.amounts[a].scale)} for (a, x), n in h.amounts.items() if x not in ids]
@@ -121,7 +121,7 @@ def work(args):
                 full = changed(h); full.among = lambda kind, *_: full.domain(kind); expect('evaluator short cut', full.true(f) == v, s)
                 expect('moved in time', changed(h, time=lambda t: t + 86400000).true(f) == v, s); expect('other ids', changed(h, id=lambda x: x + ' b').true(f) == v, s)
                 if len({p[0] for p in h.points}) == len(h.points): expect('from a log', as_log(rng, d, h).true(f) == v, s)
-                d.history = h; d.rules = [(1, s, f)]; expect('reports', bool(d.reports()) != v, s, d.reports())
+                d.history = h; d.rules = [(1, s, f)]; rs = [r for r in d.reports() if r[2] == 1]; expect('reports', bool(rs) != v, s, rs)
     return n, bad, seen
 if __name__ == '__main__':
     secs = float(sys.argv[1]) if len(sys.argv) > 1 else 20; seed = int(sys.argv[2]) if len(sys.argv) > 2 else 0

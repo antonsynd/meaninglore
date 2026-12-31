@@ -4,7 +4,7 @@ Time is a line of points (time, place in the list). States change at events, so 
 a "moment" is one of those gaps. Gap 0 is before everything; the last gap is "now"."""
 import bisect, operator
 from fractions import Fraction
-from .meaning import contains
+from .meaning import contains, KNOWING
 from .words import Problem, exact
 
 INF = float('inf')
@@ -18,7 +18,8 @@ class Event:
 
 class History:
     def __init__(self, words, things=None, events=(), fixed=(), start=(), amounts=()):
-        self.amounts = dict(amounts)       # (name, thing or event) -> number
+        self.amounts = dict(amounts)       # (name, thing or event) -> number. At the start, for one that changes
+        self.levels = {}        # (name, thing) -> [(point, the number from then on, or why it isn't known, the event)]
         self.words = words; self.things = {**words.names, **(things or {})}
         self.events = sorted(events, key=lambda e: e.start); self.fixed = set(fixed); self.by_id = {e.id: e for e in self.events}
         self.points = sorted({p for e in self.events for p in (e.start, e.end)}); self.domains = {}; self.filled = {}; self.starts = {}; self.same = {}; self.frees = {}
@@ -40,6 +41,17 @@ class History:
         self.same.clear()
         s = self.spans.get(fact)
         if s and s[-1][1] > p: s[-1][1] = p
+    def change(self, how, name, x, n, e):       # n: a number, or why there is none
+        self.same.clear(); ls = self.levels.setdefault((name, x), [])
+        def new():
+            if isinstance(n, Problem): raise n
+            if how == 'sets': return n
+            old = ls[-1][1] if ls else self.amount(name, x)
+            if isinstance(old, Problem): raise old
+            return old + n if how == 'raises' else old - n
+        try: n = exact(new())
+        except Problem as why: n = why          # said only if a rule or a question needs it
+        ls.append((e.end, n, e))
     def domain(self, kind):
         if kind not in self.domains:
             is_a = self.words.is_a
@@ -78,7 +90,9 @@ class History:
     def after(self, p): return bisect.bisect_right(self.points, p)
     def gap(self, m): return (self.points[m - 1] if m else (-INF, 0)), (self.points[m] if m < len(self.points) else (INF, 0))
     def holds(self, fact, m):
-        a, b = self.gap(m); s = self.spans.get(fact, ()); i = bisect.bisect_right(s, a, key=lambda x: x[0]) - 1; return i >= 0 and b <= s[i][1]        # the spans are in order
+        a, b = self.gap(m); s = self.spans.get(fact, ()); e = self.by_id.get(fact[2])
+        if e and e.end > a and fact[0].split()[0] in KNOWING: return False          # nobody knows what is still to come
+        i = bisect.bisect_right(s, a, key=lambda x: x[0]) - 1; return i >= 0 and b <= s[i][1]        # the spans are in order
     def now(self): return len(self.points)
 
     # ---- terms
@@ -91,12 +105,18 @@ class History:
         if k == 'num': return t[1]
         if k == 'amount':
             if t[1] == 'lasts': a, b = self.span(t[2], g); return b[0] - a[0]
-            return self.amount(t[1], self.term(t[2], g))
+            return self.amount(t[1], self.term(t[2], g), *[self.moment(m, g) for m in t[3:]])
+        if k == 'plus': n = self.term(t[1], g); return None if n is None else n + t[2][1]
         if k == 'agg':
-            def work(): xs = [self.amount(t[1], x) for x in self.those(t[4], t[3], t[5], g)]; return sum(xs) if t[2] == 'total' else exact(Fraction(sum(xs), len(xs))) if xs else None
+            m = [self.moment(m, g) for m in t[6:]]
+            def work(): xs = [self.amount(t[1], x, *m) for x in self.those(t[4], t[3], t[5], g)]; return sum(xs) if t[2] == 'total' else exact(Fraction(sum(xs), len(xs))) if xs else None
             return work() if self.free(t) - {'amount'} else self.once(self.same, t, work)
         raise ValueError(t)
-    def amount(self, name, x):          # one that isn't given is never guessed
+    def amount(self, name, x, m=None):          # one that isn't given is never guessed
+        ls = self.levels.get((name, x), ()) if m is not None else (); i = ls and bisect.bisect_right(ls, self.gap(m)[0], key=lambda l: l[0])
+        if i:
+            if isinstance(ls[i - 1][1], Problem): raise ls[i - 1][1]
+            return ls[i - 1][1]
         if (name, x) in self.amounts: return self.amounts[name, x]
         w = self.words; unit = w.amounts[name].unit
         if not w.fits((self.by_id[x].kind,) if x in self.by_id else self.things.get(x, ()), w.amounts[name].kinds): return None         # an owner has no height at all

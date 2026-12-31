@@ -1,0 +1,37 @@
+# A story in which the player picks one way in. The two sides count their scenes on their own, and one way needs no scene.
+KINDS
+character: person
+door
+
+NAMES
+Ana, the baker, the thief: character
+the vault: door
+
+EVENTS
+character opens door | noun opening
+    starts  the character knows the opening
+character sees opening | noun sighting
+    starts  the character knows the opening
+character accuses suspect (character) | noun accusation
+
+STATES
+character knows opening
+
+RULES
+When Ana accuses the thief, Ana must already know that the thief opened the vault.
+
+CHOICES
+the roof, the cellar or the front door
+
+SCENES
+2  (if the roof) the thief opens the vault
+3  (if the roof) (optional) Ana sees the opening
+
+2  (if the cellar) the thief opens the vault
+4  (if the cellar) the baker sees the opening
+
+5  Ana accuses the thief
+
+QUESTIONS
+Who knows who opened the vault now?
+Who accused the thief?

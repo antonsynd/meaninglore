@@ -4,14 +4,14 @@
   follows   Does one rule already follow from the others?
 A "no" only covers worlds up to the size that was tried. A "yes" comes with an example history, which can be checked without the solver.
 Assumed of every world: a thing in a role exists; what an event is about isn't later than the event; two events that start and end
-the same state don't fall on the same moment; what lasts has some length. If the document has a START, the states begin as it says,
+the same state, or set and change the same amount, don't fall on the same moment; what lasts has some length. If the document has a START, the states begin as it says,
 and otherwise in whatever way the others choose. An amount that START doesn't give is chosen by whoever causes the event, and by the
-others for a thing; it is never below 0, unless the word list says it can be. Scene numbers and dates aren't supported here."""
+others for a thing (for one that events change, at the start); it is never below 0, unless the word list says it can be. Scene numbers and dates aren't supported here."""
 import itertools, z3
 from fractions import Fraction
 from .words import Problem, exact
 from .model import Event, INF
-from .meaning import TRUE
+from .meaning import TRUE, KNOWING
 from .resolve import sub
 from .say import Say
 
@@ -23,6 +23,10 @@ def join(xs, stop, f):          # leaves out what is settled, so that a story wi
         if k is stop: return z3.BoolVal(stop)
         if k is None: out.append(x)
     return z3.BoolVal(not stop) if not out else out[0] if len(out) == 1 else f(out)
+def pick(xs):                   # the number whose condition holds, or 0
+    out = z3.RealVal(0)
+    for c, n in xs: out = z3.If(c, n, out) if known(c) is None else n if known(c) else out
+    return out
 def And(*xs): return join(xs, False, z3.And)
 def Or(*xs): return join(xs, True, z3.Or)
 def Not(x): return z3.Not(x) if known(x) is None else z3.BoolVal(not known(x))
@@ -49,22 +53,22 @@ class World:
         # ours: how many extra events of each kind 'we' can use, so that a clash isn't just a lack of room
         self.doc, self.w, self.tag, self.controls = doc, doc.words, tag, controls; w = self.w; self.effects = doc.effects
         self.vars = {'they': [], 'we': []}; self.wf = {'they': [], 'we': []}; self.bools = {}; self.obj = {}
-        need = {}; facts = set()
+        need = {}; facts = set(); sizes = {x[1] for f in formulas for x in walk(f) if x[0] in ('amount', 'agg') and x[1] != 'lasts'}        # sizes: the amounts that matter
         for f in formulas:
             for k, n in of_kinds(w, f).items(): need[k] = max(need.get(k, 0), n)
             facts |= {x[1] for x in walk(f) if x[0] == 'holds'}
         # events that change a state in question, and whatever fills a role
         while True:
-            more = dict(need); known = len(facts)
+            more = dict(need); known = len(facts) + len(sizes)
             for k, fx in self.effects.items():
-                if any(f[1] in facts and what != 'needs' for what, f in fx): more.setdefault(k, 1)
+                if any(f[1] in facts and what != 'needs' for what, f in fx) or any(a in sizes for _, a, _, _ in doc.changes[k]): more.setdefault(k, 1)
             for k in list(more):
                 for sk in w.kinds:
                     if w.is_a(sk, k) and sk in w.event_roles:
                         for ks in w.event_roles[sk].values():
                             for r in ks: more.setdefault(r, 1)
-                        facts |= {f[1] for _, f in self.effects.get(sk, ()) if not f[0]}
-            if more == need and len(facts) == known: break
+                        facts |= {f[1] for _, f in self.effects.get(sk, ()) if not f[0]}; sizes |= {b for _, a, _, n in doc.changes.get(sk, ()) for b in ((a, n[0]) if isinstance(n, tuple) else (a,))}
+            if more == need and len(facts) + len(sizes) == known: break
             need = more
         self.sizes = {}
         for k in w.kinds:
@@ -98,7 +102,7 @@ class World:
                 v = self.new(s, z3.Int, e['id'] + ' ' + r); e['roles'][r] = (os, v); self.wf[s].append(And(v >= 0, v < max(len(os), 1)))
                 self.wf[s].append(Implies(e['p'], Or([And(v == j, o['p'], *([o['t'] <= e['t']] if 't' in o else [])) for j, o in enumerate(os)])))
         self.amounts = {}
-        for a in {x[1]: w.amounts[x[1]] for f in formulas for x in walk(f) if x[0] in ('amount', 'agg') and x[1] != 'lasts'}.values():
+        for a in [w.amounts[a] for a in w.amounts if a in sizes]:
             for o in self.things + self.events:
                 if not w.fits(o['kinds'], a.kinds): continue
                 told = next((n for _, name, x, n in doc.sizes if name == a.name and (x[1] == o['id'] if x[0] == 'name' else w.fits(o['kinds'], (x[1],)))), None); s = o.get('side', 'they')
@@ -110,6 +114,10 @@ class World:
                 for (a, f), (b, g) in itertools.product(es, self.src.get(('starts', p), ())):
                     same = [And(gx, gy, gu, gv) for x, gx in self.choices(f[2], a) for y, gy in self.choices(f[3], a) for u, gu in self.choices(g[2], b) if self.same(x, u) for v, gv in self.choices(g[3], b) if self.same(y, v)]
                     if a is not b and same: self.wf['we' if 'we' in (a['side'], b['side']) else 'they'].append(Implies(And(a['p'], b['p'], Or(same)), a['end'] != b['end']))
+        for (a, x), es in self.moves.items():       # setting an amount and changing it don't fall on the same moment, and it doesn't get below 0
+            for (e, how, g, _), (o, _, h, _) in itertools.product(es, es):
+                if how == 'sets' and e is not o: self.wf['we' if 'we' in (e['side'], o['side']) else 'they'].append(Implies(And(g, h), e['end'] != o['end']))
+            for e, g in self.lowered(a, x): self.wf[e['side']] += [Implies(g, self.enough(a, x, e))] + [Implies(g, self.enough(a, x, e, True))] * (e['side'] == 'they' and any(o['side'] == 'we' for o, *_ in es))         # what the others do has to be possible if we do nothing
         for e in self.events:       # needs hold
             for what, f in self.effects.get(e['kinds'][0], ()):
                 if what == 'needs':
@@ -120,8 +128,26 @@ class World:
         self.points = [(e['p'], x) for e in self.events for x in ([e['t'], e['end']] if e['end'] is not e['t'] else [e['t']])]; self.src = {}; self.found = {}
         for e in self.events:
             for what, f in self.effects.get(e['kinds'][0], ()): self.src.setdefault((what, f[1]), []).append((e, f))
+        self.moves = {}         # (amount, thing) -> [(event, how, when it happens to this thing, by how much or to what)]
+        for e in self.events:
+            for how, a, who, n in self.doc.changes.get(e['kinds'][0], ()):
+                for x, g in self.choices(who, e):
+                    if (a, x['id']) not in self.amounts: continue
+                    by = z3.RealVal(n) if not isinstance(n, tuple) else pick([(c, self.amounts[n[0], y['id']]) for y, c in self.choices(n[1], e) if (n[0], y['id']) in self.amounts])
+                    self.moves.setdefault((a, x['id']), []).append((e, how, And(e['p'], g), by))
+    def level(self, a, x, m, theirs=False):       # the amount at the moment m: [(number, when it is that)]. Since the last time it was set, everything that raised or lowered it counts
+        es = [(e, how, And(g, self.past(e['end'], m)), n) for e, how, g, n in self.moves.get((a, x), ()) if not theirs or e['side'] == 'they']; sets = [(e, g, n) for e, how, g, n in es if how == 'sets']; out = []
+        for e0, g0, n0 in [(None, z3.BoolVal(True), self.amounts[a, x]), *sets]:
+            later = lambda e: True if e0 is None else e['end'] > e0['end']
+            guard = And(g0, *[Not(And(g, later(e))) for e, g, _ in sets if e is not e0])
+            if known(guard) is not False: out.append((z3.Sum([n0] + [pick([(c, n if how == 'raises' else -n)]) for e, how, g, n in es if how != 'sets' for c in [And(g, later(e))] if known(c) is not False]), guard))
+        return out
+    def lowered(self, a, x): return [] if self.w.amounts[a].negative else [(e, g) for e, how, g, _ in self.moves.get((a, x), ())]
+    def enough(self, a, x, e, theirs=False): return And(Implies(g, n >= 0) for n, g in self.level(a, x, (e['end'], 1), theirs))
     first = z3.IntVal(-1)       # before every event
-    def at_first(self, p, x, y): return self.bool('first', p, self.key(x), self.key(y)) if self.doc.start is None else z3.BoolVal(self.given(p, x, y))
+    def at_first(self, p, x, y):
+        if self.doc.start is not None: return z3.BoolVal(self.given(p, x, y))
+        b = self.bool('first', p, self.key(x), self.key(y)); return Or(b, self.at_first(p[:-3], x, y)) if p.endswith(' of') and p[:-3] in self.w.states else b         # who knows it knows of it
     def new(self, side, sort, name): v = sort('%s:%s' % (self.tag, name)); self.vars[side].append(v); return v
     def bool(self, *key):           # a fact nothing decides: the others choose it
         if key not in self.bools: self.bools[key] = self.new('they', z3.Bool, repr(key))
@@ -151,18 +177,21 @@ class World:
         k = what, p, self.key(x), self.key(y)
         if k not in self.found:
             es = [(e, [And(gx, gy) for a, gx in self.choices(f[2], e) if self.same(a, x) for b, gy in self.choices(f[3], e) if self.same(b, y)]) for e, f in self.src.get((what, p), ())]
-            self.found[k] = [(e, And(e['p'], Or(g))) for e, g in es if g]
+            known = lambda e: y['end'] <= e['end'] if y and 'end' in y and p.split()[0] in KNOWING else True         # who learns of every opening doesn't learn of the next one
+            self.found[k] = [(e, And(e['p'], Or(g), known(e))) for e, g in es if g]
         return self.found[k]
     def holds(self, p, x, y, m):
         ends = self.hits('ends', p, x, y)
         def lasts(t, e0): return And([Not(And(g, self.past(e['end'], m), e['end'] > t)) for e, g in ends if e is not e0])
-        return Or(And(self.at_first(p, x, y), lasts(self.first, None)), *[And(g, self.past(e['end'], m), lasts(e['end'], e)) for e, g in self.hits('starts', p, x, y)])
+        known = self.past(y['end'], m) if y and 'end' in y and p.split()[0] in KNOWING else True         # what is still to come isn't known
+        return And(known, Or(And(self.at_first(p, x, y), lasts(self.first, None)), *[And(g, self.past(e['end'], m), lasts(e['end'], e)) for e, g in self.hits('starts', p, x, y)]))
     # ---- moments: (point, 0 just before or 1 just after), or 'now'
     def past(self, t, m): return z3.BoolVal(True) if m == 'now' else t < m[0] if m[1] == 0 else t <= m[0]
     def moment(self, t, g):
         return 'now' if t[0] == 'now' else g[t[1]]
     def reaches(self, t, lo): return t >= lo          # does the moment after the point t last beyond lo? Here lo is always a point itself
     def near(self, m, e): return {'prior': (e['t'], 0), 'post': (e['end'], 1), 'at': (e['t'], 1) if m[1][1] == 'start' else (e['end'], 0)}[m[0]]
+    def times(self, m, g): return [(self.moment(m, g), True)] if m[0] in ('v', 'now') else [(self.near(m, e), c) for e, c in self.term(m[1], g)]
     # ---- terms. Roles are settled by cases: k is called for every choice
     def terms(self, ts, g, k):
         def go(i, got, guard):
@@ -177,11 +206,17 @@ class World:
         if t[0] == 'that': return [(('that', t[1], x, y, t[4]), And(c, d)) for x, c in self.term(t[2], g) for y, d in self.term(t[3], g)]
         if t[0] == 'num': return [(z3.RealVal(t[1]), True)]
         if t[0] == 'agg':
-            xs = [(self.amounts[t[1], o['id']], And(o['p'], self.true(t[5], {**g, t[3]: o}))) for o in self.things + self.events if self.w.fits(o['kinds'], (t[4],))]; total = z3.Sum([z3.If(c, a, z3.RealVal(0)) for a, c in xs] + [z3.RealVal(0)]); n = z3.Sum([z3.If(c, 1, 0) for _, c in xs] + [z3.IntVal(0)])
-            return [(total, True)] if t[2] == 'total' else [(total / i, n == i) for i in range(1, len(xs) + 1)]        # by cases, so that nothing is divided by an unknown
+            if t[6:]: return [(n, And(c, d)) for m, c in self.times(t[6], g) for n, d in self.pool(t, g, m)]
+            return self.pool(t, g)
+        if t[0] == 'plus': return [(n + z3.RealVal(t[2][1]), c) for n, c in self.term(t[1], g)]
+        if t[0] == 'amount' and t[3:]: return [(n, And(c, d, h)) for x, c in self.term(t[2], g) if (t[1], x['id']) in self.amounts for m, d in self.times(t[3], g) for n, h in self.level(t[1], x['id'], m)]
         if t[0] == 'amount': return [(x['end'] - x['t'] if t[1] == 'lasts' else self.amounts[t[1], x['id']], c) for x, c in self.term(t[2], g) if t[1] == 'lasts' or (t[1], x['id']) in self.amounts]
         if t[0] == 'edge': return [({'id': (t[1], e['id']), 't': e['t' if t[1] == 'start' else 'end'], 'end': e['t' if t[1] == 'start' else 'end']}, c) for e, c in self.term(t[2], g)]
         raise Problem("the solver doesn't know scene numbers and dates")
+    def pool(self, t, g, m=None):   # an average or a total: [(number, when it is that)]
+        xs = [(pick([(d, n) for n, d in self.level(t[1], o['id'], m)]) if m else self.amounts[t[1], o['id']], And(o['p'], self.true(t[5], {**g, t[3]: o}))) for o in self.things + self.events if self.w.fits(o['kinds'], (t[4],))]
+        total = z3.Sum([z3.If(c, a, z3.RealVal(0)) for a, c in xs] + [z3.RealVal(0)]); n = z3.Sum([z3.If(c, 1, 0) for _, c in xs] + [z3.IntVal(0)])
+        return [(total, True)] if t[2] == 'total' else [(total / i, n == i) for i in range(1, len(xs) + 1)]        # by cases, so that nothing is divided by an unknown
     # ---- formulas
     def true(self, f, g={}):
         k = f[0]; T = lambda c: self.true(c, g)
@@ -243,16 +278,17 @@ class Point(tuple):             # a time in a story: (scene, place in the list),
     def __sub__(self, o): return self[0] - o[0]
     def __add__(self, n): return Point((self[0] + n, INF))
 class Paths(World):
-    """A story in which some scenes can be skipped: everything is given but that"""
+    """A story in which some scenes can be skipped, or are picked: everything is given but that"""
     first = Point((-INF, 0))
     def __init__(self, doc):
         w = self.w = doc.words; self.doc, self.tag, self.effects = doc, 'path', doc.effects; self.vars = {'they': [], 'we': []}; self.wf = {'they': [], 'we': []}
-        self.skip = {k: z3.Bool('skip %s' % (k,)) for k in dict.fromkeys(doc.optional.values())}; self.play = lambda i: And(Not(self.skip[doc.optional[i]]) if i in doc.optional else True, *map(self.play, doc.about(i)))
+        self.skip = {k: z3.Bool('skip %s' % (k,)) for k in dict.fromkeys([m for i in sorted(doc.marks) for m in sorted(doc.marks[i], key=str)] + [('if', x) for c in doc.choices for x in c])}; self.play = lambda i: And(True, *[Not(self.skip[m]) for m in doc.marks.get(i, ())], *map(self.play, doc.about(i)))
+        self.wf['they'] += [z3.PbEq([(Not(self.skip['if', x]), 1) for x in c], 1) for c in doc.choices]; whole = doc.play(())        # whole: both sides of every choice
         self.things = [dict(id=n, kinds=ks, p=True) for n, ks in w.names.items()]; self.events = []; by_id = {o['id']: o for o in self.things}
-        for h in doc.play(()).events:
+        for h in whole.events:
             t, end = Point(h.start), Point(h.end); e = by_id[h.id] = dict(id=h.id, kinds=(h.kind,), p=self.play(h.line), t=t, end=t if t == end else end, line=h.line); self.events.append(e)
             e['roles'] = {r: ([by_id[x]], z3.IntVal(0)) for r, x in h.roles.items()}
-        self.amounts = {(a, o['id']): z3.RealVal(n) if (n := doc.history.amounts.get((a, o['id']))) is not None else self.new('they', z3.Real, '%s %s' % (a, o['id'])) for a in w.amounts for o in self.things + self.events if w.fits(o['kinds'], w.amounts[a].kinds)}         # one that isn't given can be anything here. The evaluator says that it's missing
+        self.amounts = {(a, o['id']): z3.RealVal(n) if (n := whole.amounts.get((a, o['id']))) is not None else self.new('they', z3.Real, '%s %s' % (a, o['id'])) for a in w.amounts for o in self.things + self.events if w.fits(o['kinds'], w.amounts[a].kinds)}         # one that isn't given can be anything here. The evaluator says that it's missing
         self.link()
     def at_first(self, p, x, y): return z3.BoolVal(self.given(p, x, y))
     def fixed(self, p, x, y): return z3.BoolVal(self.given(p, x, y))
@@ -262,20 +298,34 @@ class Paths(World):
         return And(Implies(And(gx, gy), h if f[4] else Not(h)) for x, gx in self.choices(f[2], e) for y, gy in self.choices(f[3], e) for h in [self.fixed(f[1], x, y) if f[0] else self.holds(f[1], x, y, m)])
     def checks(self):           # (what can fail, as in the reports; when it is all right)
         for e in self.events:
-            yield (e['line'], 'need'), Implies(e['p'], And(self.fact(f, e, (e['t'], 0)) for what, f in self.effects.get(e['kinds'][0], ()) if what == 'needs'))
+            yield (e['line'], 'need'), Implies(e['p'], And(*[self.fact(f, e, (e['t'], 0)) for what, f in self.effects.get(e['kinds'][0], ()) if what == 'needs'], *[Implies(g, self.enough(a, x, e)) for a, x in self.moves for o, g in self.lowered(a, x) if o is e]))
         for i, (_, t, _, l) in enumerate(self.doc.scenes):
             if l[0] == 'fact': yield (i, 'claim'), Implies(self.play(i), self.fact(l[1], None, (Point((t, i)), 0)))
         for n, (_, _, f) in enumerate(self.doc.rules, 1): yield (None, n), self.true(f)
-def skips(doc, seen, limit=20):
-    """For everything that can fail, and that 'seen' doesn't have yet: the fewest scenes to skip so that it does -> [(what, their labels, or None if the solver gave up)]. The caller says with the evaluator what goes wrong"""
-    w = Paths(doc); todo = [(k, z) for k, z in w.checks() if k not in seen and known(z) is not True]; out = []
+def skips(doc, seen, limit=20, most=12):
+    """For everything that can fail, and that 'seen' doesn't have yet: [(what, (the labels to skip, {number of a choice: what can be picked}))], or (what, None) if the solver gave up.
+    As few skipped as possible, and one for each way to pick. The caller says with the evaluator what goes wrong"""
+    w = Paths(doc); todo = [(k, z) for k, z in w.checks() if k not in seen and known(z) is not True]; out = []; labels = {k: v for k, v in w.skip.items() if k[0] != 'if'}; picks = [[(x, w.skip['if', x]) for x in c] for c in doc.choices]
+    among = lambda way: [Or([Not(v) for x, v in c if x in way[i]]) for i, c in enumerate(picks)]
     for k, z in todo:
-        s = solver(limit); s.add(w.wf['they'] + [Not(z)]); best = None
-        while (r := s.check()) == z3.sat:
-            m = s.model(); best = [g for g, v in w.skip.items() if z3.is_true(m.eval(v))]
-            if not best: break
-            s.add(z3.PbLe([(v, 1) for v in w.skip.values()], len(best) - 1))
-        if best or r == z3.unknown: out.append((k, best))
+        s = solver(limit); s.add(w.wf['they'] + [Not(z)]); n = 0
+        while True:
+            best = None; s.push()
+            while (r := s.check()) == z3.sat:
+                m = s.model(); on = lambda v: z3.is_true(m.eval(v)); best = [g for g, v in labels.items() if on(v)], {i: {next(x for x, v in c if not on(v))} for i, c in enumerate(picks)}
+                if not best[0]: break
+                s.add(z3.PbLe([(v, 1) for v in labels.values()], len(best[0]) - 1))
+            s.pop(); n += 1
+            if r == z3.unknown and not best or n > most: out.append((k, None))
+            if not best or n > most or not picks and not best[0]: break
+            for i, c in enumerate(picks):           # does it fail just as well with something else picked?
+                for x, _ in c:
+                    if x in best[1][i] or any(x in e[i] and all(best[1][j] <= e[j] for j in e if j != i) for o, (_, e) in out if o == k): continue         # said already
+                    t = solver(limit); t.add(w.wf['they'] + [v if g in best[0] else Not(v) for g, v in labels.items()] + among({**best[1], i: {x}}) + [z])
+                    if t.check() == z3.unsat: best[1][i].add(x)
+            out.append((k, best))
+            if all(len(best[1][i]) == len(c) for i, c in enumerate(picks)): break
+            s.add(Not(And(among(best[1]))))
     return out
 def tell(doc, h):
     """A history in a few lines"""
@@ -285,7 +335,7 @@ def tell(doc, h):
         if spans and spans[0][0][0] < 0 and f not in h.given: out.append('at the start, ' + say.fact(f[0], doc.words_of(f[1]), doc.words_of(f[2])))
     size = doc.words.size
     for (a, x), n in h.amounts.items():
-        if x not in h.by_id and (a, x) not in h.told: out.append('the %s of %s is %s' % (a, x, size(a, n)))
+        if x not in h.by_id and (a, x) not in h.told: out.append('%sthe %s of %s is %s' % ('at the start, ' * doc.words.amounts[a].changes, a, x, size(a, n)))
     for e in h.events: out.append('%d ms%s  %s%s' % (e.start[0], ' to %d ms' % e.end[0] if e.end != e.start else '', doc.words_of(e.id), ''.join(' %s %s' % (r, doc.words_of(x)) for r, x in e.roles.items()) + ''.join(' %s %s' % (a, size(a, n)) for (a, x), n in h.amounts.items() if x == e.id)))
     return out
 def solver(limit): s = z3.Solver(); s.set('timeout', int(limit * 1000)); return s
@@ -297,7 +347,7 @@ def wanted(world, fs, most=24):
     """-> ({kind of event: how many of ours the rules can ask for in this world}, whether that is all of them)"""
     w = world.w; ours_ = {e['kinds'][0] for e in world.events if e['side'] == 'we'}; got = dict.fromkeys(ours_, 0); others = world.things + [e for e in world.events if e['side'] == 'they']
     who = {k: v.subject for k, v in w.verb_of.items()}; changes = lambda p: {k for k in ours_ if any(what != 'needs' and g[1] == p for what, g in world.effects.get(k, ()))}
-    mixed = lambda kind: any(w.is_a(k, kind) for k in ours_)
+    mixed = lambda kind: any(w.is_a(k, kind) for k in ours_); moves = [m for k in ours_ for m in world.doc.changes.get(k, ())]; aims = {(a, 1) for how, a, _, _ in moves if how == 'lowers' and not w.amounts[a].negative}         # aims: the amounts that it can help to raise (1) or lower (-1)
     while True:
         new = dict.fromkeys(ours_, 0)
         def ask(ks, n, before=()):      # and what has to happen first, but not round in circles
@@ -308,6 +358,10 @@ def wanted(world, fs, most=24):
                         if what == 'needs': ask(changes(g[1]), n, (*before, k))
         def go(f, n, good):             # good: does it help to make f true (1), false (-1), or can it be either (0)?
             if f[0] == 'holds': ask(changes(f[1]), n)
+            if f[0] == 'cmp':
+                for x, d in ((f[2], 1), (f[3], -1)):
+                    x = x[1] if x[0] == 'plus' else x
+                    if x[0] in ('amount', 'agg'): aims.update((x[1], s) for s in (1, -1) if f[1] == '=' or x[0] == 'agg' and x[2] == 'average' and x[5] != TRUE or not good or s == d * good * (1 if f[1][0] == '>' else -1))
             if f[0] == 'not': return go(f[1], n, -good)
             if f[0] != 'q' or f[3] == 'moment':
                 for c in f:
@@ -322,7 +376,7 @@ def wanted(world, fs, most=24):
             go(f[4], n, way); go(f[5], n, good if not isinstance(f[1], tuple) else 0)
         for f in fs: go(f, 1, 1)
         if max(new.values(), default=0) > most: return {k: min(n, most) for k, n in new.items()}, False
-        if new == got: return got, not any(x[0] == 'agg' and (x[5] != TRUE or mixed(x[4])) or x[0] == 'q' and x[1][0] == 'share' and mixed(x[3]) for f in fs for x in walk(f))         # how many of our own it takes to reach a share or a total isn't worked out
+        if new == got: return got, not any((d, how) in ((1, 'raises'), (-1, 'lowers')) or how == 'sets' or isinstance(n, tuple) and w.amounts[n[0]].negative for how, a, _, n in moves for b, d in aims if a == b) and not any(x[0] == 'agg' and (x[5] != TRUE or mixed(x[4])) or x[0] == 'q' and x[1][0] == 'share' and mixed(x[3]) for f in fs for x in walk(f))         # how many of our own it takes to reach a share, a total or a balance isn't worked out
         got = new
 def ours(world, z):                 # z: a rule as the solver sees it. Can anything 'we' do change whether it's kept?
     mine = {str(v) for v in world.vars['we']}; todo = [z3.simplify(z)]; seen = set()

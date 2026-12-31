@@ -17,13 +17,14 @@ It is an early version, tried only on made-up examples.
 
 ## Try it
 
-Python 3 is enough (tried on 3.13), except for `clash` and for scenes that can be skipped, which need `pip install -r requirements.txt`.
+Python 3 is enough (tried on 3.13), except for `clash` and for scenes that can be skipped or picked, which need `pip install -r requirements.txt`.
 
 ```
 python3 -m meaninglore check examples/riddle.txt                              # who knows what, scene by scene
 python3 -m meaninglore check examples/service.txt --log examples/service.jsonl  # rules against a log
 python3 -m meaninglore check examples/parcels.txt --log examples/parcels.jsonl  # weights, prices, shares and averages
 python3 -m meaninglore check examples/vault.txt                               # scenes that can be skipped, and who knows who did it
+python3 -m meaninglore check examples/market.txt                              # a choice, and money that changes hands
 python3 -m meaninglore read examples/service.txt                              # say back what each rule means
 python3 -m meaninglore words examples/service.txt                             # every form of every word
 python3 -m meaninglore clash examples/service.txt --for "the server"          # can the server always keep the rules?
@@ -48,7 +49,7 @@ The last one finds that "answer every request within 200 ms" and "answer nothing
 | [`docs/decisions.md`](docs/decisions.md) | What was decided and why, how to undo it, and what was removed |
 | [`docs/design-draft.md`](docs/design-draft.md) | The first design, kept for its research |
 | [`meaninglore/`](meaninglore/) | The program |
-| [`examples/`](examples/) | Two short stories, one with scenes that can be skipped, a longer one in six parts and again in 28 chapters, an account that locks, and two services with a log |
+| [`examples/`](examples/) | Four short stories, some with scenes that can be skipped or picked, a longer one in six parts and again in 28 chapters, an account that locks, and two services with a log |
 | [`tests/`](tests/) | The tests, and answer keys written by others |
 
 In `meaninglore/`: `words.py` reads the word list, `grammar.py` holds the grammar, `reading.py` finds the readings, `meaning.py` and `resolve.py` turn a tree into a formula, `model.py` says whether a formula is true of a history, `document.py` checks a whole file, `solve.py` asks the solver, and `say.py` says a formula back.
@@ -56,11 +57,11 @@ In `meaninglore/`: `words.py` reads the word list, `grammar.py` holds the gramma
 ## Tests
 
 ```
-python3 tests/test_sentences.py   # what about 900 sentences mean, or why they are refused
+python3 tests/test_sentences.py   # what about 1000 sentences mean, or why they are refused
 python3 tests/test_keys.py        # verdicts against the answer keys, on random logs and stories
 python3 tests/test_states.py      # states and time against checks written by hand
 python3 tests/test_solver.py      # clashes worked out by hand
-python3 tests/test_paths.py       # scenes that can be skipped: the solver against running every path
+python3 tests/test_paths.py       # scenes that can be skipped or picked: the solver against running every path
 python3 tests/test_fuzz.py        # random sentences: crashes, brackets, and solver against evaluator. About a minute
 python3 tests/test_files.py       # whole files and logs: reports, answers and refusals
 python3 tests/test_docs.py        # the examples in the docs

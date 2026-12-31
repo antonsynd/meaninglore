@@ -1,13 +1,13 @@
 """A document: a word list, starting facts, rules, scenes and questions in one text, and the reports on it.
 
-    sections   KINDS NAMES EVENTS STATES FIXED AMOUNTS   START   RULES   SCENES (or STEPS, DAYS)   QUESTIONS
+    sections   KINDS NAMES EVENTS STATES FIXED AMOUNTS   START   RULES   CHOICES   SCENES (or STEPS, DAYS)   QUESTIONS
 A log can stand in for the scenes: one JSON object per line, {"event": "answer", "t": 120, "by": "server", "of": "r1", "id": "a1"}."""
-import json, math, re
+import itertools, json, math, re
 from fractions import Fraction
-from .words import Words, Problem, Refused, an, exact, number
+from .words import Words, Problem, Refused, CHANGES, an, exact, number
 from .reading import Chart, build, read, split, explain, not_too_long
 from .model import History, Event, INF
-from .meaning import Drop
+from .meaning import Drop, KNOWING
 from .resolve import sub
 from .say import Say
 
@@ -19,7 +19,7 @@ class Document:
             line = raw.split('#')[0].rstrip()
             if re.fullmatch('[A-Z]+', line.strip()):
                 section = line.strip()
-                if section not in WORD_SECTIONS + LINES + ('START', 'RULES', 'QUESTIONS'): raise Problem('line %d: unknown section %s' % (no, section))
+                if section not in WORD_SECTIONS + LINES + ('START', 'RULES', 'CHOICES', 'QUESTIONS'): raise Problem('line %d: unknown section %s' % (no, section))
             elif line.strip():
                 if not section: raise Problem('line %d: start with a section such as KINDS' % no)
                 parts.setdefault(section, []).append((no, line))
@@ -29,7 +29,8 @@ class Document:
             if k in parts:
                 if w.unit: raise Problem('use only one of SCENES, STEPS and DAYS')
                 w.unit = k[:-1].lower(); w.forms['Unit'] = {(w.unit,): [1], (w.unit + 's',): [1], **({('week',): [7], ('weeks',): [7]} if k == 'DAYS' else {})}      # seconds mean nothing here
-        self.effects = {v.kind: [(k, f) for k, t, no in v.effects for f in self.at(no, lambda: self.facts(t, v, k))] for v in w.verbs.values()}
+        self.effects = {v.kind: [(k, f) for k, t, no in v.effects if k not in CHANGES for f in self.at(no, lambda: self.known_of(k, self.facts(t, v, k), v))] for v in w.verbs.values()}
+        self.changes = {v.kind: [f for k, t, no in v.effects if k in CHANGES for f in self.at(no, lambda: self.change(k, t, v))] for v in w.verbs.values()}         # [('raises', 'lowers' or 'sets', amount, whose, a number or (amount, whose))]
         self.rules = []; self.questions = []; self.problems = []; self.notes = []
         for no, s in self.sentences(parts.get('RULES', [])):
             try: notes = []; self.rules.append((no, s, read(w, s, notes, 'CLAIM').formula)); self.notes += [(no, s, n) for n in notes]
@@ -37,19 +38,45 @@ class Document:
         for no, s in self.sentences(parts.get('QUESTIONS', [])):
             try: r = read(w, s, None, 'QUESTION'); self.questions.append((no, s, r))
             except Refused as e: self.problems.append((no, s, str(e)))
-        first = [(no, f) for no, line in parts.get('START', []) for f in self.at(no, lambda: self.facts(re.sub(r'(?i)^\s*at the start, ', '', line), None, 'start'))]
+        first = [(no, f) for no, line in parts.get('START', []) for f in self.at(no, lambda: self.known_of('start', self.facts(re.sub(r'(?i)^\s*at the start, ', '', line), None, 'start'), None))]
         self.start = [f for _, f in first if f[0] != 'amount'] if 'START' in parts and not (first and all(f[0] == 'amount' for _, f in first)) else None; self.sizes = [(no, *f[1:]) for no, f in first if f[0] == 'amount']       # sizes: (line, amount, who, number)
         self.begin = []         # more facts to start from, already spelled out
-        self.scenes = self.told = []; last = -INF; self.optional = {}; self.skip = ()         # optional: {place in the list: its label, or its line if it has none}
+        self.choices = []; self.choice_of = {}        # [the names of one choice], and which choice a name belongs to
+        for no, line in parts.get('CHOICES', []):
+            names = [' '.join(x.split()) for x in re.split(r',(?: *or\b)?|\bor\b', line)]
+            if len(names) < 2 or not all(names) or re.search(r'[()]', line): raise Problem("line %d: write what can be picked as 'the roof or the cellar', or 'the roof, the cellar or the front door'" % no)
+            for x in names:
+                if x.lower() in self.choice_of: raise Problem("line %d: '%s' is there twice" % (no, x))
+                self.choice_of[x.lower()] = len(self.choices)
+            self.choices.append(names)
+        self.scenes = self.told = []; self.marks = {}         # marks: {place in the list: what it takes to play that scene}. A mark is the label of an optional one, or its line in the file if it has none, or ('if', what has to be picked)
+        self.skip = self.path()         # the marks whose scenes are left out
         for no, line in [x for k in LINES for x in parts.get(k, [])]:
             m = re.match(r'\s*(\d+)[.:]?\s+(.*)', line)
             if not m: raise Problem("line %d: start with a number: '4  the baker opens the door'" % no)
+            text = m[2]; self.mark = set()
+            while re.match(r'(?i)\((optional|if)\b', text): mark, text = self.at(no, lambda: self.mark_of(text, no)); self.mark.add(mark)
+            last = max((s[1] for i, s in enumerate(self.scenes) if not self.rivals(self.hangs_on(i), self.mark)), default=-INF)        # each side of a choice counts on from what comes before it
             if int(m[1]) < last: raise Problem('line %d: %s %s comes after %s %s' % (no, w.unit, last, w.unit, m[1]))
-            last = int(m[1]); o = re.match(r'(?i)\(optional(?:: *([^()]+?))? *\) *(.*)', m[2]); text = o[2] if o else m[2]; self.label = o and (next((l for l in self.optional.values() if isinstance(l, str) and l.lower() == o[1].lower()), o[1]) if o[1] else (no,))      # an unnamed one goes by its line in the file
-            if o is None and re.match(r'(?i)\(optional', m[2]): raise Problem("line %d: write '(optional)' in front, or '(optional: the well)' with a name that can't have brackets in it. Scenes with the same name are skipped together" % no)
-            new = [(no, last, text, l) for l in self.at(no, lambda: self.line(text))]; self.optional.update({len(self.scenes) + i: self.label for i in range(len(new)) if o}); self.scenes += new
+            new = [(no, int(m[1]), text, l) for l in self.at(no, lambda: self.line(text))]; self.marks.update({len(self.scenes) + i: self.mark for i in range(len(new)) if self.mark}); self.scenes += new
+        for c in self.choices:
+            if not any(('if', x) in ms for x in c for ms in self.marks.values()): raise Problem("no %s says '(if %s)', so there is nothing to pick between %s" % (w.unit or 'scene', c[0], ' and '.join("'%s'" % x for x in c)))
         if log is not None and self.scenes: raise Problem('this file has its own %ss, so it takes no log' % w.unit)
         self.history = self.load(log) if log is not None else self.play()
+    def mark_of(self, text, no):        # "(optional: the well) Ana finds the letter" -> (the mark, the rest)
+        m = re.match(r'(?i)\((?:optional(?:: *([^()]+?))? *|if +([^()]+?) *)\) *(.*)', text)
+        if not m: raise Refused("write '(optional)' in front, or '(optional: the well)' or '(if the roof)' with a name that can't have brackets in it. Scenes with the same name are skipped, or picked, together")
+        if m[2]:
+            k = self.choice_of.get(' '.join(m[2].lower().split()))
+            if k is None: raise Refused("nothing under CHOICES is called '%s'" % m[2])
+            x = next(x for x in self.choices[k] if x.lower() == ' '.join(m[2].lower().split()))
+            if self.rivals(self.mark, {('if', x)}): raise Refused("only one of a choice is picked, so nobody would ever see this")
+            return ('if', x), m[3]
+        if m[1] and m[1].lower() in self.choice_of: raise Refused("'%s' is under CHOICES. Say '(if %s)'" % (m[1], m[1]))
+        old = {l.lower(): l for ms in self.marks.values() for l in ms if isinstance(l, str)}; return (old.get(m[1].lower(), m[1]) if m[1] else (no,)), m[3]
+    def rivals(self, a, b): return any(x[0] == y[0] == 'if' and x != y and self.choice_of[x[1].lower()] == self.choice_of[y[1].lower()] for x in a for y in b if isinstance(x, tuple) and isinstance(y, tuple))      # can the two never be in one story?
+    def path(self, picks=(), skip=()):      # picks: the names that are picked. Of the other choices it's the first
+        got = {self.choice_of[x.lower()]: x for x in picks}; return (*skip, *[('if', x) for i, c in enumerate(self.choices) for x in c if x != got.get(i, c[0])])
     def at(self, no, f):
         try: return f()
         except (Refused, Drop) as e: raise Problem('line %d: %s' % (no, e)) from None
@@ -89,7 +116,7 @@ class Document:
             raise Drop("'the %s' could be %d things in this event. Name the roles: 'teller (character)'" % (d[1], len(rs)) if rs else "this event has no %s" % d[1])
         raise Drop("say who or what by name", vague=True)
     def hangs_on(self, i):      # the marks that can take scene i out of the story
-        return set([self.optional[i]] if i in self.optional else []).union(*map(self.hangs_on, self.about(i)))
+        return set(self.marks.get(i, ())).union(*map(self.hangs_on, self.about(i)))
     def earlier(self, k, noun, roles, ks):   # "the opening of the vault": the one event before this line that it can be
         w = self.words; noun = noun[0]
         if self.told is None or not w.is_a(noun, 'event'): raise Drop("say who or what by name", vague=True)
@@ -100,13 +127,15 @@ class Document:
             if v and w.is_a(v.kind, noun) and all(l[2].get('of' if p == 'by' and 'by' not in v.roles else p) == self.who(d)[1] for p, d in roles): hits.append(i)
         for p, _ in roles:
             if not any(w.is_a(k, noun) and (p in v.roles or p == 'by') for k, v in w.verb_of.items()): raise Drop("the word list doesn't give %s a '%s ...'" % (an(noun), p))
-        sure = lambda i: self.hangs_on(i) <= {self.label}
-        if k and not all(map(sure, hits[-1:] if k < 0 else hits[:k])): raise Refused("some of those can be skipped, so 'the %s %s' isn't always the same one. Say who or what instead" % ('last' if k < 0 else 'first' if k == 1 else '%d.' % k, noun))
+        if hits and not (hits := [i for i in hits if not self.rivals(self.hangs_on(i), self.mark)]): raise Refused("%s before this line is only there if something else is picked" % an(noun))
+        sure = lambda i: self.hangs_on(i) <= self.mark
+        if k and not all(map(sure, hits[-1:] if k < 0 else hits[:k])): raise Refused("some of those can be left out, so 'the %s %s' isn't always the same one. Say who or what instead" % ('last' if k < 0 else 'first' if k == 1 else '%d.' % k, noun))
         if k: hits = hits[-1:] if k < 0 else hits[k - 1:k]
         if not hits: raise Drop("nothing before this line is %s" % ('that ' + noun if roles or k else an(noun)))
         if len(hits) > 1:
             say = ["'the %s ...'" % x for x, i in (('first', hits[0]), ('last', hits[-1])) if sure(i)]; same = all(self.told[i][3][2] == self.told[hits[0]][3][2] for i in hits)
-            say = 'Say ' + ' or '.join(say) + ('' if same else ', or add who or what') if say else 'Add who or what' if not same else "They are the same but for the scene, and can be skipped. Give this line the mark of the one you mean, and say 'the first ...' or 'the last ...'"
+            say = 'Say ' + ' or '.join(say) + ('' if same else ', or add who or what') if say else 'Add who or what' if not same else "They are the same but for the scene, and can be left out. Give this line the mark of the one you mean, and say 'the first ...' or 'the last ...'"
+            if any(self.rivals(self.hangs_on(i), self.hangs_on(j)) for i in hits for j in hits): say = "They are on different sides of a choice, so write this line once for each: '(if ...) ...'" + (". Say 'the first %s' or 'the last %s' there, or add who or what" % (noun, noun) if any(not self.rivals(self.hangs_on(i), self.hangs_on(j)) for i in hits for j in hits if i < j) else '')
             raise Refused("'the %s' could be %d things: %s. %s" % (noun, len(hits), ', '.join('%s %d' % (w.unit, self.told[i][1]) for i in hits), say))
         return ('name', self.id_of(hits[0]))
     def id_of(self, i): return '%s #%d' % (self.words.verbs[self.told[i][3][1]].kind, i)         # no name can have a '#' in it
@@ -123,15 +152,44 @@ class Document:
         if len(xs) > 1 < len(ys): raise Refused("two lists can mean each with each, or one with one. Write one line for each of the first")
         return [self.plain(self.settle(m, verb), use) for m in many]
     def facts(self, text, verb=None, use='needs'): return self.one(self.parse(text, 'FACT'), lambda o: self.split(o, verb, use))
+    def known_of(self, use, fs, verb):  # who knows an opening knows of it too, and who no longer knows of it doesn't know it
+        out = []; w = self.words
+        for f in fs:
+            out.append(f); p = f[1]; q = {'ends': p[:-3] if p.endswith(' of') else None, 'needs': None}.get(use, p + ' of')
+            if f[0] != 'amount' and q and KNOWING & {p, q} and q in w.states and f[3] and w.takes(w.states[q], self.kinds(f[2], verb), self.kinds(f[3], verb), w.might): out.append((f[0], q, *f[2:]))
+        return out
     def sized(self, o, use):        # "Ana and the thief have a height of 170 cm"
         _, d, name, n = o; a = self.words.amounts[name]; n = self.value(name, n); out = []
-        if use != 'start': raise Refused("an amount never changes, so say the %s once, under START" % name)
+        if use != 'start': raise Refused("say the %s once, under START. An event can change it: 'raises the %s of ... by ...'" % (name, name) if not self.words.is_a(a.kinds[0], 'event') else "an amount never changes, so say the %s once, where it happens" % name)
         for x in map(self.who, self.each(d)):
             if x[0] in ('any', 'no'): raise Refused("say 'every', or give a name")
             if not self.words.fits(self.kinds(x, None), a.kinds): raise Drop("the word list doesn't give %s a %s: %s has one" % (self.words.kinds_text(self.kinds(x, None)), name, self.words.kinds_text(a.kinds)))
             if self.words.is_a(self.kinds(x, None)[0], 'event'): raise Refused("say the %s of an event where it happens, not under START" % name)
             out.append(('amount', name, x, n))
         return out
+    def change(self, how, text, verb):   # "raises the balance of the payee by the size of the payment"
+        w = self.words
+        def make(o):
+            name, d, prep, n = o; a = w.amounts[name]
+            if prep != CHANGES[how]: raise Refused("say '%s the %s of ... %s ...'" % (how, name, CHANGES[how]))
+            def whose(d, a):
+                x = self.who(d, verb, a.kinds)
+                if not all(w.fits((k,), a.kinds) for k in self.kinds(x, verb)): raise Drop("the word list doesn't give %s a %s: %s has one" % (w.kinds_text(self.kinds(x, verb)), a.name, w.kinds_text(a.kinds)))
+                return x
+            if n[0] == 'amt':
+                b = w.amounts[n[1]]
+                if b.changes: raise Refused("the %s can change itself. Give the event an amount of its own, and use that" % b.name)
+                if n[2][0] in ('list', 'every', 'any', 'no'): raise Refused("say whose %s that is, by its role in the event" % b.name)
+                if a.dim != b.dim: raise Drop("a %s and a %s aren't measured in the same unit" % (a.name, b.name))
+                n = b.name, whose(n[2], b)
+            elif how == 'sets': n = self.value(name, n)
+            elif n[2] != a.dim: raise Refused("the word list gives '%s' %s" % (name, w.measured_in(a)))
+            elif n[1] <= 0: raise Refused("say by how much with a number above 0. For less, there is 'lowers'")
+            else: n = n[1]
+            xs = [whose(x, a) for x in self.each(d)]
+            if any(x[0] in ('any', 'no') for x in xs): raise Refused("say 'every', or name one of the roles")
+            return [(how, name, x, n) for x in xs]
+        return self.one(self.parse(text, 'CHANGE'), make)
     def value(self, name, n):
         a = self.words.amounts[name]
         if n[2] != a.dim: raise Refused("the word list gives '%s' %s" % (name, self.words.measured_in(a)))
@@ -198,14 +256,14 @@ class Document:
     def left_out(self, skip):   # the lines that aren't played: nobody sees an opening that never happened
         out = set()
         for i in range(len(self.scenes)):
-            if i in self.optional and self.optional[i] in skip or skip and out.intersection(self.about(i)): out.add(i)
+            if not self.marks.get(i, set()).isdisjoint(skip) or skip and out.intersection(self.about(i)): out.add(i)
         return out
-    def play(self, skip=None):  # skip: the labels of the optional scenes that are left out
+    def play(self, skip=None):  # skip: the marks whose scenes are left out
         out = self.left_out(self.skip if skip is None else skip)
         w = self.words; events = [Event(self.id_of(i), w.verbs[l[1]].kind, (t, i), (t, i + .5) if w.is_a(w.verbs[l[1]].kind, 'lasting event') else None, i, **l[2]) for i, (_, t, _, l) in enumerate(self.scenes) if l[0] == 'event' and i not in out]
         return self.run(events, amounts={(a, e.id): n for e in events for a, n in self.scenes[e.line][3][3].items()})
     def run(self, events, things=None, fixed=(), amounts=()):
-        h = History(self.words, things, events, fixed, self.begin, amounts); h.given = set(); h.told = set()       # given, told: what START says
+        h = History(self.words, things, events, fixed, [(q, *f[1:]) for f in self.begin for q in (f[0], f[0] + ' of') if q == f[0] or f[0] in KNOWING and q in self.words.states], amounts); h.given = set(); h.told = set()       # given, told: what START says
         for no, a, x, n in self.sizes:
             for _, y, _ in self.ground((None, a, x, None), None, h):
                 if h.amounts.setdefault((a, y), n) != n: raise Problem("line %d: %s has a different %s elsewhere" % (no, y, a))
@@ -216,7 +274,14 @@ class Document:
             for want in ('ends', 'starts'):         # an ending comes before a start
                 for k, f in self.effects.get(e.kind, ()):
                     if k == want:
-                        for g in self.ground(f, e, h): (h.begin if k == 'starts' else h.finish)(g, e.end)
+                        for g in self.ground(f, e, h):
+                            if g[0].split()[0] in KNOWING and g[2] in h.by_id and h.by_id[g[2]].end > e.end: continue         # nobody learns of what is still to come
+                            (h.begin if k == 'starts' else h.finish)(g, e.end)
+            for how, a, x, n in self.changes.get(e.kind, ()):
+                if isinstance(n, tuple):
+                    try: n = h.amount(n[0], self.ground((None, None, n[1], None), e, h)[0][1])
+                    except Problem as why: n = why
+                for _, y, _ in self.ground((None, None, x, None), e, h): h.change(how, a, y, n, e)
         return h
     def load(self, log):
         """log: lines of JSON. {"event": noun, "t": ms, "end": ms, "id": ..., role: id, ...}, {"thing": id, "kind": ...} or {"fact": "has", "of": [a, b]}"""
@@ -318,6 +383,13 @@ class Document:
         for e in h.events:
             for k, f in self.effects.get(e.kind, ()):
                 if k == 'needs': verify(f, e, h.before(e.start), e.line, 'need', "'%s' needs " % self.words.verb_of[e.kind].base)
+        for (a, x), ls in h.levels.items() if not only else ():     # nothing takes more than there is
+            old = h.amounts.get((a, x), 0); taker = None
+            for i, (p, n, e) in enumerate(ls):
+                if not i or ls[i - 1][0] != p: taker = None
+                if not isinstance(n, Problem): taker = e if isinstance(old, Problem) or n < old else taker; old = n         # of those at the same moment, the last one that took something
+                if self.words.amounts[a].negative or i + 1 < len(ls) and ls[i + 1][0] == p or isinstance(n, Problem) and not any(k == 'lowers' and b == a for k, b, *_ in self.changes[e.kind]): continue
+                if (n := h.amount(a, x, h.after(p))) < 0: add('contradiction', (taker or e).line, 'need', (a, x), "this brings the %s of %s to %s, and it can't be below 0" % (a, self.words_of(x), self.words.size(a, n)))
         gone = self.left_out(self.skip)
         for i, (_, t, _, l) in enumerate(self.scenes):
             if l[0] == 'fact' and i not in gone: verify(l[1], None, h.before((t, i)), i, 'claim', 'this says ')
@@ -333,22 +405,38 @@ class Document:
                 else: add('broken', line, n, tuple(self.words_of(x) for v, x in env.items() if x not in h.by_id and not isinstance(x, int)) or None, 'rule %d is broken%s: %s%s' % (n, self.which(env), s, self.measured(leaf, env)))
         return out
     def paths(self):
-        """What goes wrong only when optional scenes are skipped: [(the labels to skip, reports)]. For everything that can fail, one example with the fewest of them"""
-        if not self.optional: return []
+        """What goes wrong on some way through the story: [(what it takes, reports)]. What it takes: the marks to skip, and ('if', name, ...) where one of these has to be picked, or () if it always goes wrong.
+        With choices this has everything, and otherwise what reports() doesn't have. For each thing that can fail, and each way to pick, one example with the fewest scenes skipped"""
+        if not self.marks: return []
         try: from . import solve
-        except ImportError: raise Problem('scenes that can be skipped need the solver: pip install z3-solver') from None
-        line = lambda r: (r[1] if isinstance(r[2], str) else None, r[2]); out = {}; whole = self.history
+        except ImportError: raise Problem('scenes that can be left out need the solver: pip install z3-solver') from None
+        line = lambda r: (r[1] if isinstance(r[2], str) else None, r[2]); out = {}; usual = self.skip, self.history
+        def takes(skip, picks): return (*[('if', *[x for x in c if x in picks[i]]) for i, c in enumerate(self.choices) if i in picks and len(picks[i]) < len(c)], *skip)
         for i in range(len(self.scenes)):       # what a line names has to have happened
+            mine = self.marks.get(i, set()); own = {self.choice_of[m[1].lower()]: {m[1]} for m in mine if m[0] == 'if'}
             for j in self.about(i):
-                for l in sorted(self.hangs_on(j) - {self.optional.get(i)}, key=str): out.setdefault((l,), []).append(('gap', i, 'need', None, 'this is about %s, which %s' % (self.words_of(self.id_of(j)), 'is skipped' if self.optional.get(j) == l else 'is left out then')))
-        for what, skip in solve.skips(self, set(map(line, self.reports()))):
-            if skip is None: out.setdefault(None, []).append(what); continue
-            try: self.skip = skip; self.history = self.play(); rs = [r for r in self.reports(what[1] if what[0] is None else 0) if line(r) == what]
-            except Problem as e: rs = [('gap', None, what[1], None, str(e))]            # an amount that nobody gave, and that is needed only now
-            finally: self.skip = (); self.history = whole
-            if rs: out.setdefault(tuple(skip), []).extend(rs)
-        return list(out.items())
-    def scenes_of(self, label): return "'%s'" % label if isinstance(label, str) else self.where(next(i for i, l in self.optional.items() if l == label))
+                self.history = self.play(self.path([m[1] for m in self.hangs_on(j) if m[0] == 'if'])); name = self.words_of(self.id_of(j)); self.history = usual[1]
+                for l in sorted(self.hangs_on(j) - mine, key=str):
+                    if l[0] == 'if': k = self.choice_of[l[1].lower()]; what = takes((), {**own, k: {*self.choices[k]} - {l[1]}}); why = "is only there if '%s' is picked" % l[1]
+                    else: what = takes((l,), own); why = 'is skipped' if l in self.marks.get(j, ()) else 'is left out then'
+                    out.setdefault(what, []).append(('gap', i, 'need', None, 'this is about %s, which %s' % (name, why)))
+        for what, way in solve.skips(self, set() if self.choices else set(map(line, self.reports()))):
+            if way is None: out.setdefault(None, []).append(what); continue
+            sides = [sorted(xs, key=self.choices[i].index) for i, xs in sorted(way[1].items())]; got = {}
+            for p in [*itertools.product(*sides)] if math.prod(map(len, sides)) <= 64 else [tuple(c[0] for c in sides)]:         # the numbers in a report can differ
+                try: self.skip = self.path(p, way[0]); self.history = self.play(); got[p] = tuple(r for r in self.reports(what[1] if what[0] is None else 0) if line(r) == what)
+                except Problem as e: got[p] = ('gap', None, what[1], None, str(e)),         # an amount that nobody gave, and that is needed only now
+                finally: self.skip, self.history = usual
+            for part, rs in self.apart(sides if len(got) > 1 else [c[:1] for c in sides], got):
+                if rs: out.setdefault(takes(way[0], {**way[1], **part}), []).extend(rs)
+        def order(x):           # the solver finds them in any order
+            if x[0] is None or not self.choices: return x[0] is None, 0, []
+            return False, sum(m[0] != 'if' for m in x[0]), [(k, [*map(self.choices[k].index, m[1:])]) for m in x[0] if m[0] == 'if' for k in [self.choice_of[m[1].lower()]]]
+        return sorted(out.items(), key=order)
+    def takes(self, what):      # "if 'the roof' is picked and this is skipped: 'the well'"
+        picks = ["%s is picked" % ' or '.join("'%s'" % x for x in m[1:]) for m in what if m[0] == 'if']; skip = [m for m in what if m[0] != 'if']
+        return 'if ' + ' and '.join(picks + ['%s skipped: %s' % ('this is' if len(skip) == 1 else 'these are', '; '.join(map(self.scenes_of, skip)))] * bool(skip)) + ':' * (not skip)
+    def scenes_of(self, label): return "'%s'" % label if isinstance(label, str) else self.where(next(i for i, ms in self.marks.items() if label in ms))
     def deadline(self, f, env):     # the last moment that counts for a part of a rule, if it names a time outright
         h = self.history; k = f[0]
         def fixed(t): return t[0] in ('unit', 'date') or t[0] == 'edge' and fixed(t[2])
@@ -363,9 +451,9 @@ class Document:
         ts = [t for t in (self.deadline(c, env) for c in f[1:] if sub(c)) if t is not None]
         return (max if k == 'or' else min)(ts, default=None)
     def measured(self, f, env):     # the amounts that a broken rule is about
-        h = self.history; xs = [(x[1], h.term(x[2], env), h.term(x, env)) for x in f[2:] if x[0] == 'amount'] if f[0] == 'cmp' else []
+        h = self.history; two = [x[1] if x[0] == 'plus' else x for x in f[2:]] if f[0] == 'cmp' else []; xs = [(x[1], h.term(x[2], env), h.term(x, env)) for x in two if x[0] == 'amount']
         if f[0] == 'q' and f[1][0] == 'share': return ' (it is so for %d of %d)' % h.share(f, env)
-        if f[0] == 'cmp' and (g := next((x for x in f[2:] if x[0] == 'agg'), None)): n = h.term(g, env); return ' (the %s is %s)' % (g[2], self.words.size(g[1], n)) if n is not None else ' (there is nothing to take the %s of)' % g[2]
+        if f[0] == 'cmp' and (g := next((x for x in two if x[0] == 'agg'), None)): n = h.term(g, env); return ' (the %s is %s)' % (g[2], self.words.size(g[1], n)) if n is not None else ' (there is nothing to take the %s of)' % g[2]
         return ' (%s)' % ', and '.join(('%s lasts %s' % (self.words_of(x), self.words.size(a, n)) if a == 'lasts' else 'the %s of %s is %s' % (a, self.words_of(x), self.words.size(a, n))) for a, x, n in xs if n is not None) if xs else ''
     def which(self, env):
         xs = [self.words_of(x) for x in env.values() if not isinstance(x, int)]; return ' for ' + ', '.join(xs) if xs else ''
@@ -400,6 +488,24 @@ class Document:
         if kind == 'number': return len(hits)
         if kind == 'when': return [(self.words.unit or 't', h.by_id[x].start[0]) for x in hits]
         return hits
+    def answers(self, r, most=64):
+        """[(what has to be picked, as in paths(), the answer)], with nothing skipped. Only the choices that make a difference are named"""
+        if not self.choices: return [((), self.answer_text(r))]
+        ways = [*itertools.islice(itertools.product(*self.choices), most + 1)]; got = {}; usual = self.skip, self.history
+        if len(ways) > most: ways = ways[:1]
+        for way in ways:
+            try: self.skip = self.path(way); self.history = self.play(); got[way] = self.answer_text(r)
+            except Problem as e: got[way] = str(e)
+            finally: self.skip, self.history = usual
+        if len(ways) == 1: return [(tuple(('if', x) for x in ways[0]), got[ways[0]])]
+        return [(tuple(('if', *xs) for xs in part.values()), a) for part, a in self.apart(self.choices, got)]
+    def apart(self, sides, got):    # got: {(a pick from each side): what comes out} -> [({place of a side that makes a difference: its picks}, what comes out)]
+        matter = [i for i, c in enumerate(sides) if any(got[w] != got[(*w[:i], x, *w[i + 1:])] for w in got for x in c)]; out = {}
+        for w in got: out.setdefault(tuple(w[i] for i in matter), got[w])
+        if len(matter) != 1: return [({i: [x] for i, x in zip(matter, w)}, a) for w, a in out.items()]
+        by = {}
+        for (x,), a in out.items(): by.setdefault(a, []).append(x)
+        return [({matter[0]: xs}, a) for a, xs in by.items()]
     def answer_text(self, r):
         a = self.answer(r)
         if a is True or a is False: return 'yes' if a else 'no'

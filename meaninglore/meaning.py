@@ -8,8 +8,9 @@ Formulas: ('and', ...) ('or', ...) ('not', f) ('true',) ('q', kind-of-quantifier
   A quantifier is 'all', 'ex', (comparison, n) or ('share', comparison, part): at least 9/10 of those that 'which' describes
   ('open', reason): something the sentence leaves out. A reader still sees the reading, so it counts, but it can't be accepted.
 Terms: ('v', variable) ('name', n) ('role', r, event) ('edge', 'start'|'end', x) ('unit', n) ('date', first ms, last ms) ('that', pred, x, y, yes)
-  ('amount', name, x), where the name 'lasts' is how long x lasts, ('num', n, what it is measured in)
+  ('amount', name, x), where the name 'lasts' is how long x lasts, ('num', n, what it is measured in), ('plus', amount, number)
   and ('agg', amount, 'average'|'total', variable, noun, which): over everything that 'which' describes
+  An amount that events change has a moment at the end: ('amount', name, x, moment), ('agg', ..., moment)
 Moments: ('prior', event) ('post', event) ('at', edge) ('now',) or a variable of kind 'moment'."""
 import itertools
 from .words import Refused, an
@@ -21,6 +22,7 @@ class Unclear(Refused):
     """The words themselves leave something open that brackets can't settle: refuse the sentence whatever else it could mean."""
 
 TRUE = ('true',); _n = itertools.count(1)
+KNOWING = {'know', 'remember', 'recall'}
 def AND(*fs):
     out = []
     for f in fs: out += f[1:] if f[0] == 'and' else () if f == TRUE else (f,)
@@ -62,11 +64,16 @@ def settle(m, f):
         return AND(NOT(('is', x, y)), f) if x[0] == y[0] == 'v' and x != y and w.might((kind(x[1]),), (kind(y[1]),)) else f
     def others(f, bound=(), known=(), alls=()):     # "Ana must be taller than every guard": than every other one
         if f[0] == 'q': return (*f[:4], others(f[4], (*bound, f[2]), known, alls), others(f[5], (*bound, f[2]), (*known, *(f[4][1:] if f[4][0] == 'and' else (f[4],))), alls + (f[2],) * (f[1] == 'all')))
-        if f[0] == 'cmp' and f[1] in '<>' and f[2][0] == f[3][0] == 'amount':
-            x, y = f[2][2], f[3][2]; ks = [w.kinds_of(t[1]) if t[0] == 'name' else (kind(t[1]),) if t[0] == 'v' else () for t in (x, y)]; last = max((t[1] for t in (x, y) if t[0] == 'v'), key=bound.index, default=None)
+        if f[0] == 'agg': bound = (*bound, f[3])
+        far = f[0] == 'cmp' and f[3][0] == 'plus'; b = f[3][1] if far else f[3] if f[0] == 'cmp' else None
+        if f[0] == 'cmp' and (far or f[1] in '<>') and f[2][0] == b[0] == 'amount' and f[2][1] == b[1]:
+            x, y = f[2][2], b[2]; ks = [w.kinds_of(t[1]) if t[0] == 'name' else (kind(t[1]),) if t[0] == 'v' else () for t in (x, y)]; last = max((t[1] for t in (x, y) if t[0] == 'v'), key=bound.index, default=None)
             if last in m.each and last in alls and all(ks) and w.might(*ks) and not {NOT(('is', x, y)), NOT(('is', y, x))} & {*known}: return ('or', ('is', x, y), f)
         return tuple(others(x, bound, known, alls) if isinstance(x, tuple) and x else x for x in f)
     whose(f, (), True); return apart(others(first(f)))
+def at(w, t, m):                # an amount as it is at the moment m, if events change it
+    if t[0] == 'plus': return ('plus', at(w, t[1], m), t[2])
+    return (*t[:3 if t[0] == 'amount' else 6], m) if t[0] in ('amount', 'agg') and t[1] in w.amounts and w.amounts[t[1]].changes else t
 def contains(f, x): return f == x or isinstance(f, tuple) and any(contains(c, x) for c in f)
 def NOT(f): return ('not', f)
 class Var:
@@ -145,6 +152,12 @@ class Meaning:
             if pol != 'pos' or c.ante or c.so: return AND(some, k(a))
             self.none.add(some[2]); return ('or', NOT(some), k(a))         # nothing has no average: a rule about it is kept
         if t == 'amt': return self.thing(n[2], lambda y: k(('amount', n[1], y)), c)
+        if t == 'plus':
+            _, y, d, why = n; many = self.w.quantity(abs(d[1]), d[2])
+            if why == 'low': raise Unclear('a difference is more than 0')
+            if why == 'bare': raise Unclear("'%s more' can mean exactly that much, or at least that much. Say which" % many)
+            if why == 'most': raise Unclear("it isn't clear whether that rules out the other way round too. Say '... must not be more than %s ... than ...'" % many)
+            return self.thing(y, lambda b: k(('plus', b, d)), c)
         return k(self.term(n))
     def nth(self, k, v, core):      # it is the k-th that core describes. Of two at the same time, either can be the first
         kind = self.vars[v].noun
@@ -223,8 +236,8 @@ class Meaning:
             return (AND if t == 'and' else lambda *a: ('or', *a))(*[self.vp(p, x, c2, gap, items) for p in v[1:]])
         if t in ('event', 'passive'): return self.event(v, x, c, gap, items)
         if c.unless:
-            always = t in ('state', 'statepsv') and not c.moment and not any(i[0] == 'tp' for i in items) and not c.front and ('all' if ('adv', 'always') in items else 'ex' if c.never else None)
-            if always and not timed_or_fixed(self, v): m = self.var('moment', hidden=True); return self.q(always, m, TRUE, self.vp(v, x, c.but(moment=('v', m)), gap, tuple(i for i in items if i != ('adv', 'always'))))         # at each moment, unless it is so then
+            always = self.lasts(v, x) and not c.moment and not any(i[0] == 'tp' for i in items) and not c.front and ('all' if ('adv', 'always') in items else 'ex' if c.never else None)
+            if always and not timed_or_fixed(self, v, x): m = self.var('moment', hidden=True); return self.q(always, m, TRUE, self.vp(v, x, c.but(moment=('v', m)), gap, tuple(i for i in items if i != ('adv', 'always'))))         # at each moment, unless it is so then
             return self.lifted(lambda c: self.vp(v, x, c, gap, items), c)
         if t in ('state', 'statepsv'): return self.state(v, x, c, gap, items)
         if t == 'measure': return self.measure(v, x, c, items)
@@ -240,15 +253,19 @@ class Meaning:
         _, n, v = c.unless[0]
         if any(x[0] == 'occurs' for x in self.cores(v)): raise Drop("after 'unless', say something that is so", vague=True)
         if any(x[0] in ('event', 'passive') for x in self.cores(v)): raise Unclear("after 'unless', say something that is so. For something that happens, write a rule with 'When ...'")
-        now = None if timed_or_fixed(self, v) else c.moment or e and ('prior', e); cc = Ctx(anchor=c.anchor, moment=now, so=True); return self.thing(n, lambda x: self.vp(v, x, cc), cc)
+        now = None if timed_or_fixed(self, v, n) else c.moment or e and ('prior', e); cc = Ctx(anchor=c.anchor, moment=now, so=True); return self.thing(n, lambda x: self.vp(v, x, cc), cc)
     def lifted(self, k, c, e=None): f = k(c.but(unless=None)); g = self.condition(c, e); return AND(NOT(g), f) if c.unless[1] else ('or', g, f)
     def measure(self, v, x, c, items):
-        name, op, y = v[1:]; what = "how long something lasts" if name == 'lasts' else "'%s'" % (name or 'an amount')
+        name, op, y = v[1:]; what = "how long something lasts" if name == 'lasts' else "'%s'" % (name or (x[1] if x[0] in ('amount', 'agg') else 'an amount'))
         if x[0] == 'only': raise Unclear("'only ... may' is for actions")
         if c.event: raise Unclear("a 'When' clause needs something that happens. Say 'If ...' for an amount")
+        if not name and x[0] not in ('amount', 'agg'): raise Drop(self.of_what(y), vague=True)
+        if not self.constant(v, x):
+            self.lasting_items(items, what, y); atom = lambda b, m: ('cmp', op, at(self.w, ('amount', name, x) if name else x, m), at(self.w, b, m)); c = c.but(outside=None)
+            if any(i[0] == 'tp' for i in items) and not any(i[0] == 'adv' for i in items): return self.thing(y, lambda b: self.when(lambda m: atom(b, m), what, c, items), c)         # what comes before the time is wider
+            return self.when(lambda m: self.thing(y, lambda b: atom(b, m), c), what, c, items)
         if items or c.front or c.whiles: raise Drop('%s never changes, so it takes no time and no count' % what, True)
         if name == 'lasts' and self.w.unit: raise Unclear("a story counts in %ss, so nothing in it lasts for a time" % self.w.unit)
-        if not name and x[0] not in ('amount', 'agg'): raise Drop(self.of_what(y), vague=True)
         return self.thing(y, lambda b: ('cmp', op, ('amount', name, x) if name else x, b), c)
     def of_what(self, y):           # "every request must be at most 5 MB"
         good = [a.name for a in self.w.amounts.values() if y[0] == 'num' and a.dim == y[2]]; return "say what of it: 'the %s of ...'" % (good[0] if len(good) == 1 else '...')
@@ -300,7 +317,7 @@ class Meaning:
         need = 'when' if c.need and count and count[0] in ('<', '<=') else c.need; timed = c.whiles or in_time_for(need, given)      # 'at most twice' rules something out: no last moment
         def body():
             put = lambda p: self.time(plug(p, bound), e, c)
-            ins = AND(*conds, *[('fills', r, e, y) for r, y in filled], *[('cmp', op, ('amount', a, e), y if y[0] == 'num' else bound[i]) for op, a, y, i in sizes], *[put(p) for p in inner], *[w(e) for w in c.whiles])
+            ins = AND(*conds, *[('fills', r, e, y) for r, y in filled], *[('cmp', op, ('amount', a, e), y if y[0] == 'num' else at(self.w, bound[i], ('prior', e))) for op, a, y, i in sizes], *[put(p) for p in inner], *[w(e) for w in c.whiles])
             ins = AND(ins, *[('open', w) for w in open_])
             if nth and conds[0][0] == 'not': raise Unclear("'only' with 'for the first time' can mean that no one else may be the first, or that no one else may ever do it. Say 'No ... may ... for the first time' about the others")
             if nth: ins = AND(ins, self.nth(nth, e[1], ins), *[('open', "it isn't clear whether that is the first, second or last time ever, or only in that time. Say 'When ... for the ... time, ...', and put the time in the other half")] * bool(c.front or c.whiles or any(i[0] in ('tp', 'count', 'frame', 'total', 'period', 'each') for i in items)))
@@ -313,7 +330,7 @@ class Meaning:
             return f if out == TRUE else AND(f, NOT(self.fresh(one('ex', AND(ins, NOT(out))))))
         filled = []; off = False; free = -1
         if c.unless:
-            off = c.unless[1] and any(not timed_or_fixed(self, x[2]) for x in conds_of(c.unless[0]))       # it can change, so it counts at each action
+            off = c.unless[1] and any(not timed_or_fixed(self, x[2], x[1]) for x in conds_of(c.unless[0]))       # it can change, so it counts at each action
             if off and (count or any(n[0] == 'np' and isinstance(n[1], tuple) and n[1][0] != 'nth' for n, _ in order)): raise Unclear("it isn't clear whether what is done while that is so counts too. Use 'unless' without a number")
             free = len(order) if c.unless[1] else 1 + max([i for i, (n, r) in enumerate(order) if any(q in ('every', 'nth') for q, _ in in_thing(n)) or n[0] == 'clause'], default=-1)         # what is said there can refer to everything before it
         def quantify(i, on=False):
@@ -332,6 +349,8 @@ class Meaning:
         m = m or {}
         if f[0] == 'q':
             o = self.vars[f[2]]; v = self.var(o.noun, o.pos, o.label, o.hidden); m = {**m, f[2]: v}
+            if f[2] in self.each: self.each.add(v)
+            if f[2] in self.firsts: self.firsts[v] = self.firsts[f[2]]
             return ('q', f[1], v, f[3], self.fresh(f[4], m), self.fresh(f[5], m))
         if f[0] == 'v': return ('v', m.get(f[1], f[1]))
         return tuple(self.fresh(c, m) if isinstance(c, tuple) and c and isinstance(c[0], str) else c for c in f)
@@ -340,12 +359,7 @@ class Meaning:
         p = v[1]; passive = v[0] == 'statepsv'; obj = v[2]; fixed = self.is_fixed(p); name = p if isinstance(p, str) else 'being ' + an(p[1]) if p[1:] else 'who or what it is'
         if x[0] == 'only': raise Unclear("'only ... may' is for actions")
         if c.event: raise Unclear("a 'When' clause needs something that happens. Say 'While ...' for something that lasts%s" % (", or 'If ...' for what never changes" if fixed else ''))
-        for it in items:
-            if it[0] == 'pp': raise Drop("'%s' has no '%s ...'" % (name, it[1]), True)
-            if it[0] == 'size': raise Drop("'%s' isn't something with a %s" % (name, it[1][1]), True)
-            if it[0] == 'nth': raise Unclear("'for the ... time' goes with something that happens")
-            if it[0] == 'tp' and (cl := clause(it[1])[0]): self.while_(cl, it[1])
-            if it[0] not in ('tp', 'adv'): raise Drop("'%s' isn't something that can be counted in time" % name)
+        self.lasting_items(items, "'%s'" % name, obj)
         known = isinstance(obj, tuple) and obj[0] in ('knownwho', 'knownthat')
         co = c.but(ante=False, lift=None) if obj and obj[:2] == ('np', 'no') else c          # "if a request has no token"
         def said(m):
@@ -361,6 +375,17 @@ class Meaning:
             return said(None)
         if obj is not None and obj != 'gap' and not known and any(i[0] == 'tp' for i in items) and not any(i[0] == 'adv' for i in items):      # the object comes before the time, so it's wider
             return self.thing(obj, lambda y: self.state((v[0], p, 'gap'), x, c, y, items), co)
+        return self.when(said, "'%s'" % p, c, items)
+    def lasting_items(self, items, name, obj):       # what can stand around something that lasts
+        if ('adv', 'always') in items and (qs := in_thing(obj)) and (n := next((n for i in items if i[0] == 'tp' for q, n in in_time(i[1]) if q == 'a'), None)): raise Unclear("it isn't clear whether that is one %s for all. Say 'There is %s X such that throughout X, ...'" % (n, an(n)))
+        for it in items:
+            if it[0] == 'pp': raise Drop("%s has no '%s ...'" % (name, it[1]), True)
+            if it[0] == 'size': raise Drop("%s isn't something with a %s" % (name, it[1][1]), True)
+            if it[0] == 'nth': raise Unclear("'for the ... time' goes with something that happens")
+            if it[0] == 'tp' and (cl := clause(it[1])[0]): self.while_(cl, it[1])
+            if it[0] not in ('tp', 'adv'): raise Drop("%s isn't something that can be counted in time" % name)
+        if holding(obj, 'either') and any(i[0] == 'tp' and (i[1][0] == 'throughout' or any(q == 'every' for q, _ in in_time(i[1]))) for i in items) and not any(i[0] == 'adv' for i in items): raise Unclear("with 'or', it isn't clear whether it has to be the same one all the time. If not, put the time in front: '%s ..., ... or ...'" % next('Throughout' if i[1][0] == 'throughout' else 'At the end of' for i in items if i[0] == 'tp'))
+    def when(self, said, name, c, items):       # at which moments it is so. said: what is so at a moment
         advs = [i[1] for i in items if i[0] == 'adv']; ts = [i[1] for i in items if i[0] == 'tp'] + list(c.front)
         if advs == ['always'] and len(ts) == 1 and ts[0][0] in ('during', 'throughout', 'some') and not c.moment:       # "during every story night, every door must always be locked"
             if ts[0][0] == 'some': raise Unclear("say 'always' or 'at some moment', not both")
@@ -381,29 +406,36 @@ class Meaning:
         if k == 'at': return self.thing(self.edge(tp[1]), lambda y: said(('at', ('edge', tp[1][1], y))), c)
         if k == 'throughout': return self.period(tp[1], lambda per: every(lambda m: ('inside', ('v', m), per)), c)
         if k == 'some': return self.period(tp[1], lambda per: (lambda m: self.q('ex', m, ('inside', ('v', m), per), said(('v', m))))(self.var('moment', hidden=True)), c)
-        if k in ('during', 'after', 'before'): return AND(said(('open',)), ('open', "'%s' with '%s' can mean all the time or at some moment. Say 'throughout ...', 'from ... until ...' or 'at some moment during ...'" % (k, p)))
-        raise Drop("'%s' lasts, so it can't happen at a time. Say 'throughout ...'" % p)
+        if k in ('during', 'after', 'before'): return AND(said(('open',)), ('open', "'%s' with %s can mean all the time or at some moment. Say 'throughout ...', 'from ... until ...' or 'at some moment during ...'" % (k, name)))
+        raise Drop("%s lasts, so it can't happen at a time. Say 'throughout ...'" % name)
 
     def known(self, n, x, p, m):    # knowing what happened is knowing the event, with everything in it. 'who' is everyone who did it by then, and there has to be someone
-        if p not in ('know', 'remember', 'recall'): raise Unclear("'%s who ...' and '%s that ...' could be about the person or about what they did. Only 'know', 'remember' and 'recall' take them" % (p, p))
+        if p not in KNOWING: raise Unclear("'%s who ...' and '%s that ...' could be about the person or about what they did. Only 'know', 'remember' and 'recall' take them" % (p, p))
         v = n[-2 if n[0] == 'knownwho' else -1]; cores = self.cores(v); wrong = "what someone knows here is one thing that happened, such as 'who opened the door' or 'that Ana opened the door'"
         if len(cores) != 1 or cores[0][0] not in ('event', 'passive') or negated(v): raise Unclear(wrong)
         if any(i[0] not in ('tp', 'pp', 'size') for i in unwrap(v)[1]): raise Unclear(wrong + ". Leave out how often")
         verb = self.w.verbs[cores[0][1]]; about = quantifiers(v) + (in_thing(n[1]) if n[0] == 'knownthat' else [])
-        if not any(b not in (None, 'claim') and self.w.fits((verb.kind,), b) for _, b in self.w.states[p]): raise Drop("the word list doesn't say who can %s what happened. Add a line such as 'character %s %s' under STATES" % (p, self.w.shape[p]['s'], verb.noun or 'event'), True)
+        takes = lambda p: any(b not in (None, 'claim') and self.w.fits((verb.kind,), b) for _, b in self.w.states.get(p, ())); of = p + ' of'; s = self.w.shape[p]['s'] if p in self.w.shape else self.w.shape[of]['s'][:-3]
+        def unsaid(d): return d is None or d[:1] == ('np',) and d[1] in ('a', 'any') and d[2][2] == () and all(self.w.is_a(k, d[2][1]) for k in verb.roles[verb.subject])       # "that someone opened the door", "that the door was opened": without who did it
+        doer = n[1] if cores[0][0] == 'event' else cores[0][2]; rest = quantifiers(v)
+        for q in in_thing(doer) if cores[0][0] == 'passive' and doer else []: q in rest and rest.remove(q)
+        only = n[0] == 'knownthat' and unsaid(doer) and not rest and (cores[0][0] == 'event' or not in_thing(n[1]))
+        if not takes(of if only and takes(of) else p): raise Drop("the word list doesn't say who can %s what happened. Add a line such as 'character %s %s' under STATES" % (p, s + ' of' * only, verb.noun or 'event'), True)
         def did(who, k): e = self.var(verb.kind, hidden=True); return self.q('ex', e, TRUE, AND(who(lambda y: self.vp(v, y, Ctx(event=('v', e), so=True))), k(('v', e))))
-        over = lambda e: ('over', e, m); knows = lambda e: AND(over(e), ('holds', p, x, e, m))         # an effect can say that someone knows every opening, and nobody knows one that is still to come
+        over = lambda e: ('over', e, m); knows = lambda e: AND(over(e), ('holds', of if only and takes(of) else p, x, e, m))         # an effect can say that someone knows every opening, and nobody knows one that is still to come
         does = verb.roles[verb.subject][0]; noun = verb.noun or ''; q, k = about[0] if about else (None, None); k = does if k == 'person' else k; why = None
+        add = ". If it's enough to know that it happened, add 'character %s of %s' under STATES" % (s, noun or 'event') if only else ''
         if n[-1] == 'neg': raise Unclear("'not %s who ...' can mean none of them, or not all of them. For none of them, say 'For every %s X, ... never %s that X ...'%s" % (p, does, p, " or '... never %s any %s ...'" % (p, noun) if noun else ''))
         if holding(n, 'either'): why = "what someone knows is one thing that happened, without 'or': it could be knowing which of them, or only that it was one of them"
         elif any(q == 'nth' for q, _ in about): why = "'the first ...' and 'the last ...' can't be part of what someone knows. Say which one by name, or leave it out"
         elif n[0] == 'knownthat' and any(q not in ('a', 'any') for q, _ in about): why = "what someone knows takes names, without 'every' or a number. Write one sentence for each"
         elif any(not k for _, k in about): why = "'%s who ...' is about one thing that happened. Write one sentence for each" % p
         elif about and n[0] == 'knownwho': why = "'%s who ... %s' can be about one %s or about each. Give a name, or say 'For every %s X, ...'" % (p, an(k), k, k)
-        elif about:         # knowing that someone opened it needn't be knowing who, and the word list only has knowing the opening, with who and what
+        elif only and takes(of): pass
+        elif about:         # knowing that someone opened it needn't be knowing who, and knowing the opening is knowing who and what
             say = ["'... %s %s ...'" % (p, 'any ' + noun if q == 'any' else an(noun))] * bool(noun) + ["'For every %s X, ...'" % k if q == 'any' else 'give a name']
-            why = "'%s that ... %s ...' can mean knowing which %s, or only that there was one. Say %s" % (p, 'any ' + k if q == 'any' else an(k), k, ' or '.join(say))
-        elif cores[0][0] == 'passive' and cores[0][2] is None: why = "that can mean knowing who did it, or only that it happened. Say 'by ...' with a name%s" % (", or '... %s %s ...', with 'any' after 'not' or 'never'" % (p, an(noun)) if noun else '')
+            why = "'%s that ... %s ...' can mean knowing which %s, or only that there was one. Say %s" % (p, 'any ' + k if q == 'any' else an(k), k, ' or '.join(say)) + add
+        elif cores[0][0] == 'passive' and cores[0][2] is None: why = "that can mean knowing who did it, or only that it happened. Say 'by ...' with a name%s" % (", or '... %s %s ...', with 'any' after 'not' or 'never'" % (p, an(noun)) if noun else '') + add
         one, each = self.var('person', hidden=True), self.var('person', hidden=True)
         f = self.thing(n[1], lambda y: did(lambda k: k(y), knows), Ctx(so=True)) if n[0] == 'knownthat' else AND(self.q('ex', one, TRUE, did(lambda k: k(('v', one)), over)), self.q('all', each, did(lambda k: k(('v', each)), over), did(lambda k: k(('v', each)), knows)))
         return AND(f, ('open', why)) if why else f
@@ -534,7 +566,7 @@ class Meaning:
             n, fill = hoist(p, True)
             if n and n[0] == 'np' and n[1][0] == 'nth' and p[0] == 'before' and any(map(forbids, self.main(s))): self.until()
             if n and n[0] == 'clause':
-                mains = self.main(s); no = [*map(forbids, mains)]; states = [x for m in mains if m[0] in ('must', 'mustnot') for x in self.cores(m[2]) if x[0] in ('state', 'statepsv')]
+                mains = self.main(s); no = [*map(forbids, mains)]; states = [x for m in mains if m[0] in ('must', 'mustnot') for x in self.cores(m[2]) if self.lasts(x, m[1])]
                 if states: self.while_(n, p)
                 if p[0] == 'before' and any(no): self.until()
                 if clause(p)[1] and p[0] == 'after' and not all(no): raise Unclear(self.once(p))
@@ -567,14 +599,14 @@ class Meaning:
             return self.occasion(n, v, lambda ev: rest(c.but(anchor=ev, need='when')))
         if t == 'if':
             if any(x[0] in ('event', 'passive') for x in self.cores(v)): raise Unclear("say 'When ...' for something that happens")
-            if not all(map(self.constant, self.cores(v))): raise Unclear("say 'While ...' for something that can change")
+            if not all(self.constant(x, n) for x in self.cores(v)): raise Unclear("say 'While ...' for something that can change")
             conds = self.thing(n, lambda x: self.vp(v, x, Ctx(lift=lift, ante=True)), Ctx(lift=lift, ante=True))
             f = ('or', NOT(conds), rest(c))
         else:
             if any(x[0] == 'occurs' for y in [v, *[m[2] for m in self.main(s) if len(m) > 2 and isinstance(m[2], tuple)]] for x in self.cores(y)): raise Drop("'While ...' takes no other time phrase")
-            if any(x[0] in ('event', 'passive') or self.constant(x) for x in self.cores(v)): raise Unclear("'While' needs something that can change. Say 'If ...' for what never changes, or 'When ...' for something that happens")
+            if any(x[0] in ('event', 'passive') or self.constant(x, n) for x in self.cores(v)): raise Unclear("'While' needs something that can change. Say 'If ...' for what never changes, or 'When ...' for something that happens")
             holds = lambda m: self.thing(n, lambda x: self.vp(v, x, Ctx(lift=lift, ante=True, moment=m)), Ctx(lift=lift, ante=True))
-            mains = self.main(s); states = [all(x[0] in ('state', 'statepsv') for x in self.cores(m[2])) if m[0] in ('must', 'mustnot') else m[0] == 'there' and None for m in mains]
+            mains = self.main(s); states = [all(self.lasts(x, m[1]) for x in self.cores(m[2])) if m[0] in ('must', 'mustnot') else m[0] == 'there' and None for m in mains]
             if all(states):
                 m = self.var('moment', hidden=True); h = holds(('v', m)); f = self.q('all', m, h, rest(c.but(moment=('v', m))))
             elif any(states) or any(not (m[0] in ('mustnot', 'only') or m[0] == 'must' and m[1][:2] == ('np', 'no')) for m in mains):
@@ -588,7 +620,12 @@ class Meaning:
                 f = rest(c.but(whiles=c.whiles + (at,))); lift = first
         for x in reversed(lift): f = self.q('all', x, TRUE, f)
         return f
-    def constant(self, v): return v[0] == 'measure' or v[0] in ('state', 'statepsv') and self.is_fixed(v[1])
+    def constant(self, v, n): return not (v[1] and self.changing(('amt', v[1], n)) or self.changing(v[3]) or not v[1] and self.changing(n)) if v[0] == 'measure' else v[0] in ('state', 'statepsv') and self.is_fixed(v[1])         # n: what it is said of
+    def lasts(self, v, n): return v[0] in ('state', 'statepsv') or v[0] == 'measure' and not self.constant(v, n)
+    def changing(self, t):      # is there an amount in it that events change?
+        if not isinstance(t, tuple) or not t: return False
+        if t[0] in ('amt', 'amount', 'agg'): a = self.w.amounts.get(t[2] if t[0] == 'agg' and t[1] in ('average', 'total') else t[1]); return bool(a and a.changes)
+        return t[0] in ('plus', 'both', 'either') and any(map(self.changing, t[1:]))
     def cores(self, v):
         v = unwrap(v)[0]
         if v[0] == 'shared': return list(v[2:4])
@@ -603,12 +640,23 @@ class Meaning:
             if s[1][:2] == ('amt', 'lasts') and s[1][2][0] == 'np' and not self.w.is_a(s[1][2][2][1], 'lasting event'): raise Drop("%s doesn't last. In the word list, 'lasting event' does" % an(s[1][2][2][1]))
             if s[1][0] == 'amt' and (s[1][2][0] == 'either' or any(q != 'nth' for q, _ in in_thing(s[1]))): raise Unclear("ask about one thing at a time: give a name, or say 'the first ...' or 'the last ...'")
             if s[1][:2] == ('amt', 'lasts') and self.w.unit: raise Unclear("a story counts in %ss, so nothing in it lasts for a time" % self.w.unit)
-            return ('amount', None, self.thing(s[1], lambda x: ('value', x), ASK))
+            if not self.changing(s[1]):
+                if s[2:]: raise Drop('%s never changes, so it takes no time' % ("how long something lasts" if s[1][1] == 'lasts' else "'%s'" % s[1][1 + (s[1][0] == 'agg')]), True)
+                return ('amount', None, self.thing(s[1], lambda x: ('value', x), ASK))
+            if not s[2:]: self.thing(s[1], lambda x: TRUE, ASK)          # "the accounts now" is no reading at all
+            if not s[2:] or s[2][0] not in ('now', 'at'): return ('amount', None, ('open', "say at which moment: 'now' or 'at the end of ...'"))
+            def asked(c): return self.when(lambda m: self.thing(s[1], lambda x: ('value', at(self.w, x, m)), c(m)), '', ASK, (('tp', s[2]),))
+            try: f = asked(lambda m: ASK.but(moment=m))         # "all guards in the vault" are those who are there then
+            except Unclear:
+                if s[2][0] != 'now': raise          # "all guards that opened a door": by then, or ever? For 'now' that's the same
+                f = asked(lambda m: ASK)
+            if f[0] == 'q' and f[5][0] != 'value': raise Unclear('ask about one thing at a time, and use a name for the other')
+            return ('amount', None, f)
         if t == 'ask': return ('yes', None, self.thing(s[1], lambda x: self.vp(s[2], x, ASK), ASK))
         if t == 'asklong':
             if in_thing(s[1]): raise Unclear("ask 'how long' about one thing at a time, by name")
             if any(x[0] == 'occurs' for x in self.cores(s[2])): raise Drop("'how long' asks about something that can change, such as being in a place", vague=True)
-            if any(x[0] not in ('state', 'statepsv') or self.is_fixed(x[1]) for x in self.cores(s[2])): raise Unclear("'how long' asks about something that can change, such as being in a place. For what happens, ask 'when'")
+            if any(not self.lasts(x, s[1]) or self.constant(x, s[1]) for x in self.cores(s[2])): raise Unclear("'how long' asks about something that can change, such as being in a place. For what happens, ask 'when'")
             if timed(s[2]): raise Unclear("'how long' asks about the whole time, so leave the other time out")
             m = self.var('moment', hidden=True); return ('long', m, self.thing(s[1], lambda x: self.vp(s[2], x, ASK.but(moment=('v', m))), ASK))
         if t == 'askwhen':
@@ -640,7 +688,7 @@ def in_thing(n):
     if n[0] == 'np': return [(n[1] if n[1] in ('every', 'a', 'any', 'no') else 'nth' if n[1][0] == 'nth' else 'count', n[2][1])]
     if n[0] == 'that': return in_thing(n[1]) + in_thing(n[3])
     if n[0] == 'knownthat': return in_thing(n[1]) + quantifiers(n[2])
-    return [('both', '')] if n[0] == 'both' else in_thing(n[2]) if n[0] in ('of', 'amt') else []
+    return [('both', '')] if n[0] == 'both' else in_thing(n[2]) if n[0] in ('of', 'amt') else in_thing(n[1]) if n[0] == 'plus' else []
 def in_time(p):
     if p[0] == 'outside': return []
     if clause(p)[0]: return [('every', 'clause')] if clause(p)[0][1] == 'every' else []
@@ -662,7 +710,7 @@ def quantifiers(v):
 def timed(v):                   # does it say when it is so?
     v, items = unwrap(v); return any(i[0] in ('tp', 'adv') for i in items) or v[0] in ('not', 'and', 'or') and any(map(timed, v[1:]))
 def conds_of(x): return [x] if x[0] == 'cond' else conds_of(x[1]) + conds_of(x[2])
-def timed_or_fixed(m, v): return timed(v) or all(map(m.constant, m.cores(v)))
+def timed_or_fixed(m, v, n): return timed(v) or all(m.constant(x, n) for x in m.cores(v))
 def negated(v):
     v = unwrap(v)[0]; return v[0] == 'not' or v[0] in ('and', 'or') and any(map(negated, v[1:]))
 def both_actions(v):         # 'and' between actions

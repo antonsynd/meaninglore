@@ -1,0 +1,46 @@
+# A story with money in it. What the player picks decides whether Ana can still pay the ferry.
+KINDS
+character: person
+room: place
+
+NAMES
+Ana, the smith, the guide: character
+the market, the harbour: room
+
+EVENTS
+character enters room | noun entry
+    starts  the character is in the room
+payer (character) pays payee (character) | noun payment
+    lowers  the purse of the payer by the worth of the payment
+    raises  the purse of the payee by the worth of the payment
+character works | noun shift
+    raises  the purse of the character by 4 coins
+
+STATES
+character is in room
+
+AMOUNTS
+character has purse in coins | more richer | less poorer
+payment has worth in coins
+
+START
+The purse of every character is 6 coins.
+
+RULES
+When Ana enters the harbour, Ana must already have a purse of at least 3 coins.
+The smith must never be more than 8 coins richer than Ana.
+
+CHOICES
+the sword or the map
+
+SCENES
+1  Ana enters the market
+2  (if the sword) Ana pays the smith with a worth of 5 coins
+2  (if the map) Ana pays the guide with a worth of 2 coins
+3  (if the sword) (optional: the day at the forge) Ana works
+4  Ana enters the harbour
+5  Ana pays the guide with a worth of 3 coins
+
+QUESTIONS
+What is the purse of Ana now?
+Who was richer than Ana at the end of scene 2?

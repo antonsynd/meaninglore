@@ -101,9 +101,11 @@ class Say:
         if k in ('during', 'after', 'before', 'window', 'over'): return a(1) + ' ' + be + self.when(f)
         if k == 'apart': return '%s and %s are %sat least %s apart' % (a(1), a(2), no, self.d(f[3]))
         if k == 'cmp':
-            op = OPS[f[1]]
-            if f[2][:2] == ('amount', 'lasts'): return '%s %s %s %s' % (self.t(f[2][2]), 'lasts' if yes else 'does not last', op, a(3))
-            return '%s %s%s %s' % (a(2), be, op, a(3))
-        if k == 'value': return a(1)
+            op = OPS[f[1]]; when = next((' ' + self.moment(m) for t in f[2:] for u in [t[1] if t[0] == 'plus' else t] for m in u[{'amount': 3, 'agg': 6}.get(u[0], 9):]), '')
+            if f[3][0] == 'plus': d = f[3][2]; b = '%s %s %s than %s' % (OPS[{'<': '>', '<=': '>='}.get(f[1], f[1])], self.w.quantity(abs(d[1]), d[2]), 'more' if d[1] > 0 else 'less', self.t(f[3][1]))
+            else: b = '%s %s' % (op, a(3))
+            if f[2][:2] == ('amount', 'lasts'): return '%s %s %s' % (self.t(f[2][2]), 'lasts' if yes else 'does not last', b)
+            return '%s %s%s%s' % (a(2), be, b, when)
+        if k == 'value': t = f[1]; return a(1) + ''.join(' ' + self.moment(m) for m in t[3 if t[0] == 'amount' else 6:])
         if k == 'open': return '(open: %s)' % f[1]
         raise ValueError(f)

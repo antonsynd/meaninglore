@@ -28,6 +28,13 @@ Every locking must be after an opening.
 When the baker opens a door, Ana must already know who opened the oak gate.
 Ana must always be in the vault.
 The thief must never know that Ana opened the oak gate.
+The purse of the thief must always be at least 1 euro.
+The thief must never know of any opening.
+At the end of scene 2, Ana must know of every opening by the baker.
+The thief must be at least 2 euros richer than Ana at the end of scene 3.
+When Ana pays a character, Ana must then have a purse of at most 5 euros.
+The average purse of all characters must never be more than 4 euros.
+While the purse of Ana is less than 2 euros, Ana must not open any door.
 The baker must never know any opening of the iron gate.
 At the end of scene 5, the baker must know who opened the oak gate.
 Between scene 2 and scene 4, the thief must not open any door.
@@ -40,13 +47,17 @@ def story(rng):
     a, b = rng.sample(PEOPLE, 2); r, d = rng.choice(ROOMS), rng.choice(SHUT)
     return rng.choice(['%s enters %s' % (a, r)] * 3 + ['%s leaves %s' % (a, r), *['%s opens %s' % (a, d)] * 4, '%s locks %s' % (a, d), '%s unlocks %s' % (a, d), '%s tells the letter to %s' % (a, b), '%s tells the letter to %s' % (a, b),
         '%s opens %s with a noise of %d dB' % (a, d, rng.choice((1, 3, 5))), *['%s %s %s' % (a, rng.choice(('recalls', 'recalls', 'knows')), rng.choice(('the opening', 'the first opening', 'the last opening', 'the opening of %s' % d, 'the opening by %s' % b))) for _ in range(4)],
+        *['%s pays %s with a worth of %d euros' % (a, b, rng.choice((1, 2, 5)))] * 5, '%s finds the coin in %s' % (a, r), *['%s broods' % a] * 2, *['%s squanders the coin' % a] * 2,
         '%s repeats the %s' % (a, rng.choice(('recall', 'last recall', 'first recall'))), '%s is in %s' % (a, r), '%s is locked' % d, '%s knows the letter' % a, '%s is not in %s' % (a, r)])
+CHOICES = ('the roof, the cellar or the front door', 'the rope or the ladder')
 def make(rng):
-    lines, t = [], 1
+    lines, t = [], 1; marks = ['', '', '(optional) ', '(optional: the well) ', '(optional: the tower) ']; sides = rng.choice([[], ['the roof', 'the cellar'], ['the roof', 'the cellar', 'the rope', 'the ladder'], ['the rope', 'the ladder', 'the ladder']])
     for _ in range(rng.randint(4, 10)):
-        t += rng.random() < .7; mark = rng.choice(['', '', '(optional) ', '(optional: the well) ', '(optional: the tower) ']); lines.append('%d %s%s' % (t, mark, story(rng)))
+        t = max(t + (rng.random() < .7) - 2 * bool(sides and rng.random() < .2), 1); mark = rng.choice(marks)          # each side of a choice can count on from what comes before it
+        if sides and rng.random() < .55: mark = rng.choice(('', '', mark)) + '(if %s) ' % rng.choice(sides)
+        lines.append('%d %s%s' % (t, mark, story(rng)))
     start = [s for s in ('Ana knows the letter', 'the baker knows the letter', 'the oak gate is locked', 'Ana is in the kitchen', 'the thief is in the vault') if rng.random() < .4]
-    start += ['the %s of %s is %d %s' % (a, x, rng.choice((1, 2, 5)), u) for a, u, xs in (('height', 'cm', PEOPLE + SHUT), ('price', 'euros', SHUT), ('temperature', '°C', ROOMS)) for x in xs]
+    start += ['the %s of %s is %d %s' % (a, x, rng.choice((1, 2, 5)), u) for a, u, xs in (('height', 'cm', PEOPLE + SHUT), ('price', 'euros', SHUT), ('temperature', '°C', ROOMS), ('warmth', '°C', ROOMS), ('purse', 'euros', PEOPLE)) for x in xs]
     return lines, start
 line = lambda r: (r[1] if isinstance(r[2], str) else None, r[2])
 def fails(d):          # what fails on the path that d.history is. A rule about an amount that nobody gave fails too
@@ -55,10 +66,11 @@ def fails(d):          # what fails on the path that d.history is. A rule about 
         try: out |= {line(r) for r in d.reports(n) if r[2] == n}
         except Problem: out.add((None, n)); d.missing.add((None, n))
     return out
+def choices(lines): cs = [c for c in CHOICES if any('(if %s)' % x in l for x in re.split(', | or ', c) for l in lines)]; return 'CHOICES\n' + '\n'.join(cs) + '\n' if cs else ''
 def fit(lines):                 # without the lines about an opening that have none before them, or several
     while True:
-        try: Document(WORDS + 'SCENES\n' + '\n'.join(lines) + '\n'); return lines
-        except Problem as e: i = int(re.match(r'line (\d+)', str(e))[1]) - WORDS.count('\n') - 2; lines = lines[:i] + lines[i + 1:]
+        try: Document(WORDS + choices(lines) + 'SCENES\n' + '\n'.join(lines) + '\n'); return lines
+        except Problem as e: i = int(re.match(r'line (\d+)', str(e))[1]) - (WORDS + choices(lines)).count('\n') - 2; lines = lines[:i] + lines[i + 1:]
 def work(args):
     seed, many = args; rng = random.Random(seed); n = collections.Counter(); bad = []; w = Document(WORDS + 'SCENES\n1 Ana locks the oak gate\n').words
     for _ in range(many):
@@ -69,7 +81,7 @@ def work(args):
                 if not made and d.problems: bad.append(('refused', s, d.problems[0][2]))
                 if d.rules and not d.problems and not s.endswith('?'): rules.append(s)
             except (Refused, Problem, LookupError): n['random sentences refused'] += 1
-        built = lambda: WORDS + ('START\n' + '\n'.join(start) + '\n' if start else 'START\n') + 'SCENES\n' + '\n'.join(lines) + '\nRULES\n' + '\n'.join(rules) + '\n'
+        built = lambda: WORDS + ('START\n' + '\n'.join(start) + '\n' if start else 'START\n') + choices(lines) + 'SCENES\n' + '\n'.join(lines) + '\nRULES\n' + '\n'.join(rules) + '\n'
         try:
             d = Document(built()); wrong = {w for w in fails(d) if rng.random() < .9 or w[0] is None and d.missing}         # most of what fails with every scene in goes, or there is little left for skipping to break
             lines = fit([x for i, x in enumerate(lines) if not {(i, 'need'), (i, 'claim')} & wrong]); rules = [x for i, x in enumerate(rules, 1) if (None, i) not in wrong]
@@ -77,26 +89,28 @@ def work(args):
             told = lambda x: 'the opening of %s by %s' % (h.by_id[x].roles['of'], h.by_id[x].roles['by']) if x in h.by_id else x
             lines = fit(lines + ['%d %s' % (last, d.say.fact(p, x, told(y), True)) for p, x, y in rng.sample(now, min(4, len(now)))]); d = Document(built())
         except (Refused, Problem) as e: bad.append(('refused', str(e), built()[len(WORDS):])); continue
-        if not d.optional: continue
+        if not d.marks: continue
         if fails(d) and d.missing: continue
-        n['stories'] += 1; labels = list(dict.fromkeys(d.optional.values())); whole = d.history; full = fails(d); want = {}; missing = set(); ids = {e.id for e in whole.events}
-        for i, (_, _, _, l) in enumerate(d.scenes):             # a line that names an opening from a scene that can be skipped, and this one can't be or is on its own
-            for x in ids & (set(l[2].values()) if l[0] == 'event' else {a[1] for a in l[1][2:4] if a}):
-                for l in labels:
-                    if l != d.optional.get(i) and x not in d.play((l,)).by_id: want.setdefault((i, 'need'), 1)
-        for k in range(1, len(labels) + 1):
-            for skip in itertools.combinations(labels, k):
-                d.skip = skip; d.history = d.play(); n['paths'] += 1
-                assert all(x not in ids or x in d.history.by_id for e in d.history.events for x in e.roles.values())           # nobody sees an opening that never happened
-                new = fails(d) - full; missing |= d.missing
-                for x in new: want.setdefault(x, k)
-        d.skip = (); d.history = whole; got = {}
-        for skip, rs in d.paths():
-            if skip is None: n['given up'] += len(rs); [want.pop(x, None) for x in rs]; continue
-            for r in rs: got[line(r)] = min(len(skip), got.get(line(r), 9))
-        n['things that fail on some path'] += len(want); n['of them only with several skipped'] += sum(k > 1 for k in want.values())
-        for x in missing - set(got): want.pop(x, None)          # the evaluator stops at an amount that nobody gave, also where the rule is kept whatever the amount is
-        if got != want: bad.append(('the solver says %s, every path says %s' % (got, want), built()[len(WORDS):]))
+        n['stories'] += 1; n['of them with choices'] += bool(d.choices); labels = list(dict.fromkeys(m for i in sorted(d.marks) for m in sorted(d.marks[i], key=str) if m[0] != 'if')); usual = d.skip, d.history; full = set() if d.choices else fails(d); missing = set(); ids = {e.id for e in d.play(()).events}; broken = {}          # broken: what fails -> {(what is picked, what is skipped)}
+        for way in itertools.product(*d.choices):
+            for k in range(len(labels) + 1):
+                for skip in itertools.combinations(labels, k):
+                    off = {*skip, *[('if', x) for c, y in zip(d.choices, way) for x in c if x != y]}; d.skip = tuple(off); d.history = h = d.play(); n['paths'] += 1
+                    assert all(x not in ids or x in h.by_id for e in h.events for x in e.roles.values())           # nobody sees an opening that never happened
+                    new = fails(d); missing |= d.missing
+                    for i, (_, _, _, l) in enumerate(d.scenes):             # a line that names an opening that isn't there
+                        if not off & d.marks.get(i, set()) and {x for x in (l[2].values() if l[0] == 'event' else [a[1] for a in l[1][2:4] if a]) if x in ids and x not in h.by_id}: new.add((i, 'need'))
+                    for x in new - full: broken.setdefault(x, set()).add((way, skip))
+        d.skip, d.history = usual; got = {}
+        for what, rs in d.paths():
+            if what is None: n['given up'] += len(rs); [broken.pop(x, None) for x in rs]; missing |= {*rs}; continue
+            skip = {m for m in what if m[0] != 'if'}; sides = [{*m[1:]} for m in what if m[0] == 'if']; ways = [w for w in itertools.product(*d.choices) if all(s & {*w} for s in sides)]
+            for r in rs: got.setdefault(line(r), set()).update((w, tuple(l for l in labels if l in skip)) for w in ways)
+        n['things that fail on some path'] += len(broken); fewest = lambda ps: {w: min(len(s) for v, s in ps if v == w) for w, _ in ps}
+        for x in {*broken, *got}:
+            a, b = got.get(x, set()), broken.get(x, set()); n['of them only with several skipped'] += min((len(s) for _, s in b), default=0) > 1; n['of them only with something else picked'] += bool(b) and bool(d.choices) and len(fewest(b)) < len([*itertools.product(*d.choices)])
+            if x in missing and (d.choices or not a): continue          # the evaluator stops at an amount that nobody gave, also where the rule is kept whatever the amount is
+            if not a <= b or fewest(a) != fewest(b): bad.append(('%s: the solver says %s, every path says %s' % (x, a, sorted(b, key=lambda y: len(y[1]))[:9]), built()[len(WORDS):]))
     return n, bad
 if __name__ == '__main__':
     try: import z3
