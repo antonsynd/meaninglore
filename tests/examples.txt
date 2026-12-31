@@ -115,21 +115,76 @@ How many recalls happened after scene 13? 6
 How many places did Wren reach during scene 13? 1
 (exit 1)
 
+$ python3 -m meaninglore check examples/parcels.txt --log examples/parcels.jsonl
+the start
+  broken: rule 4 is broken: The average delay of all deliveries must be at most 24 h. (the average is 1880 min)
+log line 11
+  broken: rule 1 is broken for Ilse, o4, delivery 11: When a driver delivers an order, the weight of the order must be at most the limit of the driver. (the weight of o4 is 8 kg, and the limit of Ilse is 7.5 kg)
+What is the total price of all orders? 119.5 euros
+What percentage of orders were delivered within 1 day after the order? 25% (1 of 4)
+Which order is heavier than the first order? o2, o4
+Which order was tried for the second time? o4
+(exit 1)
+
+$ python3 -m meaninglore read examples/parcels.txt
+When a driver delivers an order, the weight of the order must be at most the limit of the driver.
+  = for every driver: for every order: for every delivery of the order by the driver: the weight of the order is at most the limit of the driver
+No driver may deliver any order that is heavier than 30 kg.
+  = there is no driver where there is an order where the weight of the order is more than 30 kg, and there is a delivery of the order by the driver
+At least 75% of orders must be delivered.
+  = for at least 75% of all orders: there is a delivery of the order
+The average delay of all deliveries must be at most 24 h.
+  = either (there is no delivery), or the average delay of all deliveries is at most 1 day
+Every order must be delivered within 2 days after the order unless the order costs less than 5 euros.
+  = for every order: either the price of the order is less than 5 euros, or there is a delivery of the order at most 2 days after the order
+When a driver tries an order for the third time, the driver must refund the order within 1 h after the try.
+  = for every driver: for every order: for every try of the order by the driver where (there are at most 2 tries 2 of the order by the driver before the try), and there are at least 3 tries 3 of the order by the driver not after the try: there is a refund of the order by the driver at most 1 h after the try
+Every driver that is not Mara must refund an order and must not refund any order that costs more than 50 euros.
+  = for every driver where the driver is not Mara: (there is an order where there is a refund of the order by the driver), and there is no order 2 where the price of the order 2 is more than 50 euros, and there is a refund (refund 2) of the order 2 by the driver
+Before a driver refunds an order, the driver must try it.
+  = for every driver: for every order: for every refund of the order by the driver: there is a try of the order by the driver before the refund
+  another reading was ruled out: the word list says you try an order, not a refund
+What is the total price of all orders?
+  = how much: the total price of all orders
+What percentage of orders were delivered within 1 day after the order?
+  = for what part of all orders: there is a delivery of the order at most 1 day after the order
+Which order is heavier than the first order?
+  = list them: there is an order where there is an order (order 2) where (there is no order 3 before the order 2), and the weight of the order is more than the weight of the order 2
+Which order was tried for the second time?
+  = list them: there is an order where there is a try of the order where (there is at most 1 try 2 of the order before the try), and there are at least 2 tries 3 of the order not after the try
+(exit 0)
+
+$ python3 -m meaninglore words examples/parcels.txt
+KINDS
+  client         clients
+  driver         drivers
+  order          orders
+EVENTS
+  deliver        delivers, delivered, delivered; delivery, deliveries
+  try            tries, tried, tried; try, tries
+  refund         refunds, refunded, refunded; refund, refunds
+AMOUNTS
+  weight         in kg; weighs, weighed, weighed; heavier, lighter
+  price          in euros; costs, cost, cost
+  delay          in h; slower, faster
+  limit          in kg
+(exit 0)
+
 $ python3 -m meaninglore read examples/service.txt
 The server must answer every request within 200 ms after the request.
-  = for every request: there is an answer where the answer is by the server, and the answer is of the request, and the answer is at most 200 ms after the request
+  = for every request: there is an answer of the request by the server at most 200 ms after the request
 During every maintenance, the server must not answer any request.
-  = for every maintenance: there is no request where there is an answer where the answer is by the server, and the answer is of the request, and the answer is during the maintenance
+  = for every maintenance: there is no request where there is an answer of the request by the server during the maintenance
 When a request fails, its sender must retry the request at least once within 10 s after the failure.
-  = for every request: for every failure where the failure is the request's: there is at least 1 retry where the retry is by the sender of the request, and the retry is of the request, and the retry is at most 10 s after the failure
+  = for every request: for every failure of the request: there is at least 1 retry of the request by the sender of the request at most 10 s after the failure
   another reading was ruled out: the word list doesn't say that a failure has one sender
 The server must log [every request that has a token during a maintenance].
-  = for every request where (there is a token where the request has the token), and there is a maintenance where the request is during the maintenance: there is a log where the log is by the server, and the log is of the request
+  = for every request where (there is a token where the request has the token), and there is a maintenance where the request is during the maintenance: there is a log of the request by the server
   another reading was ruled out: the word list says 'have' never changes, so it takes no time
 Which requests were not answered?
-  = list them: there is a request where there is no answer where the answer is of the request
+  = list them: there is a request where there is no answer of the request
 How many requests failed?
-  = how many: there is a request where there is a failure where the failure is the request's
+  = how many: there is a request where there is a failure of the request
 line 26 is refused: The server must log every request that has a token during a maintenance.
   it has 2 readings:
     The server must log every [request that has a token during a maintenance].

@@ -28,7 +28,7 @@ Brackets don't settle everything. "Ana must tell a clue to at least 2 characters
 | --- | --- |
 | Entity | A person, a door, a place, and also an event: "the answer", "3 retries" |
 | Time | An interval. An instant is an interval whose start is its end |
-| Quantity | 3, 200 ms |
+| Quantity | 3, 200 ms, 5 MB |
 | Claim | True or false |
 
 Everything else is built from these:
@@ -39,6 +39,7 @@ Everything else is built from these:
 | State ("the door is locked") | A claim with its time left open |
 | Fixed fact ("the key fits the door") | A claim that never changes |
 | Tag or kind ("animal") | A fixed fact about one entity |
+| Amount ("the weight of the key") | A quantity that belongs to an entity and never changes |
 | Place | An entity in a role such as "in ..." |
 | Question ("who knows the riddle?") | A claim with an entity left open |
 
@@ -83,8 +84,14 @@ FIXED                                   # never changes
 character has key
 key fits door | past fitted
 
+AMOUNTS                                 # numbers. They never change either
+key has weight in g | verb weighs | more heavier | less lighter
+room has temperature in °C | more warmer | less colder | can be negative
+character or door has height in cm | more taller | less shorter
+
 START
 At the start, the baker knows the riddle.
+The height of the baker is 170 cm.
 
 RULES
 When the apprentice explains a clue, the apprentice must already know it.
@@ -104,6 +111,8 @@ Who knows the riddle at the end of scene 6?
 - **A state holds only once something starts it,** in START or by an event. In one event, endings come before starts: "ends the character is in any room" and then "starts the character is in the room".
 - **What a fact in the word list, START or a scene can say:** "every" stands for each of them, and "any" goes with "ends" and "not". An event starts and ends facts, so it never "starts the door is not locked".
 - **A list means each of them, in START, in a scene and in the word list:** "the baker and the thief wake" is two wakings, in that order. A scene gives one thing after the verb: "the baker gives the pin to Ana and Bo" can be one gift or two, so it is refused. So are a list with "not" or "no", and two lists in one line.
+- **An amount is measured in one unit,** written as one word (`in feet (foot)` if the singular is irregular). Leave out `in ...` for a plain number, such as a rating. `ms`, `s`, `min`, `h` and `day` are converted into each other, and no other units are. Two units that differ only in capitals (`MW`, `mW`) are refused, so write one out. An amount is never below 0 unless the line says `can be negative`.
+- **Where an amount is given:** under START ("Ana has a height of 170 cm"), in a scene for what happens there ("Ana sells the pie with a price of 5 euros"), or in a log. One that is missing is never guessed: when a rule or a question needs it, the check stops and says which.
 - `person`, `place`, `thing`, `event` and `lasting event` are built in.
 
 Instead of scenes, a log can be checked: one JSON object per line. Times are in whole ms.
@@ -114,6 +123,8 @@ Instead of scenes, a log can be checked: one JSON object per line. Times are in 
 {"event": "maintenance", "t": 900, "end": 1100}
 {"fact": "has", "of": ["r1", "t1"]}
 ```
+
+An amount of an event is a field on its line, `"size": 5.1`. For a thing it's a fact: `{"fact": "height", "of": "ann", "is": 170}`. The number is in the unit of the word list.
 
 Every part of an event has to be there and has to be of the right kind, and what lasts needs an end. A line that doesn't fit the word list is refused, with its number. The effects of an event that lasts count from its end.
 
@@ -128,6 +139,8 @@ Every part of an event has to be there and has to be of the right kind, and what
 | Only ... may | Only a guard may open a door. |
 | There must be, there must not be | There must be an admin that approves every deploy. |
 | must each | At least 2 admins must each approve a deploy. |
+| must ... and must not ... | Ana must enter the vault and must not open any door. |
+| ..., unless | The server must not answer any request unless the request has a token. |
 | ... apart | Every 2 retries of the same request must be at least 6 s apart. |
 
 **Conditions**
@@ -142,21 +155,57 @@ Every part of an event has to be there and has to be of the right kind, and what
 
 In a condition, "a request" means every one, and so does "any request".
 
+**"Unless"** only lifts the rule. "Ana must not open any door unless Ana is awake" asks for nothing when Ana is awake. After it comes something that is so, not something that happens. Under "must not", a state counts just before the action. With "always" or "at every moment", it counts at that moment. After two rules, brackets say whether it lifts one or both, or put "Unless ...," in front.
+
+**"Must ... and must not ..."** are two rules about the same subject, one after the other. The words "the request" in the second half can't reach back into the first. Put it in front: "For every request, the server must log the request and must not answer it."
+
 **Reports** use the past and are true or false in the same way: "The thief opened every door that Ana locked."
 
-**Questions** start with who, what, which, how many or when, or are answered yes or no.
+**Questions** start with who, what, which, how many or when, or are answered yes or no. And:
 
-**Beliefs** are about one plain fact: "When the thief enters the vault, Ana must then believe that the thief is in the vault." What someone believes doesn't have to be so. An event starts and ends a belief like any other state, so say which event tells them the truth: see `examples/bridge.txt`.
+| Question | Answer |
+| --- | --- |
+| "Which room is Ana in now?" | The rooms |
+| "How long was Ana in the vault?" | Each stretch, and in a log the total too. It says "at least" when it began before the log or goes on after it |
+| "What is the height of Ana?" "What is the average size of all requests?" | An amount |
+| "What percentage of requests failed?" | A share, with the counts |
+
+**Beliefs** are about plain facts: "When the thief enters the vault, Ana must then believe that the thief is in the vault." What someone believes doesn't have to be so. "Ana must always believe that every door is locked" is one belief for each door, and "that a door is locked" is about one particular door. An event starts and ends a belief like any other state, so say which event tells them the truth: see `examples/bridge.txt`.
 
 ## Who and how many
 
 - `every`, `a`, `no`, `any` (after "not", "no", "never" or "only", in conditions, and in descriptions), and `exactly`, `at least`, `at most`, `more than`, `fewer than` with a number.
-- **The first one in the sentence is the widest.** Orders that readers often turn round are refused: "A guard opened every door".
+- **The first one in the sentence is the widest.** A phrase such as "the first failure" means one thing, like a name, so its place makes no difference. Orders that readers often turn round are refused: "A guard opened every door".
 - "the request" needs exactly one request mentioned before it in the sentence. With two, use labels: "When a character gives a key to a character X, X must ...".
 - "it" and "its" can mean any thing mentioned before it that fits. If two fit, the sentence is refused and both are listed. It never means a person.
 - A name stands for one thing and takes no description, so in "saw the thief with the brass key" the key belongs to the seeing.
 - Names carry over from one sentence to the next. "it" and "the request" don't.
+- "Every guard that is not Ana must open a door" leaves one out. Two names are never the same person or thing.
 - `everyone`, `someone`, `anyone`, `nobody` and `no one` are people.
+
+## Amounts, shares and averages
+
+These need a line under AMOUNTS, except for how long something lasts.
+
+| Form | Example |
+| --- | --- |
+| has a ... of | Every request must have a size of at most 5 MB. |
+| the ... of | The size of every answer must be less than 2.5 MB. |
+| the word after `more` or `less` | Every answer must be smaller than its request. |
+| the word after `verb` | Every deploy that costs more than 500 euros must be approved by an admin. |
+| lasts | Every maintenance must last at most 2 h. |
+| a share | At least 90% of requests must be answered within 200 ms after the request. |
+| a share that is allowed | At most 5% of requests may fail. |
+| the average, the total | The average delay of all answers must be at most 200 ms. |
+
+- The limits are "exactly", "at least", "at most", "more than" and "less than". A number alone is exact: "a height of 170 cm". For things that are counted, say "fewer than".
+- Only the same unit can be compared.
+- Said of a guard, "taller than every guard" means every other guard.
+- A share of nothing and an average of nothing are kept: with no requests, "at least 90% of requests" asks for nothing. The total of nothing is 0.
+- In a question, a report or after "unless", it is the other way round: a share or an average of nothing is never so.
+- A share works like a number: for one that is the same all the time, say "must each ...". It is a share of everything the words describe, ever, so with a time in front it is refused. Say "For every maintenance, at most 50% of requests during the maintenance may fail."
+- An average or a total is over everything the words describe: "the total size of all requests that failed".
+- In `clash`, whoever causes an event chooses its amounts, and the others choose those of things, unless START gives them. START with only amounts says nothing about how states begin, so the others still choose that. When the rules that are not up to you can't all be kept, `clash` says so and stops.
 
 ## Time
 
@@ -165,6 +214,9 @@ In a condition, "a request" means every one, and so does "any request".
 | within 10 s after ..., at least, at most, exactly 10 s after or before | events |
 | after, before, during, outside every, between ... and | events |
 | exactly once, at least 2 times, more than twice | events |
+| before, after or within 10 s after someone does something | events, in rules |
+| for the first, second or last time | events |
+| the first answer of the request, the last deploy | things that happen |
 | already, then | states, after "When ...": just before it, just after it |
 | always, throughout, from ... until, at some moment during, at the end of, at the start of, now | states |
 | At every moment, | states, in front |
@@ -176,6 +228,8 @@ In a condition, "a request" means every one, and so does "any request".
 - An action that must follow a "When" needs a last moment: "within", "before" or "during". Only "after" isn't enough.
 - "every" in a time phrase in front comes first: "At the end of every story night, there must be a guard in the vault" allows a different guard each night.
 - "within 10 s after the failure, exactly once in that period" counts only what falls inside the limit. "exactly once in total, within 10 s after the failure" allows nothing outside it either.
+- "Ana must enter the kitchen before the thief enters the vault" is about each time the thief does. When the thief never does, it asks for nothing. With "after" it needs a limit, or "for the first time".
+- A sentence with "for the second time" counts for whom and what it names: "When a request fails for the second time, ..." is about the second failure of that request. Of two at the same moment, each counts as the first. A rule about the third one is kept when there are only two.
 - "from A until B" also says that B comes after A. "between A and B" works in either order.
 - A rule that gives no order asks for none. "Every deploy must be approved by an admin" is kept by an approval that comes after the deploy.
 
@@ -206,11 +260,24 @@ Each comes with a suggestion.
 | 2 doors | Exactly, or at least |
 | they, he, she, them | One or many, or no way to tell which. Repeat the noun |
 | before a ..., after every ..., at least 10 s after a ... | The first, the last, some or each |
-| unless, except, until on its own, soon, usually | Left open. Say it as a condition, a limit or a number |
+| must not ... before the thief enters the vault | If the thief never does: always, or never. Turn it round: "Before Ana opens a door, the thief must ..." |
+| unless the thief enters the vault | When it has to happen is left open |
+| no guard must ... and must ... | Neither, or not both |
+| the first answer of every request | The first of all, or one for each |
+| Every request must be logged after the first failure | The first of all, or that request's own. Say "the first failure of the request", or start with "After the first failure, ..." |
+| Only Ana may ... for the first time | Others may not be first, or may not do it at all |
+| the total size of all answers by a server | Of each server, or of all together. Say "any server" for all |
+| must not ... more than twice unless ... | Whether the lifted ones count too |
+| Who entered the vault for the first time? | The first of all, or everyone who ever did |
+| as tall as, most, half | Say "the height of ... must be the height of ...", "more than 50% of ..." |
+| except, until on its own, soon, usually | Left open. Say it as a condition, a limit or a number |
 
 ## Not there yet
 
-- Time compared with a clause: "before the thief enters". Say "before the entry", or turn it round with "When".
-- "must ... and must not ..." in one sentence. Write two.
-- Optional story scenes, quantities other than counts and lengths of time, "why", and claims inside beliefs beyond one plain fact.
+- Amounts that change, such as a balance, and sums with them ("5 MB larger than").
+- "before the thief entered the vault" in a report or a question. Say "before the entry".
+- Who did something first of all, and an order for things that don't happen, such as "the first door".
+- "How long" about several things at once.
+- "Ana knows who opened the door", and beliefs with "no", "not every" or a number.
+- Optional story scenes, and "why".
 - Scene numbers and dates in `clash`.

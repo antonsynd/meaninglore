@@ -26,6 +26,11 @@ service has owner
 service has token
 request has token
 span covers token
+AMOUNTS
+request or answer has size in MB | more larger, bigger | less smaller
+answer has delay in ms | more slower | less faster
+deploy has cost in euros | verb costs
+service has rating
 '''
 HOUSE = '''KINDS
 character: person
@@ -74,6 +79,11 @@ FIXED
 character has key
 key fits door | past fitted
 key is red
+AMOUNTS
+character or door has height in cm | more taller | less shorter
+key has weight in g | verb weighs | more heavier | less lighter
+room has temperature in °C | more warmer | less colder | can be negative
+door has price in euros
 '''
 # names that look like each other, and events that last
 GATES = '''KINDS

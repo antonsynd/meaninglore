@@ -30,10 +30,22 @@ SAME = [(LOGS, *g) for g in [
  ('If a request has a token, the server must answer the request.', 'The server must answer every request that has a token.', 'The server must answer every request with a token.'),
  ('There must be at most 1 deploy.', 'There must not be more than 1 deploy.'),
  ('Every maintenance must be after a deploy.', 'Every maintenance must come after a deploy.', 'Every maintenance must happen after a deploy.'),
+ ('Every request must have a size of <at most|less than|exactly> 5 MB.', 'The size of every request must be <at most|less than|exactly> 5 MB.'),
+ ('No request may be larger than 2 MB.', 'Every request must have a size of at most 2 MB.'),
+ ('Every answer must be smaller than its request.', 'The size of every answer must be less than the size of the request of the answer.'),
+ ('At least 100% of requests must be <answered|logged>.', 'Every request must be <answered|logged>.'), ('At most 0% of requests may be <answered|logged>.', 'No request may be <answered|logged>.'),
+ ('The server must not <answer|log> any request unless the request has a token.', 'The server must not <answer|log> any request that has no token.'),
+ ('The server must log every request and must not answer any request.', 'The server must log every request and the server must not answer any request.'),
+ ('No request may fail for the <second|third> time.', 'Every request must fail <at most once|at most 2 times>.'),
  ('There must be no request that arrives <during a maintenance|within 10 s after a failure>.', 'No request may arrive <during any maintenance|within 10 s after any failure>.')]] + [(HOUSE, *g) for g in [
  ('No guard may <open|lock|unlock> any door.', 'No door may be <opened|locked|unlocked> by any guard.'),
  ('Only a guard may open a door.', 'No character that is not a guard may open any door.'),
  ('If a key is red, a character has the key.', 'For every key that is red, a character has it.', 'Every key that is red must be had by a character.'),
+ ('Before the thief enters the vault, Ana must enter the kitchen.', 'Ana must enter the kitchen before the thief enters the vault.'),
+ ('Ana must enter the kitchen within 10 s after the thief enters the vault.', 'When the thief enters the vault, Ana must enter the kitchen within 10 s after the entry.', 'Within 10 s after the thief enters the vault, Ana must enter the kitchen.'),
+ ('Only Ana may open a door.', 'No character that is not Ana may open any door.'), ('Every guard that is not Ana must be taller than Ana.', 'Ana must be shorter than every guard that is not Ana.'),
+ ('Every door must always be locked unless the door is taller than 2 cm.', 'At every moment, every door must be locked unless the door is taller than 2 cm.', 'Every door that is not taller than 2 cm must always be locked.'),
+ ('Ana must always believe that every door is locked.', 'At every moment, Ana must believe that every door is locked.', 'For every door, Ana must always believe that the door is locked.'),
  ('Every door must always be locked.', 'At every moment, every door must be locked.'),
  ('Every door must be locked throughout every story night.', 'During every story night, every door must always be locked.', 'Throughout every story night, every door must be locked.'),
  ('Every character must know every clue at the end of every story night.', 'Every clue must be known by every character at the end of every story night.'),
@@ -42,6 +54,10 @@ FOLLOWS = [(LOGS, *g) for g in [
  ('The server must answer every request within 200 ms after the request.', 'The server must answer every request within 10 s after the request.', 'The server must answer every request.', 'Every request must be answered.'),
  ('The server must log every request exactly 2 times.', 'The server must log every request at least twice.', 'The server must log every request.'),
  ('There must be an admin that approves every deploy.', 'Every deploy must be approved by an admin.'),
+ ('Every request must be answered.', 'At least 90% of requests must be answered.', 'More than 50% of requests must be answered.', 'At least 50% of requests must be answered.'),
+ ('No request may be larger than 1 MB.', 'The average size of all requests must be at most 1 MB.', 'The average size of all requests must be less than 5 MB.'),
+ ('The server must answer every request.', 'The server must answer every request unless the request has a token.', 'The server must answer the first request unless the request has a token.'),
+ ('The server must not answer any request.', 'The server must not answer any request after the first failure of the request.', 'The server must not answer any request within 10 s after the first failure of the request.'),
  ('No request may be answered.', 'No request that has a token may be answered.', 'During every maintenance, the server must not answer any request that has a token.'),
  ('Every answer must be at most 200 ms after its request.', 'Every answer must be at most 1 s after its request.'),
  ('Every 2 retries of the same request must be at least 6 s apart.', 'Every 2 retries of the same request must be at least 3 s apart.')]] + [(HOUSE, *g) for g in [
@@ -60,11 +76,12 @@ class LongWay(Chart):           # tries every symbol at every word
 def changed(h, id=lambda x: x, time=lambda t: t):       # the same history with other ids or times
     def of(x): return ('that', x[1], of(x[2]), of(x[3]), x[4]) if isinstance(x, tuple) else id(x) if x and x not in h.words.names else x
     evs = [Event(id(e.id), e.kind, (time(e.start[0]), e.start[1]), (time(e.end[0]), e.end[1]), e.line, **{r: of(x) for r, x in e.roles.items()}) for e in h.events]
-    d = Document.__new__(Document); d.words, d.effects, d.start, d.begin = h.words, h.doc.effects, None, [(p, of(a), of(b)) for p, a, b in h.first]
-    return d.run(evs, {id(x): k for x, k in h.things.items() if x not in h.words.names}, [(p, of(a), of(b)) for p, a, b in h.fixed])
+    d = Document.__new__(Document); d.words, d.effects, d.start, d.sizes, d.begin = h.words, h.doc.effects, None, [], [(p, of(a), of(b)) for p, a, b in h.first]
+    return d.run(evs, {id(x): k for x, k in h.things.items() if x not in h.words.names}, [(p, of(a), of(b)) for p, a, b in h.fixed], {(a, of(x)): n for (a, x), n in h.amounts.items()})
+plain = lambda f: re.sub(r'Fraction\((\d+), (\d+)\)', r"('part', \1, \2)", repr(f))
 def as_log(rng, d, h):          # written out as a log, with the lines in any order
-    rows = [{'event': d.words.verb_of[e.kind].noun or d.words.verb_of[e.kind].base if e.kind in d.words.verb_of else e.kind, 'id': e.id, 't': e.start[0], 'end': e.end[0], **e.roles} for e in h.events]
-    rows += [{'thing': x, 'kind': ', '.join(k)} for x, k in h.things.items() if x not in d.words.names] + [{'fact': p, 'of': [x for x in xs if x]} for p, *xs in h.fixed]
+    rows = [{'event': d.words.verb_of[e.kind].noun or d.words.verb_of[e.kind].base if e.kind in d.words.verb_of else e.kind, 'id': e.id, 't': e.start[0], 'end': e.end[0], **e.roles, **{a: float(n / d.words.amounts[a].scale) for (a, x), n in h.amounts.items() if x == e.id}} for e in h.events]; ids = {e.id for e in h.events}
+    rows += [{'thing': x, 'kind': ', '.join(k)} for x, k in h.things.items() if x not in d.words.names] + [{'fact': p, 'of': [x for x in xs if x]} for p, *xs in h.fixed] + [{'fact': a, 'of': x, 'is': float(n / d.words.amounts[a].scale)} for (a, x), n in h.amounts.items() if x not in ids]
     rng.shuffle(rows); d.begin = h.first; return d.load([json.dumps(r) for r in rows])
 def some(rng, d, many=7): h = history(rng, d, many); h.doc, h.first = d, d.begin; return h
 def work(args):
@@ -92,7 +109,7 @@ def work(args):
                 toks, spans = split(s); a, b = [{repr(x) for x in C(w, toks, spans).trees('CLAIM')} for C in (Chart, LongWay)]; expect('parser short cut', a == b, s)
             try: again = readings(other[t], renamed(s), 'CLAIM')[0]
             except Refused: again = []
-            m = lambda rs: sorted(repr(canon(ast.literal_eval(re.sub(r'\w+', lambda x: NEW.get(x[0], x[0]), repr(r.formula))))) for r in rs); expect('words', m(rs) == sorted(repr(canon(r.formula)) for r in again), s, renamed(s))
+            m = lambda rs: sorted(repr(canon(ast.literal_eval(re.sub(r'\w+', lambda x: NEW.get(x[0], x[0]), plain(r.formula))))) for r in rs); expect('words', m(rs) == sorted(repr(canon(ast.literal_eval(plain(r.formula)))) for r in again), s, renamed(s))
             if len(rs) != 1 or rs[0].opens: continue
             f = rs[0].formula; toks, spans = split(s); groups_ = sorted(cover(rs[0].trees[0]))
             for p in rng.sample(groups_, min(2, len(groups_))):

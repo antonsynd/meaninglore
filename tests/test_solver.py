@@ -8,6 +8,7 @@ from words import LOGS, HOUSE, DOORS, GATES, CPUS
 A = "The server must answer every request within 200 ms after the request."
 B = "During every maintenance, the server must not answer any request."
 A2 = "The server must answer every request that arrives outside every maintenance within 200 ms after the request."
+A3 = "The server must answer every request."
 L = "Every answer must be at least 20 ms after the request of the answer."
 C = "When a request fails, its sender must retry the request within 10 s after the failure, exactly 3 times in that period."
 D = "Every 2 retries of the same request must be at least %d s apart."
@@ -30,6 +31,22 @@ CLASHES = [     # word list, rules, who, clash? (the numbers of the rules that c
     (LOGS.replace('sender (client)', 'sender (client)\nurgent request: request'), ["There must be no urgent request.", "The server must answer every request.", "The server must not answer any request."], 'the server', [1, 2]),
     (LOGS.replace('request or deploy fails', 'request or client fails'), ["When a request fails, the server must answer the request within 10 s after the failure.", "The server must not answer any request."], 'the server', [0, 1]),
     (HOUSE.replace('noun opening', 'noun opening\n  needs the character is awake', 1).replace('NAMES', 'NAMES\nthe oak door: door') + 'START\nAna is awake.\n', ["Every character must open every door."], 'character', None),        # Ana can wake the others
+    # amounts: what comes in is chosen by the others, what we send by us
+    (LOGS, [A3, "Every answer must be smaller than its request."], 'the server', [0, 1]), (LOGS, [A3, "The size of every answer must be at most the size of the request of the answer."], 'the server', None),
+    (LOGS, [A3, "Every answer must be larger than its request.", "No answer may be larger than 5 MB."], 'the server', [0, 1, 2]), (LOGS, [A3, "Every answer must be larger than its request.", "No answer may be larger than 5 MB.", "No request may be larger than 4 MB."], 'the server', None),
+    (DOORS + 'START\nAna has a height of 170 cm.\nThe oak door has a height of 200 cm.\n', ["Ana must open every door that is taller than Ana.", "Ana must not open the oak door."], 'Ana', [0, 1]), (DOORS + 'START\nAna has a height of 170 cm.\nThe oak door has a height of 100 cm.\n', ["Ana must open every door that is taller than Ana.", "Ana must not open the oak door."], 'Ana', None),
+    (LOGS, ["During every maintenance that lasts more than 1 s, the server must not answer any request.", A], 'the server', [0, 1]), (LOGS, ["During every maintenance that lasts more than 1 s, the server must not answer any request.", A, "Every maintenance must last at most 1 s."], 'the server', None),
+    # shares and averages, "unless", the first one, clauses in a time phrase, "must not", leaving one out
+    (LOGS, ["At least 90% of requests must be answered.", "The server must not answer any request."], 'the server', [0, 1]), (LOGS, ["The server must answer at least 50% of requests.", "No request that is larger than 5 MB may be answered."], 'the server', [0, 1]),
+    (LOGS, [A3, "The average size of all answers must be at most 5 MB.", "Every answer must be larger than 6 MB."], 'the server', 'unknown'),
+    (LOGS, [A3, "The server must not answer any request unless the request is larger than 5 MB."], 'the server', [0, 1]), (LOGS, ["The server must answer every request unless the request is smaller than 5 MB.", "No request that is smaller than 5 MB may be answered."], 'the server', None),
+    (LOGS, ["The server must answer every request and must not answer any request that is larger than 5 MB."], 'the server', [0]), (LOGS, ["The server must log the first request.", "The server must not log any request."], 'the server', [0, 1]),
+    (LOGS, ["When a request fails for the second time, the server must log the request within 1 s after the failure.", "The server must not log any request."], 'the server', [0, 1]),
+    (LOGS, [A3, "When the server answers a request, the server must not answer it within 5 s after the answer."], 'the server', None), (LOGS, [A3, "When the server answers a request, the server must answer the request within 5 s after the answer.", "The server must not answer any request more than twice."], 'the server', None),       # an answer isn't after itself. Two at the same moment are each within 5 s after the other
+    (HOUSE + 'START\nThe vault has a temperature of 3 °C.\n', ["The temperature of the vault must be at least 5 °C.", "Ana must enter the vault.", "Ana must not enter the vault."], 'Ana', 'stuck'),          # no one can keep the first
+    (DOORS, ["Ana must open the oak door.", "While a door is locked, Ana must not open it.", "Ana must not unlock any door."], 'Ana', [0, 1, 2]), (DOORS + 'START\nThe oak door has a height of 200 cm.\n', ["Ana must open the oak door.", "While a door is locked, Ana must not open it.", "Ana must not unlock any door."], 'Ana', [0, 1, 2]),         # an amount says nothing about how states begin
+    (HOUSE, ["Before the thief enters the vault, Ana must enter the kitchen."], 'Ana', [0]), (HOUSE, ["Ana must enter the kitchen within 2 min after the thief enters the vault."], 'Ana', None),
+    (HOUSE, ["Every guard that is not Ana must open every door.", "No guard may open any door."], 'guard', [0, 1]), (HOUSE, ["Every guard that is not Ana must open every door.", "No guard that is not Ana may open any door."], 'guard', [0, 1]), (HOUSE, ["Every guard that is not Ana must open every door.", "No character may open any door unless the character is a guard."], 'guard', None),
     (LOGS.replace('noun retry', 'noun retry\n  needs every request is marked') + 'STATES\nrequest is marked\nserver is ready\nSTART\nThe server is ready.\n', ["Every request must be retried."], 'client', [0])]
 FOLLOWS = [     # word list, rules, claim, does it follow?
     (LOGS, [A], A.replace('200', '300'), 'yes'), (LOGS, [A], A.replace('200', '100'), 'no'), (LOGS, [A], "Every request must be answered.", 'yes'),
@@ -39,11 +56,13 @@ FOLLOWS = [     # word list, rules, claim, does it follow?
     (HOUSE, ["Every door must be locked at the end of every story night."], "Every door must be locked throughout every story night.", 'no'), (HOUSE, ["No character may unlock any door."], "While a door is locked, no character may unlock it.", 'yes'),
     (HOUSE, ['When Ana locks a door, the door must be locked throughout the 10 s after the locking.'], 'When Ana locks a door, the door must be locked throughout the 5 s after the locking.', 'yes'), (HOUSE, ['When Ana locks a door, the door must be locked throughout the 5 s after the locking.'], 'When Ana locks a door, the door must be locked throughout the 10 s after the locking.', 'no'),
     (LOGS, [], "No request may fail.", 'no'), (LOGS + 'STATES\nrequest is open\nEVENTS\nclient greets server | noun greeting\n  starts every request is open\n', [], "When a client greets a server, every request must then be open.", 'yes'),
+    (LOGS, ["No request may be larger than 2 MB."], "Every request must be smaller than 2.5 MB.", 'yes'), (LOGS, ["No request may be larger than 2.5 MB."], "Every request must be smaller than 2.5 MB.", 'no'),
+    (LOGS, ["No request may be larger than 2 MB."], "The average size of all requests must be at most 2 MB.", 'yes'), (LOGS, ["The average size of all requests must be at most 2 MB."], "No request may be larger than 2 MB.", 'no'), (LOGS, ["At least 50% of requests must be answered."], "Every request must be answered.", 'no'),
     (HOUSE, ["No character may open any door."], "Only a guard may open a door.", 'yes'), (HOUSE, ["Only a guard may open a door."], "The thief must not open any door.", 'yes')]     # the word list says the thief is a character, not a guard
 def one(job):
     kind, words, rules, x, want, *size = job; d = Document(words + 'RULES\n' + '\n'.join(rules)); assert not d.problems, d.problems; fs = [f for _, _, f in d.rules]
     if kind == 'clash':
-        r, h, core = solve.trap(d, fs, [x], *size); ok = (r, core) == (('none', None) if want is None else ('clash', want)); got = r, core
+        r, h, core = solve.trap(d, fs, [x], *size); ok = (r, core) == (('none', None) if want is None else (want, None) if want in ('unknown', 'stuck') else ('clash', want)); got = r, core
     else:
         claim = read(d.words, x).formula; r, h = solve.follows(d, fs, claim, 2); ok = r == want; got = r,
         if h: ok = ok and all(h.true(f) for f in fs) and not h.true(claim)       # the example holds up without the solver

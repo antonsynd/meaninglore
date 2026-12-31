@@ -35,7 +35,7 @@ Started Dec 30, 2026. Each entry says what was decided, why, and how to undo it.
 20. **"The request" needs exactly one earlier request in the same sentence.** Two are told apart with labels: "a character X".
 21. **"Must" is a requirement and the past is a report,** with the same conditions for being true. The plain present is refused for actions.
 22. **"Anyone", "nobody" and so on are of the built-in kind `person`.**
-23. **Beliefs hold one plain fact,** with no "every" or "a" inside.
+23. **Beliefs hold one plain fact,** with no "every" or "a" inside. (Changed by 60.)
 
 ## Checks
 
@@ -72,6 +72,27 @@ Started Dec 30, 2026. Each entry says what was decided, why, and how to undo it.
 45. **A rule that names a time is reported at the last thing that happened in time,** when no event can be blamed: for "before scene 3" that is in scene 2, and for "after scene 3" it is the last event of all. It used to be reported at "the start".
 46. **`examples/map-chapters.txt` breaks one of its own rules on purpose:** a village comes back on one person's word, which is what the story turns on.
 47. **`read` says "a place (place 2)", not "another place",** because two "a place" in one sentence can be the same one. To rule that out, add a rule: "the great map must not drop the place".
+
+## Added with amounts and nine smaller steps
+
+Issues [9](https://github.com/antonsynd/meaninglore/issues/9) to [18](https://github.com/antonsynd/meaninglore/issues/18).
+
+48. **"That is not Ana" compares names, and two names are never the same** ([10](https://github.com/antonsynd/meaninglore/issues/10)). "Who is Ana?" and "Ana must be Ana" say nothing, so they are refused. "Not Ana or the thief" needs a bracket, because "or" can also join the whole phrase.
+49. **"Where" stays refused, and the hint names the kind to ask for:** "Which room is Ana in now?" ([9](https://github.com/antonsynd/meaninglore/issues/9)). A room, a town and a van can all be an answer to "where", so the word list can't choose.
+50. **Amounts never change** ([14](https://github.com/antonsynd/meaninglore/issues/14)). A balance or a stock would need a rule for how each event changes it. That can come later as "an event raises the balance by ...", next to "starts" and "ends". Numbers are exact fractions, so 0.1 + 0.2 is 0.3.
+51. **Units are only labels, except those of time.** The program doesn't know that 1 GB is 1000 MB, or 1024. Comparing them is refused.
+52. **A missing amount stops the check,** but only when a rule or a question needs it. Reading it as 0, or as "the rule is kept", would hide a mistake. This is like a line in a log that doesn't fit (30).
+53. **An amount below 0 is refused unless the word list allows it,** so `clash` doesn't find clashes with a height of -1 cm.
+54. **Shares, averages and totals** ([15](https://github.com/antonsynd/meaninglore/issues/15)). A rule about a share or an average of nothing is kept, like "every" with nothing there. In a question, in a report and after "unless" there has to be something, or a rule would be lifted exactly when nothing happened. A share gets the same checks as a number: "at least 50% of guards must always be awake" could be the same guards or others each time. With a time in front it is refused, because it could be a share of all, or of those in that time. "Most" is refused: people take it for more than half, or for nearly all. `clash` answers "unknown" when keeping an average would depend on how many events we add ourselves.
+55. **"The first ..." is for things that happen,** and counts what the words describe ([11](https://github.com/antonsynd/meaninglore/issues/11)). Two at the same moment are both the first, because a log gives no other order. A rule about the third is kept when there are two; a question about it is answered with "no" or "none". "For the first time" next to another time is refused: the first ever, or the first in that time. So is "the first failure" where a request is already being talked about: it could be the first of all or of that request. When there is no first one, the whole rule about it is kept, also "at most 2 doors during the first outage".
+56. **"How long" gives each stretch, and a log also gives the total** ([12](https://github.com/antonsynd/meaninglore/issues/12)). A story answers with its scenes: "from scene 1 until scene 2". A log may start after a state began and end before it does, so then the answer says "at least".
+57. **"Must ... and must not ..." is read as two rules** ([13](https://github.com/antonsynd/meaninglore/issues/13)), so what is inside the first can't be reached from the second. A time at the end can belong to one or both, so it needs a bracket. "No guard must ... and must ..." is refused.
+58. **"Before the thief enters the vault" means each time** ([17](https://github.com/antonsynd/meaninglore/issues/17)). One earlier event is enough for all of them. With "must not ... before" it is refused: if the thief never enters, it can mean forbidden for good, or not forbidden at all. "After" without a limit is refused, because it could be the first time or the last. So is a clause about something that lasts, which could count from its start or its end.
+59. **"Unless" only lifts the rule** ([18](https://github.com/antonsynd/meaninglore/issues/18)). Some people also hear the opposite rule in it: "don't open it unless it's an emergency, and then do". That would add something the sentence doesn't say. It takes a state or something that never changes. For an event it would have to say when that has to happen, so "When ..." is better.
+60. **What someone believes can be about every door or a door** ([16](https://github.com/antonsynd/meaninglore/issues/16)). "Every" is one belief for each. "A" is a particular one: there is a door that they believe is locked. The other reading, a belief that some door is locked without knowing which, can't be written, and the page says so. "No", numbers and "not" with "every" are refused inside a belief. "Knows who" is left out: it needs beliefs about what happened, and those are not in the word list.
+61. **Nothing comes after itself.** "When the server answers a request, the server must not answer it within 5 s after the answer" is about another answer. Before this, the answer itself counted, 0 s after itself, so the rule could never be kept and `clash` found clashes that weren't there.
+62. **"Taller than every guard" means every other guard** when it is said of a guard. No one is taller than themselves, so the literal reading could never be kept. "At least as" and "the same as" need no exception.
+63. **An explanation puts who, what and when next to the noun:** "there is a log of the request by the server", not "there is a log where the log is by the server", which sounds like a place. "For at least 2 admins: there is an approval of the deploy by the admin" is about each of them.
 
 ## Removed
 

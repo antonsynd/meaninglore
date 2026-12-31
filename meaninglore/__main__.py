@@ -26,7 +26,7 @@ def check(d, a):
     if not rs and (d.scenes or d.history.events): print('no gaps, contradictions or broken rules')
     for no, s, r in d.questions: print('%s %s' % (s, d.answer_text(r)))
     return int(bool(rs or d.problems))
-def show(d, r): print('  = ' + ('' if not r.ask else {'yes': 'is it so that ', 'number': 'how many: ', 'when': 'at what times: ', 'list': 'list them: '}[r.ask[0]]) + d.say.of(r.formula))
+def show(d, r): print('  = ' + ('' if not r.ask else {'yes': 'is it so that ', 'number': 'how many: ', 'when': 'at what times: ', 'list': 'list them: ', 'amount': 'how much: ', 'long': 'how long: ', 'share': ''}[r.ask[0]]) + d.say.of(r.formula).removeprefix('at some moment: ' if r.ask and r.ask[0] == 'long' else ''))
 def read_all(d, a):
     if a.sentence: r = read(d.words, a.sentence, n := []); show(d, r); [print('  another reading was ruled out: ' + x) for x in n]; return 0
     for no, s, f in d.rules: print('%s\n  = %s' % (s, d.say.of(f)), *['  another reading was ruled out: ' + n for m, _, n in d.notes if m == no], sep='\n')
@@ -45,7 +45,8 @@ def clash(d, a):
     if not a.who: raise Problem("say who has to keep the rules: --for 'the server'")
     r, h, core = solve.trap(d, [f for _, _, f in d.rules], a.who, a.size); who = ' and '.join(a.who)
     if r == 'none': print('No clash found with small numbers of everything (%d or more of each): %s can always keep the rules.' % (a.size, who)); return 0
-    if r == 'unknown': print('The solver gave up before finding an answer.'); return 3
+    if r == 'unknown': print("The solver found no answer: it ran out of time, or the answer depends on more things happening than it can look at."); return 3
+    if r == 'stuck': print("The rules that aren't up to %s can't all be kept, whatever happens, so there is nothing to look for. Try them on their own." % who); return 3
     print('These rules clash:' if len(core) > 1 else "%s can't always keep this rule:" % who); [print('  ' + d.rules[i][1]) for i in core]; print('When this happens, %s has no way to keep them all:' % who); [print('  ' + l) for l in solve.tell(d, h)]; return 1
 if __name__ == '__main__':
     if hasattr(signal, 'SIGPIPE'): signal.signal(signal.SIGPIPE, signal.SIG_DFL)        # piped into something that stops reading, such as head: end quietly

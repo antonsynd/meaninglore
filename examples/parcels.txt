@@ -1,0 +1,39 @@
+# A delivery service: weights, prices, delays, shares and averages, to check against a log.
+KINDS
+client: person
+driver: person
+order: event; sender (client)
+
+NAMES
+Mara, Ilse: driver
+
+EVENTS
+driver delivers order | noun delivery
+driver tries order | noun try
+driver refunds order | noun refund
+
+AMOUNTS                                 # they never change
+order has weight in kg | verb weighs | more heavier | less lighter
+order has price in euros | verb costs
+delivery has delay in h | more slower | less faster
+driver has limit in kg
+
+START
+Mara has a limit of 20 kg.
+The limit of Ilse is 7.5 kg.
+
+RULES
+When a driver delivers an order, the weight of the order must be at most the limit of the driver.
+No driver may deliver any order that is heavier than 30 kg.
+At least 75% of orders must be delivered.
+The average delay of all deliveries must be at most 24 h.
+Every order must be delivered within 2 days after the order unless the order costs less than 5 euros.
+When a driver tries an order for the third time, the driver must refund the order within 1 h after the try.
+Every driver that is not Mara must refund an order and must not refund any order that costs more than 50 euros.
+Before a driver refunds an order, the driver must try it.
+
+QUESTIONS
+What is the total price of all orders?
+What percentage of orders were delivered within 1 day after the order?
+Which order is heavier than the first order?
+Which order was tried for the second time?

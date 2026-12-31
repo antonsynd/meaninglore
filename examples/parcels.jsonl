@@ -1,0 +1,11 @@
+{"event": "order", "id": "o1", "t": 0, "sender": "kim", "weight": 3, "price": 20}
+{"event": "order", "id": "o2", "t": 3600000, "sender": "lou", "weight": 12.5, "price": 60}
+{"event": "order", "id": "o3", "t": 7200000, "sender": "kim", "weight": 0.4, "price": 4.5}
+{"event": "order", "id": "o4", "t": 18000000, "sender": "sam", "weight": 8, "price": 35}
+{"event": "delivery", "t": 72000000, "by": "Mara", "of": "o1", "delay": 20}
+{"event": "try", "t": 79200000, "by": "Ilse", "of": "o4"}
+{"event": "try", "t": 93600000, "by": "Ilse", "of": "o4"}
+{"event": "delivery", "t": 108000000, "by": "Mara", "of": "o2", "delay": 29}
+{"event": "try", "t": 165600000, "by": "Ilse", "of": "o4"}
+{"event": "refund", "t": 167400000, "by": "Ilse", "of": "o4"}
+{"event": "delivery", "t": 180000000, "by": "Ilse", "of": "o4", "delay": 45}

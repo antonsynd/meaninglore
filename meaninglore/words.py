@@ -7,8 +7,10 @@
                   starts the listener knows the clue
     STATES    account is locked        character knows clue | past knew | participle known
     FIXED     request has token        key is red
+    AMOUNTS   request has size in MB | more larger | less smaller        deploy has cost in euros | verb costs
 """
 import re
+from fractions import Fraction
 
 class Problem(Exception):
     """Something is wrong with the word list or the document itself."""
@@ -20,12 +22,16 @@ PREPOSITIONS = ('to', 'from', 'with', 'in', 'at', 'on', 'into', 'onto', 'about',
 UNITS = {'ms': 1, 'millisecond': 1, 's': 1000, 'second': 1000, 'min': 60000, 'minute': 60000, 'h': 3600000, 'hour': 3600000,
          'day': 86400000, 'week': 604800000}
 RESERVED = {'start', 'starts', 'end', 'ends', 'moment', 'moments', 'time', 'times', 'period', 'total', 'same', 'every', 'any', 'no', 'one'}
+NUMBER = r'-?\d+(?:\.\d+)?'
+def exact(x): x = Fraction(x); return int(x) if x.denominator == 1 else x          # 0.1 is a tenth, not the nearest binary fraction
+def number(x):
+    x = Fraction(x); n = next((n for n in range(13) if (x * 10 ** n).denominator == 1), None); return '%d' % x if not n and n is not None else '%.*f' % (n, x) if n else 'about %.6g' % x
 def plural(w):
     head, _, last = w.rpartition(' ')
     last = (last[:-1] + 'ies' if re.search('[^aeiou]y$', last) else last + 'es' if re.search('(s|x|z|ch|sh)$', last) else last + 's')
     return (head + ' ' + last).strip()
 IRREGULAR = {'has': ('have', 'had', 'had'), 'goes': ('go', 'went', 'gone'), 'does': ('do', 'did', 'done'), **{plural(v.split()[0]): tuple(v.split()) for v in re.split(r'\||\n', """beat beat beaten|become became become|begin began begun|bend bent bent|bind bound bound|bite bit bitten|blow blew blown|break broke broken|bring brought brought|build built built|buy bought bought|catch caught caught|choose chose chosen
-come came come|cut cut cut|deal dealt dealt|dig dug dug|draw drew drawn|drink drank drunk|drive drove driven|eat ate eaten|fall fell fallen|feed fed fed|feel felt felt|fight fought fought|find found found|flee fled fled|fly flew flown|forget forgot forgotten|forgive forgave forgiven
+come came come|cost cost cost|cut cut cut|deal dealt dealt|dig dug dug|draw drew drawn|drink drank drunk|drive drove driven|eat ate eaten|fall fell fallen|feed fed fed|feel felt felt|fight fought fought|find found found|flee fled fled|fly flew flown|forget forgot forgotten|forgive forgave forgiven
 freeze froze frozen|get got got|give gave given|grow grew grown|hear heard heard|hide hid hidden|hit hit hit|hold held held|hurt hurt hurt|keep kept kept|know knew known|lay laid laid|lead led led|leave left left|lend lent lent|let let let|lose lost lost|make made made|mean meant meant
 meet met met|pay paid paid|put put put|read read read|rebuild rebuilt rebuilt|redraw redrew redrawn|rewrite rewrote rewritten|ride rode ridden|ring rang rung|rise rose risen|run ran run|say said said|see saw seen|seek sought sought|sell sold sold|send sent sent|set set set|shake shook shaken|show showed shown|shoot shot shot|shut shut shut|sing sang sung|sink sank sunk
 sit sat sat|sleep slept slept|speak spoke spoken|spend spent spent|spread spread spread|stand stood stood|steal stole stolen|stick stuck stuck|strike struck struck|swear swore sworn|sweep swept swept|swim swam swum|swing swung swung|take took taken|teach taught taught|tear tore torn|tell told told
@@ -46,13 +52,19 @@ class Verb:
         self.base, self.kind, self.roles, self.names, self.subject, self.noun = base, kind, roles, names, subject, noun
         self.effects = []       # (needs|starts|ends, text, line number)
 
+class Amount:
+    """dim: what it is measured in, so that only like is compared with like. scale: how many of the smallest unit one of its own unit is."""
+    def __init__(self, name, kinds, dim, scale, unit, negative): self.name, self.kinds, self.dim, self.scale, self.unit, self.negative = name, kinds, dim, scale, unit, negative; self.words = []; self.verb = None
+    def too_low(self, n): return n < 0 and not self.negative and "'%s' is never below 0. If it can be, add '| can be negative' to its line in the word list" % self.name
+
 class Words:
     def __init__(self, text=''):
-        self.kinds = dict(BUILTIN); self.names = {}; self.verbs = {}; self.verb_of = {}; self.states = {}; self.fixed = {}; self.event_roles = {}
+        self.kinds = dict(BUILTIN); self.names = {}; self.verbs = {}; self.verb_of = {}; self.states = {}; self.fixed = {}; self.event_roles = {}; self.amounts = {}; self.units = {}
         self.role_names = {}; self.forms = {}; self.shape = {}; self.owner = {}; self.unit = None
         for u in UNITS: self.form('Unit', u, UNITS[u]); self.form('Unit', plural(u), UNITS[u])
         for b in ('happen', 'arrive', 'come', 'start', 'end'):
             for c, x in self.verb_forms(b + 's', {}).items(): self.form('Occur.' + c, x, b)
+        for c, x in self.verb_forms('lasts', {}).items(): self.form('Last.' + c, x, 'lasts')
         for c, ws in (('Of', ('of',)), ('By', ('by',)), ('Which', ('which', 'what'))):
             for x in ws: self.form(c, x, ws[0])
         self.form('Prep', 'with', 'with'); section = None; verb = None
@@ -69,11 +81,13 @@ class Words:
                 elif section == 'NAMES': self.add_names(line)
                 elif section == 'EVENTS': verb = self.add_event(line)
                 elif section in ('STATES', 'FIXED'): self.add_fact(line, section == 'FIXED')
+                elif section == 'AMOUNTS': self.add_amount(line)
                 else: raise Problem('the word list has no section %s' % section)
             except Problem as e: raise Problem('line %d: %s' % (no, e)) from None
         for n in ('person', 'thing'):
             if (n,) not in self.forms.get('Noun.sg', {}): self.add_noun(n)
         self.form('Noun.pl', 'people', 'person')
+        for a in self.amounts.values(): self.one_sense(a)
         for kind, roles in self.event_roles.items():        # "an answer with a token": the answer has it, or it was used to answer?
             for r, ks in roles.items():
                 p = 'have' if r == 'with' else r
@@ -140,11 +154,11 @@ class Words:
         return ks
 
     # ---- patterns such as "teller (character) tells clue to listener (character)"
-    def options(self, line):
+    def options(self, line, known=('past', 'participle', 'noun', 'base', 'lasting')):
         head, *opts = [p.strip() for p in line.split('|')]; o = {}
         for p in opts:
             k, _, v = p.partition(' ')
-            if k not in ('past', 'participle', 'noun', 'base', 'lasting'): raise Problem("unknown option '%s'" % p)
+            if k not in known: raise Problem("unknown option '%s'" % p)
             o[k] = v.strip() or True
         return head, o
     def take_arg(self, ws):
@@ -211,6 +225,52 @@ class Words:
         if p in self.verbs or p in (self.states if fixed else self.fixed): raise Problem("'%s' already has a meaning: one word, one sense" % p)
         table.setdefault(p, []).append(sig); self.shape.setdefault(p, f)
 
+    # ---- amounts: numbers that never change, such as "request has size in MB | more larger | less smaller"
+    def add_amount(self, line):
+        head, o = self.options(line, ('more', 'less', 'verb', 'past', 'participle', 'base', 'can')); m = re.fullmatch(r'(.+?) has (?:an? )?(.+?)(?: in (.+))?', head)
+        if not m: raise Problem("write an amount as 'request has size in MB', or 'story has rating' for a plain number")
+        ks = self.kind_list(m[1]); name = m[2].lower(); a = Amount(name, ks, *self.unit_of(m[3]), o.get('can') == 'be negative')
+        if o.get('can', 'be negative') != 'be negative': raise Problem("write '| can be negative' if it can be below 0")
+        if name in self.amounts: raise Problem("'%s' is listed twice. If several kinds have it, say 'character or door has %s'" % (name, name))
+        self.amounts[name] = a; self.form('Amt', name, name)
+        for k, op in (('more', '>'), ('less', '<')):
+            for w in filter(None, (w.strip().lower() for w in str(o.get(k, '')).split(','))):
+                if tuple(w.split()) in self.forms.get('More', {}): raise Problem("'%s' already has a meaning: one word, one sense" % w)
+                self.form('More', w, (name, op)); a.words.append(w)
+        if 'verb' in o:
+            f = self.verb_forms(str(o['verb']).lower(), o); a.verb = f
+            for c, w in f.items(): self.form('Vm.' + c, w, name)
+    def unit_of(self, text):        # -> (what it is measured in: 'time', the unit or None; how many of the smallest unit it is; how it is written)
+        if not text: return None, 1, None
+        many, one = self.with_unit(text)
+        if (many.lower(),) in self.forms['Unit']:
+            for (u,), (n,) in self.forms['Unit'].items(): self.form('AU', u, ('time', n))
+            return 'time', self.forms['Unit'][many.lower(),][0], many
+        dim, old = next(((d, o) for d, o in self.units.items() if {one.lower(), many.lower()} & {u.lower() for u in o}), (one.lower(), ()))
+        if old and not {one, many} & {*old}: raise Problem("'%s' and '%s' differ only in capitals, so a sentence could mean either. Write one of them out, as in 'in megawatts'" % (old[1], many))
+        if not old or '(' in text: self.units[dim] = one, many
+        for w in (one, many): self.form('AU', w, (dim, 1))
+        return dim, 1, many
+    def with_unit(self, text):      # "euros", "feet (foot)" -> (several, one)
+        m = re.fullmatch(r"([^\s().,?'\[\]]+)(?: \(([^\s().,?'\[\]]+)\))?", text.strip())
+        if not m: raise Problem("write a unit as one word: 'in MB', or with an irregular singular as 'in feet (foot)'")
+        w = m[1]; long = w.isalpha() and w.islower() and len(w) > 3
+        return (w, m[2]) if m[2] else (w, w[:-1]) if long and w.endswith('s') and not w.endswith('ss') else (plural(w), w) if long else (w, w)
+    def one_sense(self, a):         # an amount shares its words with nothing else
+        taken = {' '.join(k) for c in ('Noun.sg', 'Noun.pl', 'Role', 'Adj', 'Name') for k in self.forms.get(c, {})} | RESERVED | {'t', 'id', 'event', 'thing', 'kind', 'fact', 'is', 'of', 'by', 'who', 'that', 'last', 'lasts', *PREPOSITIONS}
+        for w in (a.name, *a.words, *(self.units.get(a.dim) or ())):
+            if w.lower() in taken: raise Problem("'%s' under AMOUNTS already has another meaning: one word, one sense" % w)
+        b = a.verb and a.verb['base']
+        if b and (b in self.verbs or b in self.states or b in self.fixed): raise Problem("'%s' under AMOUNTS already has another meaning: one word, one sense" % a.verb['s'])
+    def quantity(self, x, dim):     # 5 MB, 1 euro, 200 ms
+        if dim == 'time':
+            for u in ('day', 'h', 'min', 's'):
+                if x and Fraction(x) % UNITS[u] == 0: return '%d %s%s' % (x // UNITS[u], u, 's' if u == 'day' and x != UNITS[u] else '')
+            return number(x) + ' ms'
+        return number(x) + (' ' * (dim != '%') + self.units[dim][x != 1] if dim else '')
+    def size(self, name, n): return self.quantity(n, 'time' if name == 'lasts' else self.amounts[name].dim)
+    def measured_in(self, a): return 'in ' + a.unit if a.unit else 'as a plain number'
+
     # ---- saying things
     def table(self):
         """Every form of every word, for the author to check: [(section, word, its other forms)]"""
@@ -218,5 +278,6 @@ class Words:
         verb = lambda b: '%s, %s, %s' % (self.shape[b]['s'], self.shape[b]['past'], self.shape[b]['pp'])
         out = [('KINDS', k, many[k]) for k in self.kinds if k in many and k not in self.verb_of and k not in ('thing', 'person')]
         out += [('EVENTS', b, verb(b) + ('; %s, %s' % (v.noun, many[v.noun]) if v.noun else '; no noun')) for b, v in self.verbs.items()]
+        out += [('AMOUNTS', a.name, '; '.join(filter(None, (a.unit and 'in ' + a.unit or 'a plain number', a.verb and '%s, %s, %s' % (a.verb['s'], a.verb['past'], a.verb['pp']), ', '.join(a.words))))) for a in self.amounts.values()]
         return out + [(s, p, verb(p) if self.shape[p] else 'is ' + p) for s, t in (('STATES', self.states), ('FIXED', self.fixed)) for p in t]
     def kinds_text(self, ks): return ' or '.join(an(k) for k in ks)

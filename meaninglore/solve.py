@@ -5,13 +5,17 @@
 A "no" only covers worlds up to the size that was tried. A "yes" comes with an example history, which can be checked without the solver.
 Assumed of every world: a thing in a role exists; what an event is about isn't later than the event; two events that start and end
 the same state don't fall on the same moment; what lasts has some length. If the document has a START, the states begin as it says,
-and otherwise in whatever way the others choose. Scene numbers and dates aren't supported here."""
+and otherwise in whatever way the others choose. An amount that START doesn't give is chosen by whoever causes the event, and by the
+others for a thing; it is never below 0, unless the word list says it can be. Scene numbers and dates aren't supported here."""
 import itertools, z3
-from .words import Problem
+from fractions import Fraction
+from .words import Problem, exact
 from .model import Event
+from .meaning import TRUE
 from .resolve import sub
 from .say import Say
 
+OPS = {'=': lambda x, y: x == y, '<=': lambda x, y: x <= y, '>=': lambda x, y: x >= y, '>': lambda x, y: x > y, '<': lambda x, y: x < y}       # not the evaluator's table: the tests compare the two
 def walk(f):
     yield f
     for c in f:
@@ -20,8 +24,12 @@ def of_kinds(words, f):
     """kind -> how many of it the formula talks about"""
     out = {}
     for x in walk(f):
-        if x[0] == 'q' and x[3] != 'moment': out[x[3]] = max(out.get(x[3], 1), x[1][1] + 1 if isinstance(x[1], tuple) else 1)
+        if x[0] == 'q' and x[3] != 'moment': out[x[3]] = max(out.get(x[3], 1), 2 if x[1][0] == 'share' else x[1][1] + 1 if isinstance(x[1], tuple) else 1)
+        if x[0] == 'agg': out[x[4]] = max(out.get(x[4], 1), 2)
         if x[0] == 'isa': out.setdefault(x[2], 1)
+        if x[0] == 'q' and x[3] != 'moment':       # "every guard that is not Ana": there has to be one
+            named = {y[2 - i][1] for y in walk(x) if y[0] == 'is' for i in (0, 1) if y[1 + i] == ('v', x[2]) and y[2 - i][0] == 'name'}
+            if named: out[x[3]] = max(out[x[3]], 1 + sum(words.fits(ks, (x[3],)) for ks in words.names.values()))
     return out
 
 class World:
@@ -77,6 +85,13 @@ class World:
             for r, os in e['cand'].items():
                 v = self.new(s, z3.Int, e['id'] + ' ' + r); e['roles'][r] = (os, v); self.wf[s].append(z3.And(v >= 0, v < max(len(os), 1)))
                 self.wf[s].append(z3.Implies(e['p'], z3.Or([z3.And(v == j, o['p'], *([o['t'] <= e['t']] if 't' in o else [])) for j, o in enumerate(os)])))
+        self.amounts = {}
+        for a in {x[1]: w.amounts[x[1]] for f in formulas for x in walk(f) if x[0] in ('amount', 'agg') and x[1] != 'lasts'}.values():
+            for o in self.things + self.events:
+                if not w.fits(o['kinds'], a.kinds): continue
+                told = next((n for _, name, x, n in doc.sizes if name == a.name and (x[1] == o['id'] if x[0] == 'name' else w.fits(o['kinds'], (x[1],)))), None); s = o.get('side', 'they')
+                self.amounts[a.name, o['id']] = v = self.new(s, z3.Real, '%s %s' % (a.name, o['id'])) if told is None else z3.RealVal(told)
+                if told is None and not a.negative: self.wf[s].append(v >= 0)
         self.points = [(e['p'], x) for e in self.events for x in ([e['t'], e['end']] if e['end'] is not e['t'] else [e['t']])]
         self.src = {}
         for e in self.events:
@@ -141,6 +156,11 @@ class World:
         if t[0] == 'name': return [(o, True) for o in self.things if o['id'] == t[1]]
         if t[0] == 'role': return [(o, z3.And(c, e['roles'][t[1]][1] == j)) for e, c in self.term(t[2], g) if t[1] in e['roles'] for j, o in enumerate(e['roles'][t[1]][0])]
         if t[0] == 'that': return [(('that', t[1], x, y, t[4]), z3.And(c, d)) for x, c in self.term(t[2], g) for y, d in self.term(t[3], g)]
+        if t[0] == 'num': return [(z3.RealVal(t[1]), True)]
+        if t[0] == 'agg':
+            xs = [(self.amounts[t[1], o['id']], z3.And(o['p'], self.true(t[5], {**g, t[3]: o}))) for o in self.things + self.events if self.w.fits(o['kinds'], (t[4],))]; total = z3.Sum([z3.If(c, a, z3.RealVal(0)) for a, c in xs] + [z3.RealVal(0)]); n = z3.Sum([z3.If(c, 1, 0) for _, c in xs] + [z3.IntVal(0)])
+            return [(total, True)] if t[2] == 'total' else [(total / i, n == i) for i in range(1, len(xs) + 1)]        # by cases, so that nothing is divided by an unknown
+        if t[0] == 'amount': return [(x['end'] - x['t'] if t[1] == 'lasts' else self.amounts[t[1], x['id']], c) for x, c in self.term(t[2], g) if t[1] == 'lasts' or (t[1], x['id']) in self.amounts]
         if t[0] == 'edge': return [({'id': (t[1], e['id']), 't': e['t' if t[1] == 'start' else 'end'], 'end': e['t' if t[1] == 'start' else 'end']}, c) for e, c in self.term(t[2], g)]
         raise Problem("the solver doesn't know scene numbers and dates")
     # ---- formulas
@@ -156,8 +176,10 @@ class World:
             xs = [(z3.And(p, self.true(r, {**g, v: o})), self.true(b, {**g, v: o})) for p, o in dom]
             if q == 'all': return z3.And([z3.Implies(a, c) for a, c in xs])
             if q == 'ex': return z3.Or([z3.And(a, c) for a, c in xs])
-            n = z3.Sum([z3.If(z3.And(a, c), 1, 0) for a, c in xs] + [z3.IntVal(0)]); op, m = q; return {'=': n == m, '<=': n <= m, '>=': n >= m, '>': n > m, '<': n < m}[op]
-        if k == '=': return self.terms(f[1:3], g, lambda x, y: z3.BoolVal(self.same(x, y)))
+            if q[0] == 'share': n, all_ = (z3.Sum([z3.If(x, 1, 0) for x in ys] + [z3.IntVal(0)]) for ys in ([z3.And(a, c) for a, c in xs], [a for a, _ in xs])); p = Fraction(q[2]); return z3.Or(all_ == 0, OPS[q[1]](n * p.denominator, p.numerator * all_))
+            n = z3.Sum([z3.If(z3.And(a, c), 1, 0) for a, c in xs] + [z3.IntVal(0)]); return OPS[q[0]](n, q[1])
+        if k == 'cmp': return self.terms(f[2:4], g, OPS[f[1]])
+        if k == 'is': return self.terms(f[1:3], g, lambda x, y: z3.BoolVal(self.same(x, y)))
         if k == 'fills': return self.terms([('role', f[1], f[2]), f[3]], g, lambda x, y: z3.BoolVal(self.same(x, y)))
         if k == 'isa': return self.terms([f[1]], g, lambda x: z3.BoolVal(self.w.fits(x['kinds'], (f[2],))))
         if k == 'fixed': return self.terms([f[2], f[3]], g, lambda x, y: self.fixed(f[1], x, y))
@@ -190,8 +212,9 @@ class World:
         exists = set(things) | {e.id for e in events}
         known = lambda k: k is None or (known(k[2]) and known(k[3]) if isinstance(k, tuple) else k in exists)
         got = {s: [k[1:] for k, v in self.bools.items() if k[0] == s and on(v) and known(k[2]) and known(k[3])] for s in ('fixed', 'first')}
+        amounts = {k: exact(val(v).as_fraction()) for k, v in self.amounts.items() if k[1] in exists}
         d = self.doc; old = d.begin
-        try: d.begin = got['first']; return d.run(events, things, got['fixed'])
+        try: d.begin = got['first']; return d.run(events, things, got['fixed'], amounts)
         finally: d.begin = old
 def tell(doc, h):
     """A history in a few lines"""
@@ -199,7 +222,10 @@ def tell(doc, h):
     for f in sorted(h.fixed - h.given, key=repr): out.append(say.fact(f[0], doc.words_of(f[1]), doc.words_of(f[2])))
     for f, spans in h.spans.items():
         if spans and spans[0][0][0] < 0 and f not in h.given: out.append('at the start, ' + say.fact(f[0], doc.words_of(f[1]), doc.words_of(f[2])))
-    for e in h.events: out.append('%d ms%s  %s%s' % (e.start[0], ' to %d ms' % e.end[0] if e.end != e.start else '', doc.words_of(e.id), ''.join(' %s %s' % (r, doc.words_of(x)) for r, x in e.roles.items())))
+    size = doc.words.size
+    for (a, x), n in h.amounts.items():
+        if x not in h.by_id and (a, x) not in h.told: out.append('the %s of %s is %s' % (a, x, size(a, n)))
+    for e in h.events: out.append('%d ms%s  %s%s' % (e.start[0], ' to %d ms' % e.end[0] if e.end != e.start else '', doc.words_of(e.id), ''.join(' %s %s' % (r, doc.words_of(x)) for r, x in e.roles.items()) + ''.join(' %s %s' % (a, size(a, n)) for (a, x), n in h.amounts.items() if x == e.id)))
     return out
 def solver(limit): s = z3.Solver(); s.set('timeout', int(limit * 1000)); return s
 def follows(doc, rules, claim, size=1, limit=20):
@@ -210,6 +236,7 @@ def wanted(world, fs, most=24):
     """-> ({kind of event: how many of ours the rules can ask for in this world}, whether that is all of them)"""
     w = world.w; ours_ = {e['kinds'][0] for e in world.events if e['side'] == 'we'}; got = dict.fromkeys(ours_, 0); others = world.things + [e for e in world.events if e['side'] == 'they']
     who = {k: v.subject for k, v in w.verb_of.items()}; changes = lambda p: {k for k in ours_ if any(what != 'needs' and g[1] == p for what, g in world.effects.get(k, ()))}
+    mixed = lambda kind: any(w.is_a(k, kind) for k in ours_)
     while True:
         new = dict.fromkeys(ours_, 0)
         def ask(ks, n, before=()):      # and what has to happen first, but not round in circles
@@ -225,7 +252,7 @@ def wanted(world, fs, most=24):
                 for c in f:
                     if sub(c): go(c, n, good)
                 return
-            kinds = [k for k in ours_ if w.is_a(k, f[3])]; number = f[1][1] if isinstance(f[1], tuple) else 1; way = 0 if isinstance(f[1], tuple) else good if f[1] == 'ex' else -good
+            kinds = [k for k in ours_ if w.is_a(k, f[3])]; number = f[1][1] if isinstance(f[1], tuple) and f[1][0] != 'share' else 1; way = 0 if isinstance(f[1], tuple) else good if f[1] == 'ex' else -good
             if way >= 0: ask(kinds, n * number)
             if way <= 0:
                 can = {o['id'] for e in world.events if e['side'] == 'we' for os in e['by'].values() for o in os}
@@ -234,7 +261,7 @@ def wanted(world, fs, most=24):
             go(f[4], n, way); go(f[5], n, good if not isinstance(f[1], tuple) else 0)
         for f in fs: go(f, 1, 1)
         if max(new.values(), default=0) > most: return {k: min(n, most) for k, n in new.items()}, False
-        if new == got: return got, True
+        if new == got: return got, not any(x[0] == 'agg' and (x[5] != TRUE or mixed(x[4])) or x[0] == 'q' and x[1][0] == 'share' and mixed(x[3]) for f in fs for x in walk(f))         # how many of our own it takes to reach a share or a total isn't worked out
         got = new
 def ours(world, z):                 # z: a rule as the solver sees it. Can anything 'we' do change whether it's kept?
     mine = {str(v) for v in world.vars['we']}; todo = [z3.simplify(z)]; seen = set()
@@ -246,7 +273,7 @@ def ours(world, z):                 # z: a rule as the solver sees it. Can anyth
     return False
 def trap(doc, rules, controls, size=1, limit=60):
     """Something the others can do, keeping the rules that are only about them, that leaves 'us' no way to keep all rules.
-    -> ('clash', history, the rules that clash) or ('none' or 'unknown', None, None)"""
+    -> ('clash', history, the rules that clash) or ('none', 'unknown' or 'stuck', None, None). Stuck: the rules about the others can't all be kept, so there is nothing to look at"""
     for c in controls:
         if c not in doc.words.names and c not in doc.words.kinds: raise Problem("'%s' is not a name or a kind in the word list" % c)
     def go(fs):                 # when a clash is found, see whether it goes away with more room for our own events
@@ -270,6 +297,7 @@ def trap(doc, rules, controls, size=1, limit=60):
         for z in [w.true(f) for f in fs]: (good if ours(w, z) else a).append(z)
         good = z3.And(w.wf['we'] + good + w.in_order()); s.add(w.wf['they'] + a)
         s.add(z3.ForAll(w.vars['we'], z3.Not(good)) if w.vars['we'] else z3.Not(good)); r = s.check()
+        if r == z3.unsat and a: s = solver(limit); s.add(w.wf['they'] + a); return 'none' if s.check() == z3.sat else 'stuck', None, None         # nothing at all keeps the rules that aren't up to us
         if r != z3.sat: return 'none' if r == z3.unsat else 'unknown', None, None
         m = s.model(); h = w.history(m); h.events = [e for e in h.events if next(x for x in w.events if x['id'] == e.id)['side'] == 'they']; return 'clash', h, [(str(v), m.eval(v, model_completion=True)) for v in w.vars['they']]
     r, h = go(rules)

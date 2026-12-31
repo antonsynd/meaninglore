@@ -7,12 +7,12 @@ import sys, os, random, time, collections, multiprocessing, traceback
 sys.path[:0] = [os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
 from meaninglore import Document, Refused, readings
 from meaninglore.reading import INDEX, CLASSES
-from meaninglore.grammar import RULES, ONES
+from meaninglore.grammar import RULES, ONES, HAVE
 from meaninglore.model import Event
 from meaninglore.resolve import canon
 from meaninglore import meaning, reading
 from meaninglore.say import Say
-from meaninglore.words import an
+from meaninglore.words import an, exact
 from words import LOGS, HOUSE, CPUS
 DEPTH = {}
 def depths():                   # how deep the shallowest tree of each symbol is
@@ -29,6 +29,7 @@ def word(rng, w, c):
     if c in ('It', 'Its', 'Of', 'By'): return c.lower()
     if c == 'Num' or c == 'Many': return rng.choice('23')
     if c == 'One': return '1'
+    if c in ('Dec', 'Frac', 'Ord'): return rng.choice({'Dec': ('2', '5', '50', '1.5'), 'Frac': ('1.5', '0.5'), 'Ord': ('first', 'second', 'last')}[c])
     if c == 'Which': return 'which'
     if c == 'Date': return '2026-01-0%d' % rng.randint(1, 9)
     if c.startswith('One.'): return ONES[c[4:]][0]
@@ -58,10 +59,12 @@ class Typed:
         if det is None and self.seen and self.chance(.2): return self.pick('it', 'the ' + self.r.choice(self.seen))
         k = self.kind(ks); det = det or self.det(neg)
         if det == 'the': return 'the ' + (self.r.choice(self.seen) if self.seen else k)
-        self.seen.append(k); n = k if not det.endswith('2') else ' '.join(next(p for p, v in self.w.forms['Noun.pl'].items() if k in v))
+        self.seen.append(k); n = k if not det.endswith('2') else self.plural(k)
         if det == 'a': det = an(k).split()[0]
+        if det == 'the first' and self.chance(.3): det = 'the second'
         return '%s %s%s' % (det, n, self.described(k, d) if d and self.chance(.35) else '')
     def described(self, k, d):
+        if self.chance(.2) and (m := self.size(k, d)): return ' that ' + self.pick('is ', 'is not ') + m
         if self.w.is_a(k, 'event'):
             if self.chance(.6): return ' ' + self.when(d - 1)
             rs = self.w.event_roles.get(k, {}); r = self.r.choice(list(rs)) if rs else None; return ' %s %s' % (r, self.np(rs[r], self.chance(.3), d - 1)) if r in ('by', 'of', 'to', 'with', 'in') else ''
@@ -76,16 +79,42 @@ class Typed:
         for c in ('Vt.', 'Vi.', 'Vs.'):
             for ws, vs in self.w.forms.get(c + f, {}).items():
                 if b in vs: return ' '.join(ws)
+    # ---- amounts, shares, clauses in a time phrase
+    def limit(self): return self.pick('', 'exactly ', 'at least ', 'at most ', 'more than ', 'less than ')
+    def value(self, a): return self.pick('1', '2', '5', '1.5') + (' ' + self.w.units[a.dim][1] if a.dim and a.dim != 'time' else ' ms' if a.dim else '')
+    def amounts(self, k): return [a for a in self.w.amounts.values() if self.w.fits((k,), a.kinds)]
+    def size(self, k, d=1):         # what can follow "is"
+        good = [a for a in self.amounts(k) if a.words]
+        if not good: return None
+        a = self.r.choice(good); more = self.r.choice(a.words); x = self.r.random()
+        if x < .5: return '%s than %s' % (more, self.value(a))
+        return more + ' than ' + (self.np(a.kinds, False, 0) if x < .8 else 'the %s %s of all %s' % (self.pick('average', 'total'), a.name, self.plural(self.kind(a.kinds))))
+    def plural(self, k): return ' '.join(next(p for p, v in self.w.forms['Noun.pl'].items() if k in v))
+    def share(self):
+        k = self.r.choice([k for k in self.w.kinds if (k,) in self.w.forms['Noun.sg'] and k != 'thing' and k not in ('person', 'place', 'event', 'lasting event')])
+        few = self.chance(.4); return k, '%s %s%% of %s%s %s ' % ('at most' if few else self.pick('at least', 'more than', 'exactly'), self.pick('50', '20', '99.5', '100'), self.pick('', 'all '), self.plural(k), 'may' if few else 'must'), few
+    def clause(self, neg=False):
+        vs = [v for v in self.w.verbs.values() if v.subject == 'by' and not self.w.is_a(v.kind, 'lasting event')]; v = self.r.choice(vs)
+        s = '%s %s' % (self.np(v.roles['by'], neg, 0, None if self.chance(.3) else 'any' if neg else 'a'), self.form(v.base, 's')) + (' ' + self.np(v.roles['of'], neg, 0, None if self.chance(.3) else 'any' if neg else 'a') if 'of' in v.roles else '')
+        return self.pick('before ', 'within 10 s after ', 'within 10 s after ', 'at most 3 s before ', 'after ') + s + (' for the %s time' % self.pick('first', 'second', 'last') if self.chance(.3) else '')
+    def condition(self):
+        k = self.kind(('person',)); x = self.r.random()
+        if x < .3 and (ks := [k for k in self.w.kinds if (k,) in self.w.forms['Noun.sg'] and any(a.words for a in self.amounts(k))]): k = self.r.choice(ks); return '%s is %s' % (self.np((k,), False, 0, self.pick(None, 'the')), self.size(k, 0))
+        return '%s %s' % (self.np((k,), False, 0, self.pick(None, 'the')), self.vp(k, 's', False, 0))
     def when(self, d=1, neg=False):
         ev = [k for k in self.w.kinds if self.w.is_a(k, 'event') and k not in ('event', 'lasting event')]; long = [k for k in ev if self.w.is_a(k, 'lasting event')]
+        if self.chance(.12): return self.clause(neg)
         if self.chance(.45): return self.pick('during', 'during', 'during', 'outside', 'throughout') + ' ' + self.np(long, neg, d)
-        x = self.np([k for k in ev if k not in long] if self.chance(.6) else long, neg, d, self.pick('the', 'a', 'any' if neg else 'a')); k = x.split(' ', 1)[1]
+        x = self.np([k for k in ev if k not in long] if self.chance(.6) else long, neg, d, self.pick('the', 'a', 'any' if neg else 'a', 'the first', 'the last')); k = x.split(' ', 1)[1]
         if any(k.startswith(l) for l in long): x = self.pick('the start of ', 'the end of ') + x
         return self.pick('within 10 s after ', 'within 10 s after ', 'after ', 'before ', 'at least 200 ms after ', 'at most 3 s before ') + x
     def count(self): return self.pick('exactly once', 'at least twice', 'at most 2 times', 'more than once', 'fewer than 3 times')
     def vp(self, k, f, neg=False, d=1):
         w = self.w; st = [(p, a, b) for p, sg in [*w.states.items(), *w.fixed.items()] for a, b in sg if b != 'claim' and w.fits((k,), a)]; vs = [v for v in w.verbs.values() if v.subject in v.roles and w.fits((k,), v.roles[v.subject])]
         psv = [v for v in w.verbs.values() if v.subject == 'by' and 'of' in v.roles and w.fits((k,), v.roles['of'])]; x = self.r.random(); be = {'base': 'be', 's': 'is', 'past': 'was'}[f]
+        if self.chance(.12) and (m := self.size(k, d)): return '%s %s' % (be, m)
+        if self.chance(.08) and self.amounts(k): a = self.r.choice(self.amounts(k)); return '%s %s %s of %s%s' % (HAVE[f], *an(a.name).split(' ', 1), self.limit(), self.value(a))
+        if self.w.shape.get('believe') and self.w.is_a(k, 'character') and self.chance(.08): return self.pick('', 'always ', 'already ') + self.w.shape['believe'][f] + ' that ' + self.np(('door',), neg, 0) + ' is locked'
         if st and (x < .35 or not vs and not psv):
             p, a, b = self.r.choice(st); adv = self.pick('', '', 'already ', 'then ', 'always '); verb = self.form(p, f) if self.w.shape.get(p) else None
             s = '%s%s' % (adv, verb) if verb else '%s %s%s' % (be, adv, p)
@@ -97,6 +126,7 @@ class Typed:
         s = ''.join(' %s %s' % (r, self.np(ks, neg, 0)) for r, ks in v.roles.items() if r not in ('by', 'of') and self.chance(.7)); x = self.r.random()
         if d and x < .5: s += ' ' + self.when(1 if self.chance(.3) else 0, neg)
         if d and self.chance(.2): s += ' ' + self.count()
+        elif self.chance(.08): s += ' for the %s time' % self.pick('first', 'second', 'last')
         return s
     def body(self, d=1):
         w = self.w; ks = [k for k in w.kinds if (k,) in w.forms['Noun.sg'] and k != 'thing' and not w.is_a(k, 'event') and k not in ('person', 'place')]; k = self.r.choice(ks); x = self.r.random()
@@ -107,14 +137,20 @@ class Typed:
         s = self.np((k,), False, d, self.pick('every', 'every', 'the', None, None))
         for n, a in w.names.items():
             if s == n: k = a[0]
+        if x < .4: return s + ' must ' + self.vp(k, 'base', False, d) + ' and must not ' + self.vp(k, 'base', True, d)
         if x < .55: return s + self.pick(' must not ', ' must never ') + self.vp(k, 'base', True, d)
         if x < .7: return s + ' ' + self.vp(k, 'past', False, d)
         return s + ' must ' + self.vp(k, 'base', False, d)
     def sentence(self):
         x = self.r.random(); w = self.w; self.seen = []; k = self.r.choice([k for k in w.kinds if (k,) in w.forms['Noun.sg'] and k != 'thing' and not w.is_a(k, 'event') and k not in ('person', 'place')])
+        if x < .02: a = self.r.choice(list(w.amounts.values())); return 'What is the %s %s of all %s?' % (self.pick('average', 'total'), a.name, self.plural(self.kind(a.kinds)))
+        if x < .03: k = self.share()[0]; return 'What percentage of %s %s?' % (self.plural(k), self.vp(k, 'past', False, 1))
+        if x < .04: k = self.r.choice(list(w.names)); return 'How long was %s %s?' % (k, self.vp(w.names[k][0], 's', False, 0).split(' ', 1)[-1])
         if x < .08:
-            s = self.pick('which %s ' % k, 'how many %s ' % ' '.join(next(p for p, v in w.forms['Noun.pl'].items() if k in v))) + self.vp(k, 'past', False, 1) + '?'
-        elif x < .5: s = self.body() + '.'
+            s = self.pick('which %s ' % k, 'how many %s ' % self.plural(k)) + self.vp(k, 'past', False, 1) + '?'
+        elif x < .42: s = self.body() + '.'
+        elif x < .46: k, s, few = self.share(); s += self.vp(k, 'base', few, 1) + '.'
+        elif x < .54: s = self.body(self.pick(0, 1)); s = self.pick('%s unless %s.' % (s, self.condition()), 'unless %s, %s.' % (self.condition(), s))
         elif x < .8: s = '%s %s %s, %s.' % (self.pick('when', 'when', 'when', 'if', 'while'), self.np((k,), False, 0, self.pick('a', 'a', None)), self.vp(k, 's', False, 0), self.body(1))
         elif x < .85: s = 'at %s, %s.' % (self.pick('every moment', 'the end of every ' + self.kind(('lasting event',))), self.body())
         elif x < .9: s = 'there is a %s %s %s.' % (self.kind(('lasting event',)), self.pick('X such that', 'during which'), self.body())
@@ -124,12 +160,15 @@ VARS = {}
 class Noted(meaning.Meaning):   # remembers where in the sentence each variable came from
     def var(self, *a, **k): v = meaning.Meaning.var(self, *a, **k); VARS[v] = self.vars[v]; return v
 reading.Meaning = Noted
+def one_thing(f):               # "the first outage" is one thing, like a name, so its place doesn't matter
+    inner = lambda g: isinstance(g, tuple) and (g[:1] == ('q',) and g[3] == f[3] and VARS[g[2]].hidden or any(map(inner, g)))
+    return f[1] == 'all' and inner(f[4])
 def turned_round(f, outer=()):
     """Quantifiers that are wider than one that comes before them, where the order matters"""
     if not isinstance(f, tuple) or not f or f[0] == 'q' and any(g[0] == 'overlap' or g[0] == 'not' and g[1][0] == 'overlap' for g in f[4:]): return []       # 'outside every ...' is about one event wherever it stands
     out = []
     if f[0] == 'q' and not VARS[f[2]].hidden and VARS[f[2]].pos:
-        v = VARS[f[2]]; out = [(o.noun, v.noun) for q, o in outer if o.pos > v.pos and (q != f[1] or q not in ('all', 'ex'))]; outer += ((f[1], v),)
+        v = VARS[f[2]]; out = [(o.noun, v.noun) for q, o in outer if o.pos > v.pos and (q != f[1] or q not in ('all', 'ex'))]; outer += ((f[1], v),) * (not one_thing(f))
     return out + [x for g in f for x in turned_round(g, outer)]
 def history(rng, doc, many=7):
     w = doc.words; things = {}; n = rng.randint(0, 2)
@@ -151,7 +190,8 @@ def history(rng, doc, many=7):
                     x, y = pick(a, evs), b and pick(b, evs)
                     if x and (y or not b): out.append((p, x, y))
         return out
-    doc.begin = facts(w.states); return doc.run(evs, things, facts(w.fixed))
+    sizes = {(a.name, x): rng.choice((0, 1, 2, 2, 5, 200, exact('1.5'))) for a in w.amounts.values() for x, k in [*((x, k) for x, k in [*w.names.items(), *things.items()]), *((e.id, (e.kind,)) for e in evs)] if w.fits(k, a.kinds)}
+    doc.begin = facts(w.states); return doc.run(evs, things, facts(w.fixed), sizes)
 def work(args):
     seed, seconds, solver = args; rng = random.Random(seed); end = time.time() + seconds; n = collections.Counter(); bad = []; docs = [Document(LOGS), Document(HOUSE)]; seen = set()
     if solver: import z3; from meaninglore import solve
@@ -175,7 +215,7 @@ def work(args):
                     n['bracketings'] += 1; back, _ = readings(w, r.text, start)
                     if len(back) != 1 or canon(back[0].formula) != canon(r.formula): bad.append((s, 'brackets', r.text, len(back)))
                 continue
-            f = rs[0].formula; t = turned_round(f)
+            f = rs[0].formula; t = [] if 'nless ' in s else turned_round(f)          # what lifts a rule doesn't depend on whom the rule is about
             if t: bad.append((s, 'the order of the sentence is not the order of the formula', t))
             if rs[0].opens: n['refused'] += 1; continue
             n['accepted'] += 1; Say(w).of(f)

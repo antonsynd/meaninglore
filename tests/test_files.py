@@ -2,6 +2,30 @@
 import sys, os, json
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [os.path.dirname(HERE)]
 from meaninglore import Document, Problem, Refused, read
+PARCELS = '''KINDS
+client: person
+driver: person
+van
+parcel
+order: event; sender (client)
+break: lasting event
+NAMES
+the office: driver
+the blue van: van
+EVENTS
+driver delivers order | noun delivery
+driver loads parcel with van | noun loading
+order fails | noun failure
+STATES
+van is locked
+AMOUNTS
+order or parcel has weight in kg | verb weighs | more heavier | less lighter
+van has load in kg
+delivery has delay in ms | more slower | less faster
+order has price in euros | verb costs
+van has temperature in °C | more warmer | less colder | can be negative
+driver has rating
+'''
 TOWN = '''KINDS
 character: person
 door
@@ -48,6 +72,14 @@ client darkens lamp | noun darkening | lasting
   ends the lamp is lit
 '''
 SOON = 'RULES\nThe server must answer every request within 1 s after the request.\n'; DAY = 1767571200000       # 2026-01-05, midnight
+O = lambda i, t, **k: {'event': 'order', 'id': 'o%d' % i, 't': t, 'sender': 'ann', **k}
+ENGINE = 'KINDS\nengine\nNAMES\nE1, E2: engine\nAMOUNTS\n'
+FEET = 'KINDS\ndoor\nwall\nNAMES\nthe gate: door\nthe east wall: wall\nAMOUNTS\n%s\n%s\nSTART\nThe gate has a height of 5 feet.\nThe east wall has a width of 6 feet.\nRULES\nThe height of the gate must be more than the width of the east wall.\nThe height of the gate must be at least 1 foot.\n'
+SIZED = [O(1, 0, weight=2, price=10), O(2, 10, weight=3.5, price=20), O(3, 20, weight=0.5, price=5), {'event': 'delivery', 'of': 'o1', 'by': 'bo', 't': 50, 'delay': 50}, {'event': 'delivery', 'of': 'o2', 'by': 'bo', 't': 3010, 'delay': 3000}, {'event': 'failure', 'of': 'o3', 't': 30}, {'event': 'failure', 'of': 'o3', 't': 40}, {'thing': 'bo', 'kind': 'driver', 'rating': 4.5}]
+CLUB = TOWN.replace('FIXED', 'character believes that\nFIXED') + 'AMOUNTS\ncharacter has height in cm | more taller | less shorter\nroom has temperature in °C | more warmer | less colder | can be negative\n'
+KNOCKS = CLUB + 'EVENTS\nperson knocks | noun knock\nSTART\nthe baker has a height of 170 cm\nthe thief has a height of 210 cm\nthe attic has a temperature of 3 °C\nSCENES\n1 the baker knocks\n3 the baker knocks\nRULES\n'
+VISIT = 'character enters room | noun entry\n  ends the character is in any room\n  starts the character is in the room\n'
+STAY = CLUB.replace('AMOUNTS', VISIT + 'AMOUNTS') + 'START\nthe thief is in the hall\nthe thief is awake\nSCENES\n1 the baker enters the attic\n2 the baker enters the hall\n4 the thief enters the attic\n5 the baker enters the attic\n'
 R = {'event': 'request', 'id': 'r1', 't': DAY + 3600000, 'sender': 'ann'}
 # name, file, log or None, then what to expect: a part of the refusal, or the reports as (kind, line), or answers to questions
 CASES = [
@@ -183,14 +215,71 @@ CASES = [
  ('a verb with two sets of forms', 'KINDS\ncharacter\nEVENTS\ncharacter lies | noun lie\n', None, 'two sets of forms'),
  ('and with one of them given', 'KINDS\ncharacter: person\nNAMES\nAna: character\nEVENTS\ncharacter lies | past lied | noun lie\nSCENES\n1 Ana lies\nQUESTIONS\nWho lied?\n', None, {'Who lied?': 'Ana'}),
  ('a list of places', TOWN + 'START\nthe baker is in the hall and the attic\nQUESTIONS\nIs the baker in the attic now?\nIs the baker in the hall now?\n', None, {'Is the baker in the attic now?': 'yes', 'Is the baker in the hall now?': 'yes'}),
+ # amounts, in a story
+ ('amounts under START', CLUB + 'START\nthe baker has a height of 170 cm\nthe height of the thief is 170.5 cm\nthe attic has a temperature of -3 °C\nRULES\nThe baker must be taller than the thief.\nQUESTIONS\nWhat is the height of the thief?\nWhat is the temperature of the attic?\nWho is taller than the baker?\nIs the baker shorter than the thief?\n', None, {'What is the height of the thief?': '170.5 cm', 'What is the temperature of the attic?': '-3 °C', 'Who is taller than the baker?': 'the thief', 'Is the baker shorter than the thief?': 'yes'}),
+ ('an amount too small', CLUB + 'START\nthe baker has a height of 170 cm\nthe height of the thief is 170.5 cm\nRULES\nThe baker must be taller than the thief.\nThe thief must be taller than the baker.\n', None, [('broken', None)]),
+ ('an amount nobody gave', CLUB + 'START\nthe baker has a height of 170 cm\nRULES\nThe baker must be taller than the thief.\n', None, "the thief has no height, and a rule or a question needs it"),
+ ('an amount given twice', CLUB + 'START\nthe baker has a height of 170 cm\nthe height of the baker is 180 cm\n', None, 'the baker has a different height elsewhere'),
+ ('the same amount given twice', CLUB + 'START\nthe baker has a height of 170 cm\nthe height of the baker is 170 cm\nRULES\nThe baker must be taller than 1 cm.\n', None, []),
+ ('an amount below 0', CLUB + 'START\nthe baker has a height of -3 cm\n', None, 'never below 0'),
+ ('an amount in another unit', CLUB + 'START\nthe baker has a height of 3 °C\n', None, "gives 'height' in cm"),
+ ('an amount for a kind without it', CLUB + 'START\nthe gate has a height of 3 cm\n', None, "doesn't give a door a height"),
+ ('an amount in a scene, for a thing', CLUB + 'SCENES\n1 the baker has a height of 5 cm\n', None, 'START'),
+ ('events with amounts', PARCELS.replace(' ms', ' km') + 'NAMES\nBo: client\nthe big box: parcel\nEVENTS\nclient mails parcel | noun mailing\nAMOUNTS\nmailing has fee in euros\nRULES\nNo mailing may have a fee of more than 5 euros.\nSCENES\n1 Bo mails the big box with a fee of 7 euros\n2 Bo mails the big box with a fee of 1 euro\nQUESTIONS\nHow many mailings have a fee of exactly 1 euro?\nWhat is the total fee of all mailings?\nWhat is the average fee of all mailings?\n', None, {'How many mailings have a fee of exactly 1 euro?': '1', 'What is the total fee of all mailings?': '8 euros', 'What is the average fee of all mailings?': '4 euros'}),
+ # ... and in a log
+ ('amounts in a log', PARCELS + 'RULES\nNo order may weigh more than 3 kg.\nEvery order that costs more than 15 euros must be delivered by a driver that has a rating of at least 4.\nEvery delivery must have a delay of at most 2 s.\n', SIZED, 'the office has no rating'),
+ ('... with the last one given', PARCELS + 'RULES\nNo order may weigh more than 3 kg.\nEvery order that costs more than 15 euros must be delivered by a driver that has a rating of at least 4.\nEvery delivery must have a delay of at most 2 s.\n', [*SIZED, {'fact': 'rating', 'of': 'the office', 'is': 1}], [('broken', 1), ('broken', 4)]),
+ ('sums, averages and shares', PARCELS, SIZED, {'What is the total weight of all orders?': '6 kg', 'What was the average weight of orders that were delivered?': '2.75 kg', 'What is the average weight of all orders?': '2 kg', 'What percentage of orders failed?': 'about 33.3333% (1 of 3)', 'What percentage of breaks happened after 2026-01-01T10:00?': 'there are none', 'What is the average delay of all deliveries?': '1525 ms', 'What is the average load of all vans?': "the blue van has no load, and a rule or a question needs it"}),
+ ('rules about sums, averages and shares', PARCELS + 'RULES\nThe total weight of all orders must be at most 6 kg.\nThe total weight of all orders must be less than 6 kg.\nThe average price of all orders must be more than 11 euros.\nAt least 60% of orders must be delivered.\nAt least 67% of orders must be delivered.\nAt most 33% of orders may fail.\nAt most 34% of orders may fail.\nAt least 90% of breaks must be after the first delivery.\n', SIZED, [('broken', None)] * 3),
+ ('an average of nothing', PARCELS + 'RULES\nThe average delay of all deliveries must be at most 1 s.\nThe total weight of all orders must be at most 1 kg.\nQUESTIONS\nWhat is the average delay of all deliveries?\nWhat is the total weight of all orders?\n', [], {'What is the average delay of all deliveries?': 'none', 'What is the total weight of all orders?': '0 kg'}),
+ ('an amount that is no number', PARCELS, [O(1, 0, weight='2 kg')], '"weight" has to be a number of kg'), ('an amount that is true', PARCELS, [O(1, 0, weight=True)], '"weight" has to be a number of kg'),
+ ('an amount below 0 in a log', PARCELS, [O(1, 0, weight=-1)], "never below 0"), ('a field nobody knows', PARCELS, [O(1, 0, wieght=1)], "doesn't give 'order' a 'wieght'"),
+ ('a missing amount that no rule needs', PARCELS + 'RULES\nNo order may cost more than 5 euros.\n', [O(1, 0, price=3)], []), ('a missing amount that a rule needs', PARCELS + 'RULES\nNo order may cost more than 5 euros.\n', [O(1, 0, weight=3)], 'o1 has no price'),
+ ('an amount as a fact', PARCELS + 'RULES\nThe blue van must be colder than -2 °C.\n', [{'fact': 'temperature', 'of': 'the blue van', 'is': -2.5}], []), ('a fact that is not cold enough', PARCELS + 'RULES\nThe blue van must be colder than -2 °C.\n', [{'fact': 'temperature', 'of': 'the blue van', 'is': -2}], [('broken', None)]),
+ ('two facts that differ', PARCELS, [{'fact': 'load', 'of': 'the blue van', 'is': 2}, {'fact': 'load', 'of': 'the blue van', 'is': 3}], 'two different loads'),
+ ('how long an event lasts', PARCELS + 'RULES\nEvery break must last at most 1.5 min.\n', [{'event': 'break', 't': 0, 'end': 90000}, {'event': 'break', 't': 100000, 'end': 190001}], [('broken', 1)]),
+ # the word list
+ ('an amount named twice', PARCELS + 'van has load in kg\n', None, 'listed twice'), ('a unit of two words', PARCELS + 'van has size in square feet\n', None, 'write a unit as one word'), ('more, for two amounts', PARCELS + 'van has size in m | more heavier\n', None, 'one word, one sense'), ('an amount called like a kind', PARCELS + 'van has parcel in kg\n', None, 'one word, one sense'), ('an amount without "has"', PARCELS + 'van size in m\n', None, 'write an amount as'),
+ # the first and the last, how long, clauses in a time phrase, unless
+ ('an average of nothing lifts nothing', PARCELS + 'RULES\nEvery order must be delivered unless the order is heavier than the average weight of all parcels.\nEvery order must be delivered unless at least 90% of parcels are heavier than 5 kg.\nEvery order that is not heavier than the average weight of all parcels must be delivered.\n', [O(1, 0, weight=2), O(2, 5, weight=3)], [('broken', 0), ('broken', 1)] * 2),
+ ('a share of nothing, asked about', PARCELS, [], {'Did more than 50% of orders fail?': 'no', 'Which drivers delivered at least 90% of orders?': 'none', 'What percentage of orders failed?': 'there are none'}),
+ ('no first one to measure from', PARCELS + 'RULES\nWithin 5 s after the end of the first break, the office must deliver an order.\nThe office must deliver [every order] during the second break.\nThe office must deliver every order between the first failure of the order and the last failure of the order.\nAt the end of the first break, the blue van must be locked.\nFrom the end of the first break until the start of the second break, the blue van must be locked.\n', [O(1, 0)], []),
+ ('... and with one', PARCELS + 'RULES\nWithin 5 s after the end of the first break, the office must deliver an order.\nThe office must deliver [every order] during the second break.\nThe office must deliver every order between the first failure of the order and the last failure of the order.\nAt the end of the first break, the blue van must be locked.\n', [O(1, 0), {'event': 'break', 't': 10, 'end': 20}, {'event': 'failure', 'of': 'o1', 't': 30}], [('broken', 1), ('broken', 2), ('gap', 1)]),       # there is no second break, and nothing says whether the van is locked
+ ('at most two of nothing', PARCELS + 'RULES\nThe office must deliver [at most 1 order] during the first break.\nThe office must deliver [exactly 1 order] during the first break.\nLess than 50% of orders must be delivered during the first break.\nThere must be a delivery during the first break.\n', [O(1, 0), O(2, 1)], []),
+ ('... and of something', PARCELS + 'RULES\nThe office must deliver [at most 1 order] during the first break.\nThe office must deliver [exactly 1 order] during the first break.\nLess than 50% of orders must be delivered during the first break.\nThere must be a delivery during the first break.\n', [O(1, 0), O(2, 1), {'event': 'break', 't': 10, 'end': 20}, {'event': 'break', 't': 30, 'end': 40}, *[{'event': 'delivery', 'of': 'o%d' % i, 'by': 'the office', 't': 30 + i} for i in (1, 2)]], [('broken', 2)] * 2),
+ ('at most two of something without an average', PARCELS + 'RULES\nAt most 1 order must be heavier than the average weight of all parcels.\nAt least 3 orders must be heavier than the average weight of all parcels.\n', [O(1, 0, weight=2), O(2, 5, weight=3)], []),
+ ('units that differ only in capitals', ENGINE + 'engine has power in MW\nengine has draw in mW\n', None, 'differ only in capitals'), ('days next to ms', ENGINE + 'engine has age in days\nengine has lag in ms\n', None, []),
+ ('feet (foot), then feet', FEET % ('door has height in feet (foot)', 'wall has width in feet'), None, [('broken', None)]), ('feet, then feet (foot)', FEET % ('wall has width in feet', 'door has height in feet (foot)'), None, [('broken', None)]),
+ ('a line that ends too soon', CLUB + 'START\nthe baker has a height over\n', None, "'over' is not in the language"),
+ ('where an unless rule is broken', KNOCKS + 'The baker must not knock unless the attic is warmer than 5 °C.\n', None, [('broken', 0), ('broken', 1)]), ('... and where it is lifted', KNOCKS + 'The baker must not knock unless the attic is warmer than 2 °C.\n', None, []),
+ ('taller than every other one', KNOCKS + 'Every character must be taller than the baker.\nThe thief must be taller than every character.\n', None, []), ('... and not', KNOCKS + 'The baker must be taller than every character.\n', None, [('broken', None)]),
+ ('taller than every other one, asked', KNOCKS, None, {'Is the thief taller than every character?': 'yes', 'Is the baker taller than every character?': 'no', 'Who is taller than every character?': 'the thief'}),
+ ('a clause after must happen', PARCELS + 'RULES\nEvery delivery must happen within 5 s after the office delivers an order.\n', [], 'after each time, or after any of them'),
+ ('nothing comes after itself', PARCELS + 'RULES\nWhen the office delivers an order, the office must not deliver it within 5 s after the delivery.\nWhen the office delivers an order, the office must deliver it within 5 s after the delivery.\n', [O(1, 0), {'event': 'delivery', 'of': 'o1', 'by': 'the office', 't': 9}], [('broken', 1)]),
+ ('reports about an average of nothing', PARCELS + 'RULES\nThe average weight of all orders was less than 5 kg.\nThe average weight of all orders was not more than 5 kg.\n', [], [('broken', None)] * 2),
+ ('people without a height', CLUB.replace('door\n', 'door\nghost: person\n', 1) + 'NAMES\nBoo: ghost\nSTART\nthe baker has a height of 170 cm\nthe thief has a height of 210 cm\n', None, {'Who is not shorter than 200 cm?': 'the thief', 'Who is shorter than 200 cm?': 'the baker'}),
+ ('the first and the last', PARCELS + 'RULES\nThe first order must be delivered.\nThe last order must be delivered.\nEvery order must be lighter than the second order.\nWhen an order fails for the second time, the office must deliver the order within 1 h after the failure.\nNo order may fail for the second time.\nNo order may fail for the third time.\n', SIZED, [('broken', 2), ('broken', 6), ('broken', 6)]),
+ ('the first of two at once', PARCELS + 'RULES\nThe first order must fail.\nThe second order must fail.\nThe third order must fail.\n', [O(1, 5), O(2, 5)], [('broken', 0), ('broken', 1)] * 2),
+ ('which one was the last', PARCELS, SIZED, {'Which order failed for the second time?': 'o3', 'Which order failed for the third time?': 'none', 'Was the last order delivered?': 'no', 'Did a driver deliver the first order?': 'yes', 'Was the fourth order delivered?': 'no'}),
+ ('how long, in a story', STAY + 'QUESTIONS\nHow long was the baker in the attic?\n', None, {'How long was the baker in the attic?': 'from scene 1 until scene 2, from scene 5 until now', 'How long was the thief in the hall?': 'from the start until scene 4', 'How long was the thief awake?': 'all the time', 'How long was the baker awake?': 'never'}),
+ ('how long, in a log', SHOP + 'NAMES\nthe red lamp: lamp\n', [{'event': 'lighting', 't': DAY, 'end': DAY + 1000, 'by': 'ann', 'of': 'the red lamp'}, {'event': 'darkening', 't': DAY + 61000, 'end': DAY + 62000, 'by': 'ann', 'of': 'the red lamp'}, {'event': 'lighting', 't': DAY + 70000, 'end': DAY + 71000, 'by': 'ann', 'of': 'the red lamp'}, {'event': 'darkening', 't': DAY + 76000, 'end': DAY + 76500, 'by': 'ann', 'of': 'the red lamp'}], {'How long was the red lamp lit?': '66500 ms in total: 61 s, 5500 ms'}),
+ ('before someone does something', STAY + 'RULES\nBefore the thief enters the attic, the baker must enter the hall.\nBefore the baker enters the attic, the thief must enter the attic.\nThe thief must enter the attic within 1 scene after the baker enters the hall.\nThe thief must not enter any room within 2 scenes after the baker enters the hall.\n', None, [('broken', 0), ('broken', 1), ('broken', 2)]),
+ ('unless', STAY + 'RULES\nNo character may enter the attic unless the character is awake.\nThe thief must not enter the attic unless the baker is in the hall.\nThe baker must enter the attic unless the thief is a character.\nThe thief must always be in the hall unless the baker is in the attic.\n', None, [('broken', 0), ('broken', 3), ('broken', 2)]),
+ ('must and must not', STAY + 'RULES\nEvery character must enter the attic and must not enter the hall.\n', None, [('broken', 1)]),
+ ('what someone believes about each', CLUB + 'NAMES\nthe shed: door\nSTART\nthe baker believes that the gate is locked\nQUESTIONS\nDoes the baker believe that every door is locked now?\nDoes the baker believe that a door is locked now?\n', None, {'Does the baker believe that every door is locked now?': 'no', 'Does the baker believe that a door is locked now?': 'yes'}),
+ ('which room, and leaving one out', STAY + 'QUESTIONS\nWhich room is the baker in now?\nWhich character that is not the thief entered the attic?\n', None, {'Which room is the baker in now?': 'the attic', 'Which character that is not the thief entered the attic?': 'the baker'}),
  ('a verb with forms of its own', 'KINDS\ncharacter: person\nkey\nNAMES\nAna: character\nthe pin: key\nEVENTS\ncharacter finds key | noun find\ncharacter flees | noun flight\nSCENES\n1 Ana finds the pin\n2 Ana flees\nQUESTIONS\nWho found the pin?\nWho fled?\n', None, {'Who found the pin?': 'Ana', 'Who fled?': 'Ana'}),
 ]
 def check(file, log, want):
     try: d = Document(file, log=None if log is None else [r if isinstance(r, str) else json.dumps(r) for r in log])
     except (Problem, Refused) as e: return want if isinstance(want, str) and want in str(e) else str(e)
     if d.problems: why = ' '.join(p[2] for p in d.problems); return want if isinstance(want, str) and want in why else why
-    if isinstance(want, dict): return {q: a and d.answer_text(read(d.words, q, None, 'QUESTION')) for q, a in want.items()}
-    return [r[:2] for r in d.reports()]
+    def ask(q):
+        try: return d.answer_text(read(d.words, q, None, 'QUESTION'))
+        except Problem as e: return str(e).split('.')[0]
+    if isinstance(want, dict): return {q: a and ask(q) for q, a in want.items()}
+    try: return [r[:2] for r in d.reports()]
+    except Problem as e: return want if isinstance(want, str) and want in str(e) else str(e)
 if __name__ == '__main__':
     bad = 0
     for name, *case in CASES:

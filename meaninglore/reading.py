@@ -4,18 +4,19 @@
 2. Trees whose types don't fit are dropped. 3. Trees with the same formula are merged.
 One left: accepted. Several: refused, each shown with the fewest brackets that single it out."""
 import datetime, itertools, re
-from .words import Refused, UNITS, an, plural
+from .words import NUMBER, Refused, PREPOSITIONS, UNITS, an, exact, plural
 from .grammar import RULES as ALL, ONES
-from .meaning import TRUE, Meaning, Drop, Unclear, scope_problem
+from .meaning import settle, TRUE, Meaning, Drop, Unclear, scope_problem
 from .resolve import Resolver, canon, opens
 from .say import Say
 
 NUMBERS = dict(zip('one two three four five six seven eight nine ten eleven twelve'.split(), range(1, 13)))
+ORD = {**{w: i for i, w in enumerate('first second third fourth fifth sixth seventh eighth ninth tenth'.split(), 1)}, 'last': -1}
 INDEX = {}
 for _i, (_l, _r, _f) in enumerate(ALL): INDEX.setdefault(_l, []).append(_i)
-CLASSES = {'Noun.sg', 'Noun.pl', 'Name', 'Role', 'Prep', 'Sprep', 'Adj', 'Unit', 'Label', 'It', 'Its', 'Num', 'One', 'Many', 'Date', 'Of', 'By', 'Which', 'One.every', 'One.a', 'One.any', 'One.no', 'Vt.bare'} | {a + b for a in ('Vt.', 'Vi.', 'Vs.', 'Vb.', 'Occur.') for b in ('base', 's', 'past', 'pp')}
-CLOSED = ('Label', 'It', 'Its', 'Num', 'One', 'Many', 'Date', 'One.every', 'One.a', 'One.any', 'One.no')       # classes that word() knows without the word list
-KNOWN = {w for _, r, _ in ALL for w in r if w.islower()} | {'it', 'its'} | set(NUMBERS) | {w for ws in ONES.values() for w in ws}      # words that are in every document
+CLASSES = {'Noun.sg', 'Noun.pl', 'Name', 'Role', 'Prep', 'Sprep', 'Adj', 'Unit', 'Label', 'It', 'Its', 'Num', 'One', 'Many', 'Dec', 'Frac', 'Ord', 'Amt', 'AU', 'More', 'Date', 'Of', 'By', 'Which', 'One.every', 'One.a', 'One.any', 'One.no', 'Vt.bare'} | {a + b for a in ('Vt.', 'Vi.', 'Vs.', 'Vb.', 'Vm.', 'Last.', 'Occur.') for b in ('base', 's', 'past', 'pp')}
+CLOSED = ('Label', 'It', 'Its', 'Num', 'One', 'Many', 'Dec', 'Frac', 'Ord', 'Date', 'One.every', 'One.a', 'One.any', 'One.no')       # classes that word() knows without the word list
+KNOWN = {w for _, r, _ in ALL for w in r if w.islower()} | {'it', 'its'} | set(NUMBERS) | set(ORD) | {w for ws in ONES.values() for w in ws}      # words that are in every document
 BEGINS = {}             # word, class or symbol -> the symbols that can begin with it
 for _l, _r, _f in ALL: BEGINS.setdefault(_r[0], {_r[0]}).add(_l)
 for _x in BEGINS:
@@ -24,7 +25,7 @@ for _x in BEGINS:
 
 def split(text):
     """-> words, bracket spans"""
-    toks = re.findall(r"\[|\]|'s\b|\d{4}-\d\d-\d\d(?:T[\d:]+(?:Z|[+-]\d\d:\d\d)?)?|[^\s\[\],.?']+|[,.?]|'", ' '.join(text.replace('’', "'").split())); words = []; open_ = []; spans = []
+    toks = re.findall(r"\[|\]|'s\b|\d{4}-\d\d-\d\d(?:T[\d:]+(?:Z|[+-]\d\d:\d\d)?)?|(?<![^\s\[])-?\d+(?:\.\d+)?(?=%)|(?<![^\s\[])-?\d+\.\d+(?![\w%])|[^\s\[\],.?']+|[,.?]|'", ' '.join(text.replace('’', "'").split())); words = []; open_ = []; spans = []
     for t in toks:
         if t == '[': open_.append(len(words))
         elif t == ']':
@@ -38,7 +39,7 @@ def split(text):
 def join(words, spans=()):
     out = ''
     for i, w in enumerate(words):
-        out += ('' if not i or w in ',.?' or w == "'s" else ' ') + '[' * sum(a == i for a, _ in spans) + w + ']' * sum(b == i + 1 for _, b in spans)
+        out += ('' if not i or w in ',.?' or w == "'s" or w == '%' else ' ') + '[' * sum(a == i for a, _ in spans) + w + ']' * sum(b == i + 1 for _, b in spans)
     out = re.sub(r'( ?)(\]+)([,.?])', r'\2\3', out); return re.sub(r'^\[*[a-z]', lambda m: m[0].upper(), out)
 
 def date(t):
@@ -51,7 +52,7 @@ class Chart:
     def begin(self, i):
         """the symbols that can begin at word i, going by the first words alone. Most attempts fail here, before anything is parsed"""
         ends = range(i + 1, min(i + self.max, len(self.text)) + 1); keys = [tuple(self.low[i:j]) for j in ends]
-        found = [self.low[i], *[c for c, t in self.w.forms.items() if not t.keys().isdisjoint(keys)], *[c for c in CLOSED if any(self.word(c, i, j) for j in ends[:2])]]
+        found = [self.low[i], *[c for c, t in self.w.forms.items() if not t.keys().isdisjoint(keys)], *[c for c in CLOSED if self.word(c, i, i + 1)], *['One.no'] * (self.low[i:i + 2] == ['no', 'one'])]
         if self.low[i] == self.w.unit: found.append('D')
         return set().union(*[BEGINS.get(x, (x,)) for x in found])
     def word(self, cls, i, j):
@@ -62,6 +63,10 @@ class Chart:
         if cls in ('Num', 'One', 'Many'):
             n = NUMBERS.get(low, int(t) if t.isdigit() else None) if one else None
             return [n] if n is not None and (cls == 'Num' or (n == 1) == (cls == 'One')) else []
+        if cls == 'Ord': return [ORD.get(low) or int(t[:-2])] if one and (low in ORD or re.fullmatch('[1-9]\\d*(st|nd|rd|th)', low)) else []
+        if cls in ('Dec', 'Frac'):
+            n = (NUMBERS.get(low) if cls == 'Dec' else None) or (exact(t) if re.fullmatch(NUMBER, t) else None) if one else None
+            return [n] if n is not None and (cls == 'Dec' or n != int(n)) else []
         if cls == 'Date':
             if not one or not re.fullmatch(r'\d{4}-.*', t): return []
             try: return [] if self.w.unit else [date(t)]
@@ -115,11 +120,13 @@ class Many(Refused):
 
 HINTS = {'should': "'should' lets the reader ignore it. Say 'must'", 'shall': "say 'must'", 'can': "say 'must', or 'Only ... may ...'", 'could': "say 'must' or 'must not'", 'might': "say 'must' or 'must not'",
     'they': "'they' can mean one or many. Repeat 'the ...'", 'them': "'them' can mean one or many. Repeat 'the ...'", 'their': "'their' can mean one or many. Repeat 'the ...'", 'he': "repeat 'the ...'", 'she': "repeat 'the ...'", 'him': "repeat 'the ...'", 'her': "repeat 'the ...'",
-    'this': "say 'the ...'", 'these': "say 'the ...' or 'every ...'", 'all': "'all' can mean together or each. Say 'every ...'", 'both': "say 'every ...', or name the two", 'some': "say 'a ...' or 'at least 1 ...'", 'many': 'give a number', 'few': 'give a number', 'several': 'give a number', 'most': 'give a number',
-    'unless': "say what must happen, and describe the exceptions: 'every ... that is not ...'", 'except': "describe the exceptions: 'every ... that is not ...'", 'until': "say 'from ... until ...'", 'since': "say 'after ...' for time or 'when ...' for a cause", 'because': "a reason isn't part of a rule. Leave it out",
+    'this': "say 'the ...'", 'these': "say 'the ...' or 'every ...'", 'all': "'all' can mean together or each. Say 'every ...'", 'both': "say 'every ...', or name the two", 'some': "say 'a ...' or 'at least 1 ...'", 'many': 'give a number', 'few': 'give a number', '%': "say 'at least 90% of ... must ...', or 'at most 5% of ... may ...'", 'as': "compare the amounts themselves: 'the ... of ... must be the ... of ...'", 'half': "say 'at least 50% of ...'", 'several': 'give a number', 'most': "say 'more than 50% of ...', or give a number",
+    'unless': "put it at the end of one rule, with something that is so: '..., unless the door is locked'", 'first': "say 'for the first time', or put it in the rule: '... after the first failure'", 'last': "say 'for the last time', or 'after the last ... of ...'", 'average': "say 'the average ... of all ...', with an amount from the word list", 'total': "say 'the total ... of all ...', with an amount from the word list", 'except': "describe the exceptions: 'every ... that is not ...'", 'until': "say 'from ... until ...'", 'since': "say 'after ...' for time or 'when ...' for a cause", 'because': "a reason isn't part of a rule. Leave it out",
     'soon': 'give a time limit', 'immediately': 'give a time limit', 'usually': "a rule has no exceptions. Say 'every' or give a number", 'often': 'give a number', 'sometimes': "say 'at least 1 time'", 'why': "ask 'who', 'what', 'which', 'how many', 'when' or a yes-or-no question", 'where': "ask 'which ...'", 'each': "say 'every ...'", 'been': "say 'was', or 'must already be'"}
 def told(w): return HINTS[w] if HINTS[w].startswith(("'%s'" % w, 'a ')) else "'%s': %s" % (w, HINTS[w])
-def hint(words, text):
+def where(words):
+    p, k = next(((p, k) for p, sigs in words.states.items() if p in PREPOSITIONS for _, ks in sigs for k in ks), (None, None)); return "'where': ask 'Which %s is ... %s now?'" % (k, p) if p else told('where')
+def hint(words, text, far):          # far: how many words could be read
     """An unknown word, or a wording that is refused on purpose"""
     low = [t.lower() for t in text]; known = {w for f in words.forms.values() for k in f for w in k} | KNOWN | {words.unit}
     for i, w in enumerate(low):
@@ -127,10 +134,14 @@ def hint(words, text):
             if words.unit: return "a story counts in %ss, so it has no dates" % words.unit
             try: date(text[i])
             except ValueError: return "'%s' is not a date: write 2026-01-31, or 2026-01-31T14:00" % text[i]
-        if words.unit and (w,) not in words.forms['Unit'] and any(w in (u, plural(u)) for u in UNITS): return "this story counts in %ss, so give the time in %ss" % (words.unit, words.unit)
-        if w in known or w.isdigit() or re.fullmatch(r"[a-z]|[,.?]|'s|\d{4}-.*", w): continue
+        if words.unit and (w,) not in words.forms['Unit'] and (w,) not in words.forms.get('AU', {}) and any(w in (u, plural(u)) for u in UNITS): return "this story counts in %ss, so give the time in %ss" % (words.unit, words.unit)
+        if re.fullmatch(r'\d[\d.]*[a-z%]\S*', w): return "put a space after the number: '%s'" % re.sub(r'^([\d.]+)', r'\1 ', text[i])
+        if w in known or re.fullmatch(NUMBER, w) or re.fullmatch(r"[a-z]|[,.?]|'s|\d{4}-.*", w): continue
+        if w == 'where': return where(words)
+        if w in ('over', 'above', 'under', 'below') and re.fullmatch(NUMBER, ''.join(low[i + 1:i + 2])): return "'%s': say '%s than'" % (w, 'more' if w in ('over', 'above') else 'less')
         return HINTS.get(w) and told(w) or "'%s' is not in the language or the word list" % text[i]
     s = ' '.join(low)
+    if m := re.search(r'\b(\d+) , (\d{3})\b', s): return "write %s%s, without a comma" % m.groups()
     if re.search(r'\bmay not\b', s): return "'may not' can mean must not, or might not. Say 'must not'"
     if re.search(r'\bmay\b', s) and not re.search(r'\b(no|only)\b', s): return "'may' alone allows something and rules nothing out, so there is nothing to check. Say 'Only ... may ...' or 'No ... may ...'"
     m = re.search(r"^(?!when|if|while)[^,]*\b(not|never|no)\b (?!(?:\w+ )*?(?:that|which) )[^,]*?\b(a|an)\b (?!start|end)", s)
@@ -143,22 +154,23 @@ def hint(words, text):
     m = re.search(r'(?<!least )(?<!most )(?<!exactly )(?<!than )\b(\d+|%s) (\w+)' % '|'.join(NUMBERS), s)
     if m and (m[2] == 'times' or tuple([m[2]]) in pl): return "'%s %s' can mean exactly or at least. Say which" % (m[1], m[2])
     for i, w in enumerate(low):
-        if w in HINTS and (low[i - 1], w) not in (('at', 'most'), ('how', 'many')): return told(w)
+        if w in HINTS and i >= far: return told(w)
     if re.search(r'\b(happen|happens|happened|arrive|arrives|arrived|come|comes|came) [.?]$', s): return "say when, such as '%s after ...'" % low[-2]
     if re.search(r'^(if|when|while)\b[^,]*\.$', s): return "put a comma after the '%s ...' part" % low[0]
 def explain(words, text, start):
     """Why nothing could be read: a hint, or how far it got"""
     for i, t in enumerate(text):        # would 'any' for 'a', or the other way round, be a sentence?
-        for x in ({'a': ('any',), 'an': ('any',), 'any': ('a', 'every'), 'some': ('a', 'any')}.get(t.lower(), ())):
+        for x in ({'a': ('any',), 'an': ('any',), 'any': ('a', 'every'), 'some': ('a', 'any'), 'less': ('fewer',), 'fewer': ('less',)}.get(t.lower(), ())):
             new = [*text[:i], x, *text[i + 1:]]
             if Chart(words, new).trees(start):
                 noun = text[i + 1]
                 if t.lower() == 'some': return told('some')
+                if x == 'fewer': return "for things that are counted, say 'fewer than'"
+                if x == 'less': return "for an amount, say 'less than'"
                 if x == 'any': return "after 'not', 'no' or 'never', say 'any %s', not '%s %s': 'not ... a ...' can mean none, or not one of them" % (noun, t.lower(), noun)
                 if t.lower() == 'any': return "'any %s' goes with 'not', 'no', 'only' or a description. Here say 'every %s' or '%s'" % (noun, noun, an(noun))
-    h = hint(words, text)
+    c = Chart(words, text); far = next((j for j in range(len(text), 0, -1) if any(c.sym(sy, 0, j) for sy in INDEX)), 0); h = hint(words, text, far)
     if h: return h
-    c = Chart(words, text); far = next((j for j in range(len(text), 0, -1) if any(c.sym(sy, 0, j) for sy in INDEX)), 0)
     return "it isn't a sentence this language knows. It could be followed up to '%s'" % join(text[:far]) if far > 1 else "it isn't a sentence this language knows"
 
 def readings(words, text, start=None):
@@ -179,7 +191,7 @@ def readings(words, text, start=None):
                 f = m.sentence(tree) if start == 'CLAIM' else m.question(tree)
                 if start != 'CLAIM': ask = f[:2]; f = f[2]
                 if ask and ask[1]: f = ('q', 'ex', ask[1], m.vars[ask[1]].noun, TRUE, f)      # the thing asked for can be referred to
-                good, no = Resolver(words, m, sorted(named(words, tree))).results(f); drops += [e for e in no if e.from_words]
+                good, no = Resolver(words, m, sorted(named(words, tree))).results(f); good = [(settle(m, g), its) for g, its in good]; drops += [e for e in no if e.from_words]
                 if p: raise Unclear(p)
                 seen[key] = [(g, its, ask, repr((ask and ask[0], canon(g)))) for g, its in good]
         except Drop as e: drops.append(e); continue
