@@ -17,6 +17,8 @@ defaults:
 env:
   GIT_DEFAULT_HASH: sha256        # what this repository uses. Without it, actions/checkout can't fetch the commit
   SEED: ${{ inputs.seed || github.run_number }}
+  PROCS: 4
+  PYTHONHASHSEED: 0
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -53,7 +55,7 @@ jobs:
       - name: python3 ${{ matrix.run }}
         run: |
           seed="$SEED${{ matrix.part }}"
-          { echo "### python3 ${{ matrix.run }} $seed"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "### PROCS=$PROCS PYTHONHASHSEED=$PYTHONHASHSEED python3 ${{ matrix.run }} $seed"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           python3 ${{ matrix.run }} "$seed" | tee out.txt || bad=1
           { head -c 60000 out.txt; echo; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit ${bad:-0}

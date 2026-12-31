@@ -120,7 +120,7 @@ for t in TENSE:
         rule(TP, 'between POINT.%s and POINT.%s' % (P, P), lambda x, y: ('between', x, y))
         rule(TP, 'from POINT.%s until POINT.%s' % (P, P), lambda x, y: ('throughout', ('from', x, y)))
         rule(TP, 'throughout PERIOD.' + P, lambda x: ('throughout', x)); rule(TP, 'at PLACE ' + NP, lambda e, n: ('at', ('edge', e, n)))
-        for w in {'pos': ('some',), 'neg': ('any',), 'mix': ('some', 'any')}[p]: rule(TP, 'at %s moment during PERIOD.%s' % (w, P), lambda x: ('some', x))
+        for w in {'pos': ('some',), 'neg': ('any',), 'mix': ('some', 'any')}[p]: rule(TP, 'at %s moment during PERIOD.%s' % (w, P), lambda x, w=w: ('some', x, w))
         rule(TP, 'now', lambda: ('now',))
         if t == 'now' and p != 'mix':       # "before the thief enters the vault": each time that happens
             C = 'CLT.' + p; rule(TP, C); point = lambda n, v, q={'pos': 'every', 'neg': 'any'}[p]: ('pt', ('clause', q, n, v))

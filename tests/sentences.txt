@@ -2218,17 +2218,17 @@ Ana must know every opening after the first story night at the end of every stor
     REFUSED it isn't clear whether there is one story night for all, or one for every story night. Say 'For every story night X, ...', or for one: 'that happens ...'
 ## HOUSE
 There must be every guard that is always awake.
-    REFUSED 'there must be every ...' says nothing about them. Say what every one must do or be, or how many there must be
+    REFUSED 'there must be every ...' doesn't say what about them. Say what every one must do or be, or how many there must be
 There must be a dog and a guard and every door.
-    REFUSED 'there must be every ...' says nothing about them. Say what every one must do or be, or how many there must be
+    REFUSED 'there must be every ...' doesn't say what about them. Say what every one must do or be, or how many there must be
 There must be a dog and a guard and Ana.
     REFUSED 'there must be' goes with 'a ...' or a number, not with a name
 There must be a dog and a guard and a door.
     = (there is a dog), and (there is a guard), and there is a door
 There must be every guard and a door.
-    REFUSED 'there must be every ...' says nothing about them. Say what every one must do or be, or how many there must be
+    REFUSED 'there must be every ...' doesn't say what about them. Say what every one must do or be, or how many there must be
 At the end of every story night, there must be every guard.
-    REFUSED 'there must be every ...' says nothing about them. Say what every one must do or be, or how many there must be
+    REFUSED 'there must be every ...' doesn't say what about them. Say what every one must do or be, or how many there must be
 Every locking must happen outside a siren call.
     REFUSED say 'outside every ...'
 For every door, nobody must always know who opened the door and locked it.
@@ -2487,7 +2487,7 @@ At any moment, no door may be locked.
 At any moment, Ana must not be awake.
     = at every moment: Ana is not awake at that moment
 At a moment, Ana must be awake.
-    REFUSED 'a moment' can mean one of them or every one. Say 'every moment', or name an event
+    REFUSED 'at a moment' can mean at one of them or all the time. For all the time, say 'at every moment'
 While Ana is not awake, no door may be locked.
     = at every moment when Ana is not awake at that moment: there is no door where the door is locked at that moment
 While Ana does not know the letter, Ana must not open any door.
@@ -2546,3 +2546,36 @@ Ana knew a clue, and the thief entered the vault, and the baker opened a door.
     REFUSED say when: 'always', 'throughout ...' or 'at the end of ...'
 Ana entered the vault and the thief entered the kitchen.
     = (there is an entry of the vault by Ana), and there is an entry (entry 2) of the kitchen by the thief
+## HOUSE
+At any moment during every story night, no door may be locked.
+    REFUSED in front, 'at any moment during ...' can mean all the time or at some moment. Say 'Throughout ...' or 'At some moment during ...'
+At any moment during the first story night, Ana must be awake.
+    REFUSED in front, 'at any moment during ...' can mean all the time or at some moment. Say 'Throughout ...' or 'At some moment during ...'
+At some moment during every story night, no door may be locked.
+    = for every story night: at some moment when it is in the story night: there is no door where the door is locked at that moment
+Was Ana awake at any moment during the first story night?
+    = yes: there is a story night where (there is no story night 2 where the start of the story night 2 is before the start of the story night), and at some moment when it is in the story night: Ana is awake at that moment
+At a moment during every story night, Ana must be awake.
+    REFUSED 'at a moment' can mean at one of them or all the time. Say 'at some moment during ...' or 'throughout ...'
+During every story night, there must be every opening.
+    REFUSED 'there must be every ...' doesn't say what about them. Say what every one must do or be, or how many there must be
+Throughout any story night, Ana must be awake.
+    REFUSED a time phrase with 'any ...' in front can mean one of them or every one. Say 'For every ..., ...'
+At the end of any story night, no door may be locked.
+    REFUSED a time phrase with 'any ...' in front can mean one of them or every one. Say 'For every ..., ...'
+Within 5 s after any opening, Ana must lock a door.
+    REFUSED a time phrase with 'any ...' in front can mean one of them or every one. Say 'For every ..., ...'
+Before any opening, Ana must lock a door.
+    REFUSED a time phrase with 'any ...' in front can mean one of them or every one. Say 'For every ..., ...'
+In the 5 s after any opening, Ana must lock a door.
+    REFUSED a time phrase with 'any ...' in front can mean one of them or every one. Say 'For every ..., ...'
+From any opening until the end of a siren call, Ana must be awake.
+    REFUSED a time phrase with 'any ...' in front can mean one of them or every one. Say 'For every ..., ...'
+Outside any siren call, no door may be opened.
+    = there is no door where there is an opening of the door where there is no siren call where the opening is during the siren call
+At any moment, there must be a guard that is awake.
+    = at every moment: there is a guard where the guard is awake at that moment
+For every opening, Ana must lock a door before the opening.
+    = for every opening: there is a door where there is a locking of the door by Ana before the opening
+For every story night, no door may be locked at the end of the story night.
+    = for every story night: there is no door where the door is locked at the end of the story night

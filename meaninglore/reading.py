@@ -182,7 +182,7 @@ def explain(words, text, start):
                 if t.lower() == 'some': return told('some')
                 if x == 'fewer': return "for things that are counted, say 'fewer than'"
                 if x == 'less': return "for an amount, say 'less than'"
-                if x == 'any' and noun == 'moment' and not {'not', 'no', 'never', 'nobody'} & {y.lower() for y in text[:i]}: return "'a moment' can mean one of them or every one. Say 'every moment', or name an event"
+                if x == 'any' and noun == 'moment' and not {'not', 'no', 'never', 'nobody'} & {y.lower() for y in text[:i]}: return "'at a moment' can mean at one of them or all the time. " + ("Say 'at some moment during ...' or 'throughout ...'" if 'during' in text[i + 1:i + 3] else "For all the time, say 'at every moment'")
                 if x == 'any': return "after 'not', 'no' or 'never', say 'any %s', not '%s %s': 'not ... a ...' can mean none, or not one of them" % (noun, t.lower(), noun)
                 if t.lower() == 'any': return "'any %s' goes with 'not', 'no', 'only' or a description. Here say 'every %s' or '%s'" % (noun, noun, an(noun))
     c = Chart(words, text); far = next((j for j in range(len(text), 0, -1) if any(c.sym(sy, 0, j) for sy in INDEX)), 0); h = hint(words, text, far)

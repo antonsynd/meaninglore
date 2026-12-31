@@ -547,7 +547,7 @@ class Meaning:
             n = s[1]
             if n[0] == 'np' and n[1][0] in ('nth', 'share'): raise Drop("'there must be' goes with 'a ...' or a number")
             if any(x[0] == 'name' for x in parts(n)): raise Drop("'there must be' goes with 'a ...' or a number, not with a name")
-            if any(x[0] == 'np' and x[1] == 'every' for x in parts(n)): raise Unclear("'there must be every ...' says nothing about them. Say what every one must do or be, or how many there must be")
+            if any(x[0] == 'np' and x[1] == 'every' for x in parts(n)): raise Unclear("'there must be every ...' doesn't say what about them. Say what every one must do or be, or how many there must be")
             event = n[0] == 'np' and self.w.is_a(n[2][1], 'event')
             if c.need and event and not in_time_for(c.need, [*c.front, *described(n[2][2])]): raise Unclear("say %s, for example '%s within 10 s after ...'" % (c.need, an(n[2][1])))
             return self.thing(s[1], lambda x: AND(*[self.time(p, x, c) for p in c.front], *[w(x) for w in c.whiles]), c.but(deep=not event))
@@ -577,6 +577,7 @@ class Meaning:
             if s[0] == 'front' and s[1][0] in ('when', 'edge'): raise Unclear("it isn't clear whether the time is about the 'When' or about the rule. Put it in the clause it belongs to: 'When ... during ..., ...', or '..., ... must ... during ...'")
             if p[0] == 'window' and p[1] == 0 and any(m[0] == 'didnot' or forbids(m) for m in self.main(s)):
                 raise Unclear("'within ...' in front of 'must not' can sound like a deadline for stopping. Say 'during the ... after ...'")
+            if not (p[0] == 'during' and p[1][0] == 'period') and any(q == 'any' for q, _ in in_time(p)): raise Unclear("a time phrase with 'any ...' in front can mean one of them or every one. Say 'For every ..., ...'")
             n, fill = hoist(p, True)
             if n and n[0] == 'np' and n[1][0] == 'nth' and p[0] == 'before' and any(map(forbids, self.main(s))): self.until()
             if n and n[0] == 'clause':
@@ -589,6 +590,7 @@ class Meaning:
             if p[0] == 'during' and p[1][0] == 'period' and p[1][1][0] == 'np':
                 n = p[1][1]
                 raise Unclear("'During %s ...' in front can mean one or any. Say 'During every ...' or 'There is a ... during which ...'" % (n[1] if isinstance(n[1], str) else 'exactly 1' if n[1] == ('=', 1) else '(a number of)'))
+            if p[0] == 'some' and p[2] == 'any': raise Unclear("in front, 'at any moment during ...' can mean all the time or at some moment. Say 'Throughout ...' or 'At some moment during ...'")
             if p[0] in ('throughout', 'some'):      # it comes first, so "at least 1 guard" is chosen anew at every moment
                 v = self.var('moment', hidden=True); return self.period(p[1], lambda per: self.q('all' if p[0] == 'throughout' else 'ex', v, ('inside', ('v', v), per), self.used(('v', v), rest, c)), c)
             if any(q == 'a' for q, _ in in_time(p)): raise Unclear("a time phrase with 'a ...' in front can mean one of them or every one. Say 'When ..., ...' or 'For every ..., ...', or put it last")

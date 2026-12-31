@@ -18,7 +18,7 @@ from meaninglore.model import Event, History
 from meaninglore.reading import Chart, cover, join, split
 from meaninglore.resolve import canon
 from test_fuzz import Typed, history
-from test_paths import WORDS, RULES, CHOICES, make, fit, fails, told, labels_of
+from test_paths import WORDS, RULES, CHOICES, make, fit, fails, told, labels_of, covers
 from words import LOGS, HOUSE, CPUS, show
 try: import z3
 except ImportError: z3 = None
@@ -119,7 +119,8 @@ def choosing(rng, expect):
     if z3 and d.choices:
         cs = [[*re.split(', | or ', c)] for c in CHOICES]; [rng.shuffle(c) for c in cs]; rng.shuffle(cs); names = {x: 'the ' + n for x, n in zip(sum(cs, []), rng.sample('moon star comet planet sun cloud'.split(), 5))}         # what the options are called instead
         new = lambda x: re.sub('|'.join(names), lambda m: names[m[0]], x); e = Document(told([*map(new, lines)], start, [], [new(' or '.join(filter(None, (', '.join(c[:-1]), c[-1])))) for c in cs])); e.rules = d.rules
-        any_ = lambda d, ps: ({d.key(r) for what, rs in ps if what is not None for r in rs}, any(what is None for what, _ in ps)); a, b = any_(d, d.paths()), any_(e, e.paths()); a[1] or b[1] or expect('other options', a[0] == b[0], text, names, a[0] ^ b[0])
+        def where(d, ps, old=lambda x: x): return {(d.key(r), frozenset(map(old, w))) for what, rs in ps if what is not None for w in covers(d, what)[1] for r in rs}          # what fails with what picked
+        ps, qs = d.paths(), e.paths(); back = {y: x for x, y in names.items()}; a, b = where(d, ps), where(e, qs, back.get); any(what is None for what, _ in ps + qs) or expect('other options', a == b, text, names, a ^ b)
 def work(args):
     seed, seconds = args; rng = random.Random(seed); n = collections.Counter(); bad = []; seen = collections.defaultdict(set); docs = {t: Document(t) for t in (LOGS, HOUSE)}; other = {t: Words(renamed(t)) for t in docs}
     groups = [(kind, t, tuple(ss), [read(docs[t].words, s).formula for s in ss]) for kind, gs in (('same', SAME), ('follows', FOLLOWS)) for t, *ss in spell_out(gs)]

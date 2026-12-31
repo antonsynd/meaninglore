@@ -343,6 +343,7 @@ Such an amount needs a time, like a state:
 - A state needs a time, and "during" isn't enough: it could be all the time or some of it. Say "throughout" or "at some moment during".
 - An action that must follow a "When" needs a last moment: "within", "before" or "during". Only "after" isn't enough.
 - "every" in a time phrase in front comes first: "At the end of every story night, there must be a guard in the vault" allows a different guard each night.
+- "any" in a time phrase in front can sound like one or every one, so it is refused. Start with "For every story night, ...".
 - "within 10 s after the failure, exactly once in that period" counts only what falls inside the limit. "exactly once in total, within 10 s after the failure" allows nothing outside it either.
 - "Ana must enter the kitchen before the thief enters the vault" is about each time the thief does. When the thief never does, it asks for nothing. With "after" it needs a limit, or "for the first time".
 - A sentence with "for the second time" counts for whom and what it names: "When a request fails for the second time, ..." is about the second failure of that request. Of two at the same moment, each counts as the first. A rule about the third one is kept when there are only two.

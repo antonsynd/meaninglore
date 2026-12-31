@@ -96,11 +96,12 @@ class World:
         for e in self.events:
             s = e['side']; k = e['kinds'][0]; e['p'] = self.new(s, z3.Bool, e['id']); e['t'] = e['end'] = self.new(s, z3.Int, e['id'] + ' t'); self.wf[s].append(e['t'] >= 0)
             if w.is_a(k, 'lasting event'): e['end'] = self.new(s, z3.Int, e['id'] + ' end'); self.wf[s].append(e['end'] > e['t'])
+        self.needy = []         # (event of theirs, what has to be so for it to happen, and can be up to us)
         for e in self.events:
             s = e['side']; e['roles'] = {}
             for r, os in e['cand'].items():
                 v = self.new(s, z3.Int, e['id'] + ' ' + r); e['roles'][r] = (os, v); self.wf[s].append(And(v >= 0, v < max(len(os), 1)))
-                self.wf[s].append(Implies(e['p'], Or([And(v == j, o['p'], *([o['t'] <= e['t']] if 't' in o else [])) for j, o in enumerate(os)])))
+                z = Implies(e['p'], Or([And(v == j, o['p'], *([o['t'] <= e['t']] if 't' in o else [])) for j, o in enumerate(os)])); (self.needy.append((e, z)) if s == 'they' and any(o.get('side') == 'we' for o in os) else None); self.wf[s].append(z)
         self.amounts = {}
         for a in [w.amounts[a] for a in w.amounts if a in sizes]:
             for o in self.things + self.events:
@@ -117,7 +118,7 @@ class World:
         for (a, x), es in self.moves.items():       # setting an amount and changing it don't fall on the same moment, and it doesn't get below 0
             for (e, how, g, _), (o, _, h, _) in itertools.product(es, es):
                 if how == 'sets' and e is not o: self.wf['we' if 'we' in (e['side'], o['side']) else 'they'].append(Implies(And(g, h), e['end'] != o['end']))
-        needs = [(e, z) for e in self.events for _, z in self.needs(e)]; self.needy = [(e, z) for e, z in needs if e['side'] == 'they']
+        needs = [(e, z) for e in self.events for _, z in self.needs(e)]; self.needy += [(e, z) for e, z in needs if e['side'] == 'they']
         for e, z in needs: self.wf[e['side']].append(z)
     def needs(self, e):         # [(a fact that e needs, or an amount that it may not take below 0; is that all right?)]
         return [(fact, Implies(e['p'], z)) for what, f in self.effects.get(e['kinds'][0], ()) if what == 'needs' for fact, z in self.facts(f, e, (e['t'], 0))] + [(x, Implies(g, self.enough(*x, e))) for x in self.moves for o, g in self.lowered(*x) if o is e]
@@ -125,7 +126,12 @@ class World:
         idle = [(e['p'], z3.BoolVal(False)) for e in self.events if e['side'] == 'we' and e['kinds'][0] not in kinds]; return [z3.substitute(z, idle) for _, z in self.needy] if idle else []
     def waited(self, good):     # good: we keep the rules. Is that so without counting on something of theirs that we made impossible? They can wait until we have done what it takes
         them = [e for e in self.events if e['side'] == 'they']; gone = [(e['p'], z3.BoolVal(False)) for e in them]
-        return Or(And(good, *[z for _, z in self.needy]), And(z3.substitute(good, gone), *[Implies(e['p'], And(Or(Not(z) for x, z in self.needy if x is e), *[Implies(o['p'], o['end'] < e['t']) for o in self.events if o['side'] == 'we'])) for e in them]))
+        def off(e):             # it can't happen, and neither can the same with another event of ours in its place: they see which one we make
+            no = Or(Not(z) for x, z in self.needy if x is e); out = [no]
+            for os, v in e['roles'].values():
+                us = [j for j, o in enumerate(os) if o.get('side') == 'we']; out += [Implies(Or(v == j for j in us), z3.substitute(no, (v, z3.IntVal(i)))) for i in us]
+            return And(out)
+        return Or(And(good, *[z for _, z in self.needy]), And(z3.substitute(good, gone), *[Implies(e['p'], And(off(e), *[Implies(o['p'], o['end'] < e['t']) for o in self.events if o['side'] == 'we'])) for e in them]))
     def facts(self, f, e, m):   # what an event needs, or what a scene says: [(the fact, does it hold at m?)]
         past = lambda y: self.past(y['end'], m) if f[4] and f[3][0] == 'every' and 'end' in y and f[1].split()[0] in KNOWING else True         # "knows every opening": every one so far
         return [((f[1], self.key(x), self.key(y)), Implies(And(gx, gy, y is None or past(y)), h if f[4] else Not(h))) for x, gx in self.choices(f[2], e) for y, gy in self.choices(f[3], e) for h in [self.fixed(f[1], x, y) if f[0] else self.holds(f[1], x, y, m)]]
@@ -360,7 +366,8 @@ def wanted(world, fs, most=24):
     said = set(); toward = lambda how, n, d: (d, how) in ((1, 'raises'), (-1, 'lowers')) or how == 'sets' or isinstance(n, tuple) and w.amounts[n[0]].negative         # said: those of them that a rule is about
     def asked():
         ks = {k for k, n in got.items() if n} | {k for k in ours_ for how, a, _, n in world.doc.changes.get(k, ()) for b, d in said if a == b and toward(how, n, d)}
-        while more := {x for k in ks for what, g in world.effects.get(k, ()) if what == 'needs' for x in changes(g[1])} - ks: ks |= more
+        takes = lambda k: {a for how, a, _, n in world.doc.changes.get(k, ()) if not w.amounts[a].negative and toward(how, n, -1)}         # what it can take from, so there has to be enough
+        while more := ({x for k in ks for what, g in world.effects.get(k, ()) if what == 'needs' for x in changes(g[1])} | {x for k in ks for a in takes(k) for x in ours_ for how, b, _, n in world.doc.changes.get(x, ()) if a == b and toward(how, n, 1)}) - ks: ks |= more
         return ks
     while True:
         new = dict.fromkeys(ours_, 0)
@@ -406,8 +413,8 @@ def trap(doc, rules, controls, size=1, limit=60):
     -> ('clash', history, the rules that clash) or ('none', 'unknown' or 'stuck', None, None). Stuck: the rules about the others can't all be kept, so there is nothing to look at"""
     for c in controls:
         if c not in doc.words.names and c not in doc.words.kinds: raise Problem("'%s' is not a name or a kind in the word list" % c)
-    w = World(doc, rules, size, controls); we = {e['p'].get_id() for e in w.events if e['side'] == 'we'}
-    w.points = [(p, t) for p, t in w.points if p.get_id() not in we]; mine = [i for i, f in enumerate(rules) if ours(w, w.true(f))]; given = [i for i in range(len(rules)) if i not in mine]         # our events don't make a rule ours just because they divide the time into moments
+    w = World(doc, rules, size, controls, ours=2); we = {e['p'].get_id() for e in w.events if e['side'] == 'we'}
+    w.points = [(p, t) for p, t in w.points if p.get_id() not in we]; mine = [i for i, f in enumerate(rules) if ours(w, w.true(f))]; given = [i for i in range(len(rules)) if i not in mine]         # our events don't make a rule ours just because they divide the time into moments. Some rules only matter to us once we do a thing twice
     def go(core, why=True):     # core: which of our rules. When a clash is found, see whether it goes away with more room for our own events
         room = 0; fs = [rules[i] for i in core + given]
         while True:

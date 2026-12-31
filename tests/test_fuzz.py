@@ -242,9 +242,9 @@ def work(args):
                 x = solve.World(d, [f], 1); z = solve.solver(3); z.set('random_seed', rng.randrange(1000)); z.add(x.wf['they'] + x.wf['we']); said = x.true(f)
                 for _ in range(3):          # any history of the solver's, whatever it says about the sentence
                     z.push(); z.add([v if v.sort() == z3.BoolSort() else v > rng.choice([0, 0, 100]) for v in rng.sample(x.vars['they'], min(3, len(x.vars['they'])))])
-                    ts = [t for _, t in x.points]; len(ts) > 1 and z.add([a == b for a, b in [rng.sample(ts, 2)] if rng.random() < .5])         # two times that fall together
+                    tie = [solve.And(p, q, a == b) for (p, a), (q, b) in [rng.sample(x.points, 2)] if rng.random() < .5] if len(x.points) > 1 else []; z.add(tie)         # two things that fall together
                     if str(z.check()) != 'sat': z.pop(); n['solver histories refused'] += 1; continue
-                    m = z.model(); n['solver histories'] += 1; h = x.history(m)
+                    m = z.model(); n['solver histories'] += 1; n['of them with two things at once'] += bool(tie); h = x.history(m)
                     if z3.is_true(m.eval(said, model_completion=True)) != h.true(f): bad.append((s, 'the solver misjudges a history', *solve.tell(d, h)))
                 for want in (True, False):
                     g = f if want else ('not', f); x = solve.World(d, [f], 1); z = solve.solver(3); z.add(x.wf['they'] + x.wf['we'] + [x.true(g)]); a = str(z.check()); n['solver ' + a] += 1

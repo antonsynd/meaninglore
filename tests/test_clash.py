@@ -88,8 +88,8 @@ class Judge:
         for mine in itertools.chain(rows, *(itertools.combinations_with_replacement(moves, n) for n in range(most + 1))):
             evs = [*theirs, *mine]
             if self.s.possible(evs, locked, purse, 'Ana'): yield mine, self.kept(evs, locked, purse)
-    def way_out(self, evs, l, p, most, late):          # most, late: how many events it tries, and how many when they all come late
-        return next((mine for mine, ks in itertools.chain(self.answers(evs, l, p, most), self.answers(evs, l, p, late, late=True)) if all(ks)), None)
+    def way_out(self, evs, l, p, most, late, which=None):          # most, late: how many events it tries, and how many when they all come late. which: only these rules
+        return next((mine for mine, ks in itertools.chain(self.answers(evs, l, p, most), self.answers(evs, l, p, late, late=True)) if all(k for i, k in enumerate(ks) if which is None or i in which)), None)
     def cornered(self, b, l, p):        # the thief wants to do b at 3, which takes something that only Ana can do first. Do the rules leave her no way out?
         s = self.s; theirs = [(3, b, 'the thief')]; moves = [(t, a, 'Ana') for t in (0, 1, 2, 3, 4, 5) for a in s.can('Ana')]
         if s.possible(theirs, l, p) or not all(k or her for k, (_, her) in zip(self.kept(theirs, l, p), s.rules)): return False
@@ -125,7 +125,8 @@ def trial(rng, n, end):
         evs = [(e.start[0], next(a for a in ACTS if ACTS[a][1] == e.kind), e.roles[j.d.words.verb_of[e.kind].subject]) for e in h.events]; j.more = {x: k for x, k in h.things.items() if x not in j.d.words.names}; l = h.holds(('locked', DOOR, None), 0); p = {x: h.amounts.get(('purse', x), 0) for x in (*s.purse, *(x for x, k in j.more.items() if k != ('door',)))}
         if not s.possible(evs, l, p): return fail("the thief can't do this", evs, l, p)
         if not theirs_kept(evs, l, p): return fail('this breaks a rule that is only about the thief', evs, l, p)
-        if (out := j.way_out(evs, l, p, 3, 0)) is not None: return fail('Ana can keep the rules', evs, l, p, 'the way out: %s' % (out,))
+        if not core or not {*core} <= {i for i, (_, mine) in enumerate(s.rules) if mine}: return fail('it blames rules %s, and not all of those are up to Ana' % core, evs, l, p)
+        if (out := j.way_out(evs, l, p, 3, 0, core)) is not None: return fail('Ana can keep the rules that it blames, %s' % core, evs, l, p, 'the way out: %s' % (out,))
         return
     if said == 'none':
         for l, p in j.starts():
@@ -153,4 +154,4 @@ if __name__ == '__main__':
     with multiprocessing.get_context('fork').Pool(CPUS) as pool: out = pool.map(work, [(seed * 100 + i, secs) for i in range(CPUS)], 1)
     n = sum((x[0] for x in out), collections.Counter()); bad = [b for x in out for b in x[1]]
     print(', '.join('%s: %d' % x for x in n.items())); print(len(bad), 'wrong'); show(bad, lambda b: b[1])
-    much = n['stories'] > 200 and n['unknown'] > MANY * n['stories']; print('too many of them are unknown') if much else None; sys.exit(bool(bad or much))
+    much = n['unknown'] > (MANY if n['stories'] > 200 else .8) * n['stories']; print('too many of them are unknown') if much else None; sys.exit(bool(bad or much))

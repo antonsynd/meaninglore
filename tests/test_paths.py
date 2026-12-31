@@ -70,6 +70,8 @@ def fails(d):          # what fails on the path that d.history is. A rule about 
 def choices(lines, cs=CHOICES): cs = [c for c in cs if any('(if %s)' % x in l for x in re.split(', | or ', c) for l in lines)]; return 'CHOICES\n' + '\n'.join(cs) + '\n' if cs else ''
 def told(lines, start, rules, cs=CHOICES): return WORDS + 'START\n' + ''.join(x + '\n' for x in start) + choices(lines, cs) + 'SCENES\n' + '\n'.join(lines) + '\nRULES\n' + '\n'.join(rules) + '\n'
 def labels_of(d): return [m for m in dict.fromkeys(m for i in sorted(d.marks) for m in sorted(d.marks[i], key=str)) if m[0] != 'if']
+def covers(d, what):            # what: where a report holds, as in d.paths(). -> (what has to be skipped, what can be picked)
+    sides = [{*m[1:]} for m in what if m[0] == 'if']; return {m for m in what if m[0] != 'if'}, [w for w in itertools.product(*d.choices) if all(s & {*w} for s in sides)]
 def fit(lines):                 # without the lines about an opening that have none before them, or several
     while True:
         try: Document(WORDS + choices(lines) + 'SCENES\n' + '\n'.join(lines) + '\n'); return lines
@@ -86,7 +88,7 @@ def work(args):
             except (Refused, Problem, LookupError): n['random sentences refused'] += 1
         built = lambda: told(lines, start, rules)
         try:
-            d = Document(built()); wrong = {w for w in fails(d) if rng.random() < .9 or w[0] is None and d.missing}         # most of what fails with every scene in goes, or there is little left for skipping to break
+            d = Document(built()); wrong = {w for w in sorted(fails(d), key=repr) if rng.random() < .9 or w[0] is None and d.missing}         # most of what fails with every scene in goes, or there is little left for skipping to break
             lines = fit([x for i, x in enumerate(lines) if not {(i, 'need'), (i, 'claim')} & wrong]); rules = [x for i, x in enumerate(rules, 1) if (None, i) not in wrong]
             d = Document(built()); h = d.history; now = sorted(f for f in h.spans if h.holds(f, h.now()) and f[2]); last = max([d.scenes[-1][1]] if d.scenes else [1])      # some of what is so at the end, said there: skipping may undo it
             called = lambda x: 'the opening of %s by %s' % (h.by_id[x].roles['of'], h.by_id[x].roles['by']) if x in h.by_id else x
@@ -107,11 +109,11 @@ def work(args):
         d.history = usual; got = {}; whats = {}
         for what, rs in d.paths():
             if what is None: n['given up'] += len(rs); [broken.pop(x, None) for x in rs]; missing |= {*rs}; continue
-            skip = {m for m in what if m[0] != 'if'}; sides = [{*m[1:]} for m in what if m[0] == 'if']; ways = [w for w in itertools.product(*d.choices) if all(s & {*w} for s in sides)]
-            for r in rs: whats.setdefault(r, []).append(what); got.setdefault(d.key(r), set()).update((w, tuple(l for l in labels if l in skip)) for w in ways)
+            skip, ways = covers(d, what)
+            for r in rs: whats.setdefault(r, []).append((skip, {*ways})); got.setdefault(d.key(r), set()).update((w, tuple(l for l in labels if l in skip)) for w in ways)
         n['things that fail on some path'] += len(broken); fewest = lambda ps: {w: min(len(s) for v, s in ps if v == w) for w, _ in ps}
         for x, ws in whats.items():
-            if any(i != j and {*a} <= {*b} for i, a in enumerate(ws) for j, b in enumerate(ws)): bad.append(('%s is reported more often than it has to be: %s' % (x, ws), built()[len(WORDS):]))
+            if any(i != j and a[0] <= b[0] and a[1] >= b[1] for i, a in enumerate(ws) for j, b in enumerate(ws)): bad.append(('%s is reported more often than it has to be: %s' % (x, ws), built()[len(WORDS):]))
         for x in {*broken, *got}:
             a, b = got.get(x, set()), broken.get(x, set()); n['of them only with several skipped'] += min((len(s) for _, s in b), default=0) > 1; n['of them only with something else picked'] += bool(b) and bool(d.choices) and len(fewest(b)) < len([*itertools.product(*d.choices)])
             if x in missing and (d.choices or not a): continue          # the evaluator stops at an amount that nobody gave, also where the rule is kept whatever the amount is
