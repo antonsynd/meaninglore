@@ -2069,7 +2069,7 @@ There must be no character that always knows that the baker was woken.
 For every door, when a character locks the door, there must be a guard that already knows that the door was opened.
     = for every door: for every character: for every locking of the door by the character: there is a guard where there is an opening of the door before the locking where the guard knows of the opening just before the locking
 Ana must always be richer than the thief.
-    = at every moment: the purse of Ana is more than the purse of the thief at that moment
+    = at every moment: the purse of Ana is more than the purse of the thief, both at that moment
 Ana must be richer than the thief.
     REFUSED say when: 'already' (just before), 'then' (just after), 'always', 'throughout ...' or 'at the end of ...'
 Ana must never have a purse of less than 5 euros.
@@ -2081,31 +2081,31 @@ The purse of Ana must be at least 5 euros during every story night.
 When a character pays Ana, Ana must then have a purse of at least 5 euros.
     = for every character: for every payment of Ana by the character: the purse of Ana is at least 5 euros just after the payment
 When a character pays Ana, Ana must already be at least 2 euros richer than the character.
-    = for every character: for every payment of Ana by the character: the purse of Ana is at least 2 euros more than the purse of the character just before the payment
+    = for every character: for every payment of Ana by the character: the purse of Ana is at least 2 euros more than the purse of the character, both just before the payment
 When Ana pays a character that has a purse of more than 5 euros, the character must then be awake.
     = for every character: for every payment of the character by Ana where the purse of the character is more than 5 euros just before the payment: the character is awake just after the payment
 While Ana is poorer than the thief, Ana must not pay any character.
-    = there is no character where there is a payment of the character by Ana where the purse of Ana is less than the purse of the thief just before the payment
+    = there is no character where there is a payment of the character by Ana where the purse of Ana is less than the purse of the thief, both just before the payment
 If Ana is poorer than the thief, Ana must not pay any character.
     REFUSED say 'While ...' for something that can change
 While Ana is taller than the thief, Ana must not pay any character.
     REFUSED 'While' needs something that can change. Say 'If ...' for what never changes, or 'When ...' for something that happens
 Ana must not pay the thief unless Ana is richer than the thief.
-    = there is no payment of the thief by Ana where the purse of Ana is not more than the purse of the thief just before the payment
+    = there is no payment of the thief by Ana where the purse of Ana is not more than the purse of the thief, both just before the payment
 Ana must not pay any character with a worth of more than the purse of the thief.
     = there is no character where there is a payment of the character by Ana where the worth of the payment is more than the purse of the thief just before the payment
 Every character must always be richer than the average purse of all guards.
-    = for every character: at every moment: either (there is no guard), or the purse of the character is more than the average purse of all guards at that moment
+    = for every character: at every moment: either (there is no guard), or the purse of the character is more than the average purse of all guards, both at that moment
 The total purse of all characters must always be 10 euros.
     = at every moment: the total purse of all characters is exactly 10 euros at that moment
 At the end of every story night, every guard must be at least 1 euro richer than every guard.
-    = for every story night: for every guard: for every guard 2: either the guard is the guard 2, or the purse of the guard is at least 1 euro more than the purse of the guard 2 at the end of the story night
+    = for every story night: for every guard: for every guard 2: either the guard is the guard 2, or the purse of the guard is at least 1 euro more than the purse of the guard 2, both at the end of the story night
 At every moment, there must be a guard that is richer than the thief.
-    = at every moment: there is a guard where the purse of the guard is more than the purse of the thief at that moment
+    = at every moment: there is a guard where the purse of the guard is more than the purse of the thief, both at that moment
 There must be a guard that is always richer than the thief.
-    = there is a guard where at every moment: the purse of the guard is more than the purse of the thief at that moment
+    = there is a guard where at every moment: the purse of the guard is more than the purse of the thief, both at that moment
 Every guard must always be richer than a guard.
-    = for every guard: at every moment: there is a guard (guard 2) where the purse of the guard is more than the purse of the guard 2 at that moment
+    = for every guard: at every moment: there is a guard (guard 2) where the purse of the guard is more than the purse of the guard 2, both at that moment
 The warmth of the vault must be at least 5 °C before the thief enters the vault.
     REFUSED that can mean all the time, or only at that moment. Say 'When ..., ... must already ...'
 Ana must be then richer than the thief.
@@ -2125,11 +2125,11 @@ What was the purse of Ana throughout the last story night?
 What is the average purse of all guards now?
     = amount: the average purse of all guards now
 How long was Ana richer than the thief?
-    = long: at some moment: the purse of Ana is more than the purse of the thief at that moment
+    = long: at some moment: the purse of Ana is more than the purse of the thief, both at that moment
 How long was Ana taller than the thief?
     REFUSED 'how long' asks about something that can change, such as being in a place. For what happens, ask 'when'
 Who is richer than the thief now?
-    = list: there is a character where the purse of the character is more than the purse of the thief now
+    = list: there is a character where the purse of the character is more than the purse of the thief, both now
 Which guards had a purse of more than 5 euros at the end of every story night?
     = list: there is a guard where for every story night: the purse of the guard is more than 5 euros at the end of the story night
 Ana must be at least 5 cm taller than the thief.
@@ -2184,3 +2184,23 @@ Ana must be in the vault or the kitchen throughout every story night.
     REFUSED with 'or', it isn't clear whether it has to be the same one all the time. If not, put the time in front: 'Throughout ..., ... or ...'
 Throughout every story night, Ana must be in the vault or the kitchen.
     = for every story night: at every moment when it is in the story night: either Ana is in the vault at that moment, or Ana is in the kitchen at that moment
+Ana must know every opening at the end of every story night.
+    = for every opening: for every story night: either the opening is not before the end of the story night, or Ana knows the opening at the end of the story night
+Every opening must be known by Ana at the end of every story night.
+    = for every opening: for every story night: either the opening is not before the end of the story night, or Ana knows the opening at the end of the story night
+When Ana opens a door, Ana must then know every opening.
+    = for every door: for every opening of the door by Ana: for every opening 2: either the opening 2 is not up to the opening, or Ana knows the opening 2 just after the opening
+Which characters know of every opening now?
+    = list: there is a character where for every opening: either the opening is not up to now, or the character knows of the opening now
+Every opening that Ana knows now must be known by the thief now.
+    = for every opening where Ana knows the opening now: either the opening is not up to now, or the thief knows the opening now
+Ana must know the first opening now.
+    = for every opening where there is no opening 2 before the opening: Ana knows the opening now
+Ana must be in the vault or the kitchen at some moment during every story night.
+    REFUSED with 'or', it isn't clear whether it has to be the same one all the time. If not, put the time in front: 'At some moment during ..., ... or ...'
+At some moment during every story night, Ana must be in the vault or the kitchen.
+    = for every story night: at some moment when it is in the story night: either Ana is in the vault at that moment, or Ana is in the kitchen at that moment
+Ana must be less than 5 cm taller than the thief.
+    REFUSED it isn't clear whether that rules out the other way round too. Say '... must not be at least 5 cm ... than ...'
+Ana must not be at least 5 cm taller than the thief.
+    = the height of Ana is not at least 5 cm more than the height of the thief

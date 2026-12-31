@@ -223,6 +223,7 @@ In a condition, "a request" means every one, and so does "any request".
 | For every door, Ana must always know who opened the door. | Someone has opened it by then, and for everyone who has, Ana knows of an opening by them |
 | For every door, the baker must never know that the thief opened the door. | The baker knows of no opening of it by the thief |
 | Ana must know the first opening at the end of every story night. | Ana knows that one opening |
+| Ana must know every opening at the end of every story night. | Every one that is over by then |
 
 "Must never know who ..." is refused: it can mean knowing none of them, or not all. For none, say "For every door, for every character X, Ana must never know that X opened the door", or "must never know any opening of the door".
 

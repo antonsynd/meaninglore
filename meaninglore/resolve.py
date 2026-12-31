@@ -1,6 +1,6 @@
 """After the meaning rules: what 'the N', labels, 'it' and 'the same N' refer to, and whether everything has the right type."""
 import itertools
-from .meaning import Drop, Unclear
+from .meaning import base, moments, Drop, Unclear
 from .words import an
 
 def sub(f): return isinstance(f, tuple) and f and isinstance(f[0], str)
@@ -81,9 +81,9 @@ class Resolver:
             x = self.kind(f[3])
             if x and not w.might(x, ks): self.misfit(ev[0], f[1], ks, x)
         if k == 'isa' and not (w.might(self.kind(f[1]), (f[2],))): raise Drop('%s is never %s' % (w.kinds_text(self.kind(f[1])), an(f[2])), True)
-        if k == 'cmp': self.like(f[2], f[3][1] if f[3][0] == 'plus' else f[3])
+        if k == 'cmp': self.like(f[2], base(f[3]))
         if k == 'plus' and self.dim(f[1]) != f[2][2]: self.like(f[1], f[2])
-        if k in ('amount', 'agg') and f[1] != 'lasts' and w.amounts[f[1]].changes and len(f) == (3 if k == 'amount' else 6): raise Unclear("the %s can change, so say when" % f[1])
+        if k in ('amount', 'agg') and f[1] != 'lasts' and w.amounts[f[1]].changes and not moments(f): raise Unclear("the %s can change, so say when" % f[1])
         if k == 'value': self.dim(f[1])
         if k == 'is' and f[1][0] != 'role' != f[2][0]:
             if f[1] == f[2]: raise Drop("that is always so, so it says nothing")

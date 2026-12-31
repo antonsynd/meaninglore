@@ -59,11 +59,10 @@ def make(rng):
     start = [s for s in ('Ana knows the letter', 'the baker knows the letter', 'the oak gate is locked', 'Ana is in the kitchen', 'the thief is in the vault') if rng.random() < .4]
     start += ['the %s of %s is %d %s' % (a, x, rng.choice((1, 2, 5)), u) for a, u, xs in (('height', 'cm', PEOPLE + SHUT), ('price', 'euros', SHUT), ('temperature', '°C', ROOMS), ('warmth', '°C', ROOMS), ('purse', 'euros', PEOPLE)) for x in xs]
     return lines, start
-line = lambda r: (r[1], r[2], r[3]) if isinstance(r[2], str) else (None, r[2])
 def fails(d):          # what fails on the path that d.history is. A rule about an amount that nobody gave fails too
-    out = {line(r) for r in d.reports(0)}; d.missing = set()
+    rules, d.rules = d.rules, []; out = {*map(d.key, d.reports())}; d.rules = rules; d.missing = set()
     for n in range(1, len(d.rules) + 1):
-        try: out |= {line(r) for r in d.reports(n) if r[2] == n}
+        try: out |= {*map(d.key, d.reports((None, n)))}
         except Problem: out.add((None, n)); d.missing.add((None, n))
     return out
 def choices(lines): cs = [c for c in CHOICES if any('(if %s)' % x in l for x in re.split(', | or ', c) for l in lines)]; return 'CHOICES\n' + '\n'.join(cs) + '\n' if cs else ''
@@ -91,21 +90,21 @@ def work(args):
         except (Refused, Problem) as e: bad.append(('refused', str(e), built()[len(WORDS):])); continue
         if not d.marks: continue
         if fails(d) and d.missing: continue
-        n['stories'] += 1; n['of them with choices'] += bool(d.choices); labels = list(dict.fromkeys(m for i in sorted(d.marks) for m in sorted(d.marks[i], key=str) if m[0] != 'if')); usual = d.skip, d.history; full = set() if d.choices else fails(d); missing = set(); ids = {e.id for e in d.play(()).events}; broken = {}          # broken: what fails -> {(what is picked, what is skipped)}
+        n['stories'] += 1; n['of them with choices'] += bool(d.choices); labels = list(dict.fromkeys(m for i in sorted(d.marks) for m in sorted(d.marks[i], key=str) if m[0] != 'if')); usual = d.history; full = set() if d.choices else fails(d); missing = set(); ids = {e.id for e in d.play(()).events}; broken = {}          # broken: what fails -> {(what is picked, what is skipped)}
         for way in itertools.product(*d.choices):
             for k in range(len(labels) + 1):
                 for skip in itertools.combinations(labels, k):
-                    off = {*skip, *[('if', x) for c, y in zip(d.choices, way) for x in c if x != y]}; d.skip = tuple(off); d.history = h = d.play(); n['paths'] += 1
+                    off = {*skip, *[('if', x) for c, y in zip(d.choices, way) for x in c if x != y]}; d.history = h = d.play(tuple(off)); n['paths'] += 1
                     assert all(x not in ids or x in h.by_id for e in h.events for x in e.roles.values())           # nobody sees an opening that never happened
                     new = fails(d); missing |= d.missing
                     for i, (_, _, _, l) in enumerate(d.scenes):             # a line that names an opening that isn't there
                         if not off & d.marks.get(i, set()) and {x for x in (l[2].values() if l[0] == 'event' else [a[1] for a in l[1][2:4] if a]) if x in ids and x not in h.by_id}: new.add((i, 'need', None))
                     for x in new - full: broken.setdefault(x, set()).add((way, skip))
-        d.skip, d.history = usual; got = {}
+        d.history = usual; got = {}
         for what, rs in d.paths():
             if what is None: n['given up'] += len(rs); [broken.pop(x, None) for x in rs]; missing |= {*rs}; continue
             skip = {m for m in what if m[0] != 'if'}; sides = [{*m[1:]} for m in what if m[0] == 'if']; ways = [w for w in itertools.product(*d.choices) if all(s & {*w} for s in sides)]
-            for r in rs: got.setdefault(line(r), set()).update((w, tuple(l for l in labels if l in skip)) for w in ways)
+            for r in rs: got.setdefault(d.key(r), set()).update((w, tuple(l for l in labels if l in skip)) for w in ways)
         n['things that fail on some path'] += len(broken); fewest = lambda ps: {w: min(len(s) for v, s in ps if v == w) for w, _ in ps}
         for x in {*broken, *got}:
             a, b = got.get(x, set()), broken.get(x, set()); n['of them only with several skipped'] += min((len(s) for _, s in b), default=0) > 1; n['of them only with something else picked'] += bool(b) and bool(d.choices) and len(fewest(b)) < len([*itertools.product(*d.choices)])

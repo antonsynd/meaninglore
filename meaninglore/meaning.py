@@ -57,6 +57,12 @@ def settle(m, f):
         out = []; f = pull(f, (), out)
         for around in reversed(out): f = around(f)
         return f
+    def so_far(f, vs=()):       # "knows every opening": every one that is over by then. vs: the variables of 'every ...' around it, if nothing between turns the sentence round
+        if f[0] == 'holds': return ('or', NOT(('over', f[3], f[4])), f) if f[3] in vs and f[1].split()[0] in KNOWING and not contains(f[4], f[3]) else f
+        if f[0] == 'q':
+            v = f[2]; every = v in m.each and v not in m.firsts and w.is_a(f[3], 'event')
+            return (*f[:4], so_far(f[4]), so_far(f[5], (*vs, ('v', v)) if f[1] == 'all' and every else vs if f[1] in ('all', 'ex') else ()))
+        return tuple(so_far(x, vs if f[0] in ('and', 'or') else ()) if isinstance(x, tuple) and x and isinstance(x[0], str) else x for x in f)
     def apart(f):               # an answer isn't within 5 s after itself
         f = tuple(apart(x) if isinstance(x, tuple) and x else x for x in f)
         if f[0] != 'window': return f
@@ -65,15 +71,17 @@ def settle(m, f):
     def others(f, bound=(), known=(), alls=()):     # "Ana must be taller than every guard": than every other one
         if f[0] == 'q': return (*f[:4], others(f[4], (*bound, f[2]), known, alls), others(f[5], (*bound, f[2]), (*known, *(f[4][1:] if f[4][0] == 'and' else (f[4],))), alls + (f[2],) * (f[1] == 'all')))
         if f[0] == 'agg': bound = (*bound, f[3])
-        far = f[0] == 'cmp' and f[3][0] == 'plus'; b = f[3][1] if far else f[3] if f[0] == 'cmp' else None
+        far = f[0] == 'cmp' and f[3][0] == 'plus'; b = base(f[3]) if f[0] == 'cmp' else None
         if f[0] == 'cmp' and (far or f[1] in '<>') and f[2][0] == b[0] == 'amount' and f[2][1] == b[1]:
             x, y = f[2][2], b[2]; ks = [w.kinds_of(t[1]) if t[0] == 'name' else (kind(t[1]),) if t[0] == 'v' else () for t in (x, y)]; last = max((t[1] for t in (x, y) if t[0] == 'v'), key=bound.index, default=None)
             if last in m.each and last in alls and all(ks) and w.might(*ks) and not {NOT(('is', x, y)), NOT(('is', y, x))} & {*known}: return ('or', ('is', x, y), f)
         return tuple(others(x, bound, known, alls) if isinstance(x, tuple) and x else x for x in f)
-    whose(f, (), True); return apart(others(first(f)))
+    whose(f, (), True); return apart(others(so_far(first(f))))
 def at(w, t, m):                # an amount as it is at the moment m, if events change it
     if t[0] == 'plus': return ('plus', at(w, t[1], m), t[2])
     return (*t[:3 if t[0] == 'amount' else 6], m) if t[0] in ('amount', 'agg') and t[1] in w.amounts and w.amounts[t[1]].changes else t
+def base(t): return t[1] if t[0] == 'plus' else t         # "5 cm more than her height": her height
+def moments(t): return t[{'amount': 3, 'agg': 6}.get(t[0], len(t)):]         # the moment of an amount that events change, if it has one
 def contains(f, x): return f == x or isinstance(f, tuple) and any(contains(c, x) for c in f)
 def NOT(f): return ('not', f)
 class Var:
@@ -156,7 +164,7 @@ class Meaning:
             _, y, d, why = n; many = self.w.quantity(abs(d[1]), d[2])
             if why == 'low': raise Unclear('a difference is more than 0')
             if why == 'bare': raise Unclear("'%s more' can mean exactly that much, or at least that much. Say which" % many)
-            if why == 'most': raise Unclear("it isn't clear whether that rules out the other way round too. Say '... must not be more than %s ... than ...'" % many)
+            if why in ('more than', 'at least'): raise Unclear("it isn't clear whether that rules out the other way round too. Say '... must not be %s %s ... than ...'" % (why, many))
             return self.thing(y, lambda b: k(('plus', b, d)), c)
         return k(self.term(n))
     def nth(self, k, v, core):      # it is the k-th that core describes. Of two at the same time, either can be the first
@@ -262,7 +270,7 @@ class Meaning:
         if not name and x[0] not in ('amount', 'agg'): raise Drop(self.of_what(y), vague=True)
         if not self.constant(v, x):
             self.lasting_items(items, what, y); atom = lambda b, m: ('cmp', op, at(self.w, ('amount', name, x) if name else x, m), at(self.w, b, m)); c = c.but(outside=None)
-            if any(i[0] == 'tp' for i in items) and not any(i[0] == 'adv' for i in items): return self.thing(y, lambda b: self.when(lambda m: atom(b, m), what, c, items), c)         # what comes before the time is wider
+            if only_timed(items): return self.thing(y, lambda b: self.when(lambda m: atom(b, m), what, c, items), c)         # what comes before the time is wider
             return self.when(lambda m: self.thing(y, lambda b: atom(b, m), c), what, c, items)
         if items or c.front or c.whiles: raise Drop('%s never changes, so it takes no time and no count' % what, True)
         if name == 'lasts' and self.w.unit: raise Unclear("a story counts in %ss, so nothing in it lasts for a time" % self.w.unit)
@@ -373,18 +381,18 @@ class Meaning:
         if fixed:
             if items or c.front or c.whiles: raise Drop("the word list says '%s' never changes, so it takes no time" % name, True)
             return said(None)
-        if obj is not None and obj != 'gap' and not known and any(i[0] == 'tp' for i in items) and not any(i[0] == 'adv' for i in items):      # the object comes before the time, so it's wider
+        if obj is not None and obj != 'gap' and not known and only_timed(items):      # the object comes before the time, so it's wider
             return self.thing(obj, lambda y: self.state((v[0], p, 'gap'), x, c, y, items), co)
         return self.when(said, "'%s'" % p, c, items)
     def lasting_items(self, items, name, obj):       # what can stand around something that lasts
-        if ('adv', 'always') in items and (qs := in_thing(obj)) and (n := next((n for i in items if i[0] == 'tp' for q, n in in_time(i[1]) if q == 'a'), None)): raise Unclear("it isn't clear whether that is one %s for all. Say 'There is %s X such that throughout X, ...'" % (n, an(n)))
+        if ('adv', 'always') in items and in_thing(obj) and (n := next((n for i in items if i[0] == 'tp' for q, n in in_time(i[1]) if q == 'a'), None)): raise Unclear("it isn't clear whether that is one %s for all. Say 'There is %s X such that throughout X, ...'" % (n, an(n)))
         for it in items:
             if it[0] == 'pp': raise Drop("%s has no '%s ...'" % (name, it[1]), True)
             if it[0] == 'size': raise Drop("%s isn't something with a %s" % (name, it[1][1]), True)
             if it[0] == 'nth': raise Unclear("'for the ... time' goes with something that happens")
             if it[0] == 'tp' and (cl := clause(it[1])[0]): self.while_(cl, it[1])
             if it[0] not in ('tp', 'adv'): raise Drop("%s isn't something that can be counted in time" % name)
-        if holding(obj, 'either') and any(i[0] == 'tp' and (i[1][0] == 'throughout' or any(q == 'every' for q, _ in in_time(i[1]))) for i in items) and not any(i[0] == 'adv' for i in items): raise Unclear("with 'or', it isn't clear whether it has to be the same one all the time. If not, put the time in front: '%s ..., ... or ...'" % next('Throughout' if i[1][0] == 'throughout' else 'At the end of' for i in items if i[0] == 'tp'))
+        if holding(obj, 'either') and only_timed(items) and any(i[0] == 'tp' and (i[1][0] == 'throughout' or any(q == 'every' for q, _ in in_time(i[1]))) for i in items): raise Unclear("with 'or', it isn't clear whether it has to be the same one all the time. If not, put the time in front: '%s ..., ... or ...'" % next({'throughout': 'Throughout', 'some': 'At some moment during'}.get(i[1][0], 'At the end of') for i in items if i[0] == 'tp'))
     def when(self, said, name, c, items):       # at which moments it is so. said: what is so at a moment
         advs = [i[1] for i in items if i[0] == 'adv']; ts = [i[1] for i in items if i[0] == 'tp'] + list(c.front)
         if advs == ['always'] and len(ts) == 1 and ts[0][0] in ('during', 'throughout', 'some') and not c.moment:       # "during every story night, every door must always be locked"
@@ -420,9 +428,10 @@ class Meaning:
         doer = n[1] if cores[0][0] == 'event' else cores[0][2]; rest = quantifiers(v)
         for q in in_thing(doer) if cores[0][0] == 'passive' and doer else []: q in rest and rest.remove(q)
         only = n[0] == 'knownthat' and unsaid(doer) and not rest and (cores[0][0] == 'event' or not in_thing(n[1]))
-        if not takes(of if only and takes(of) else p): raise Drop("the word list doesn't say who can %s what happened. Add a line such as 'character %s %s' under STATES" % (p, s + ' of' * only, verb.noun or 'event'), True)
+        pred = of if only and takes(of) else p
+        if not takes(pred): raise Drop("the word list doesn't say who can %s what happened. Add a line such as 'character %s %s' under STATES" % (p, s + ' of' * only, verb.noun or 'event'), True)
         def did(who, k): e = self.var(verb.kind, hidden=True); return self.q('ex', e, TRUE, AND(who(lambda y: self.vp(v, y, Ctx(event=('v', e), so=True))), k(('v', e))))
-        over = lambda e: ('over', e, m); knows = lambda e: AND(over(e), ('holds', of if only and takes(of) else p, x, e, m))         # an effect can say that someone knows every opening, and nobody knows one that is still to come
+        over = lambda e: ('over', e, m); knows = lambda e: AND(over(e), ('holds', pred, x, e, m))         # an effect can say that someone knows every opening, and nobody knows one that is still to come
         does = verb.roles[verb.subject][0]; noun = verb.noun or ''; q, k = about[0] if about else (None, None); k = does if k == 'person' else k; why = None
         add = ". If it's enough to know that it happened, add 'character %s of %s' under STATES" % (s, noun or 'event') if only else ''
         if n[-1] == 'neg': raise Unclear("'not %s who ...' can mean none of them, or not all of them. For none of them, say 'For every %s X, ... never %s that X ...'%s" % (p, does, p, " or '... never %s any %s ...'" % (p, noun) if noun else ''))
@@ -431,7 +440,7 @@ class Meaning:
         elif n[0] == 'knownthat' and any(q not in ('a', 'any') for q, _ in about): why = "what someone knows takes names, without 'every' or a number. Write one sentence for each"
         elif any(not k for _, k in about): why = "'%s who ...' is about one thing that happened. Write one sentence for each" % p
         elif about and n[0] == 'knownwho': why = "'%s who ... %s' can be about one %s or about each. Give a name, or say 'For every %s X, ...'" % (p, an(k), k, k)
-        elif only and takes(of): pass
+        elif pred == of: pass
         elif about:         # knowing that someone opened it needn't be knowing who, and knowing the opening is knowing who and what
             say = ["'... %s %s ...'" % (p, 'any ' + noun if q == 'any' else an(noun))] * bool(noun) + ["'For every %s X, ...'" % k if q == 'any' else 'give a name']
             why = "'%s that ... %s ...' can mean knowing which %s, or only that there was one. Say %s" % (p, 'any ' + k if q == 'any' else an(k), k, ' or '.join(say)) + add
@@ -620,7 +629,7 @@ class Meaning:
                 f = rest(c.but(whiles=c.whiles + (at,))); lift = first
         for x in reversed(lift): f = self.q('all', x, TRUE, f)
         return f
-    def constant(self, v, n): return not (v[1] and self.changing(('amt', v[1], n)) or self.changing(v[3]) or not v[1] and self.changing(n)) if v[0] == 'measure' else v[0] in ('state', 'statepsv') and self.is_fixed(v[1])         # n: what it is said of
+    def constant(self, v, n): return not (self.changing(('amt', v[1], n) if v[1] else n) or self.changing(v[3])) if v[0] == 'measure' else v[0] in ('state', 'statepsv') and self.is_fixed(v[1])         # n: what it is said of
     def lasts(self, v, n): return v[0] in ('state', 'statepsv') or v[0] == 'measure' and not self.constant(v, n)
     def changing(self, t):      # is there an amount in it that events change?
         if not isinstance(t, tuple) or not t: return False
@@ -707,6 +716,7 @@ def quantifiers(v):
         if k == 'pp': out = out + in_thing(it[2])
         if k == 'size': out = out + in_thing(it[1][3])
     return first + out
+def only_timed(items): ks = {i[0] for i in items}; return 'tp' in ks and 'adv' not in ks         # a time after it, and no 'always' or 'already' before it
 def timed(v):                   # does it say when it is so?
     v, items = unwrap(v); return any(i[0] in ('tp', 'adv') for i in items) or v[0] in ('not', 'and', 'or') and any(map(timed, v[1:]))
 def conds_of(x): return [x] if x[0] == 'cond' else conds_of(x[1]) + conds_of(x[2])

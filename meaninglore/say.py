@@ -1,6 +1,6 @@
 """Say a formula back in plain words, with the scope and the time spelled out, so an author can check what a sentence means."""
 import datetime
-from .meaning import AND, TRUE
+from .meaning import AND, TRUE, base, moments
 from .words import an, number, plural
 OPS = {'=': 'exactly', '<=': 'at most', '>=': 'at least', '>': 'more than', '<': 'less than'}
 
@@ -35,6 +35,7 @@ class Say:
         s = self.w.shape.get(p)
         if s is None: return '%s %s %s%s' % (x, 'is' if yes else 'is not', p, ' ' + y if y else '')
         return '%s %s%s' % (x, s['s'] if yes else 'does not ' + s['base'], ' ' + y if y else '')
+    def time_of(self, t): return ''.join(' ' + self.moment(m) for m in moments(t))         # for an amount that can change
     def moment(self, m):
         k = m[0]
         return {'v': 'at that moment', 'now': 'now', 'open': 'at some unstated time'}.get(k) or ('just before ' if k == 'prior' else 'just after ') + self.t(m[1]) if k != 'at' else 'at ' + self.t(m[1])
@@ -101,11 +102,11 @@ class Say:
         if k in ('during', 'after', 'before', 'window', 'over'): return a(1) + ' ' + be + self.when(f)
         if k == 'apart': return '%s and %s are %sat least %s apart' % (a(1), a(2), no, self.d(f[3]))
         if k == 'cmp':
-            op = OPS[f[1]]; when = next((' ' + self.moment(m) for t in f[2:] for u in [t[1] if t[0] == 'plus' else t] for m in u[{'amount': 3, 'agg': 6}.get(u[0], 9):]), '')
-            if f[3][0] == 'plus': d = f[3][2]; b = '%s %s %s than %s' % (OPS[{'<': '>', '<=': '>='}.get(f[1], f[1])], self.w.quantity(abs(d[1]), d[2]), 'more' if d[1] > 0 else 'less', self.t(f[3][1]))
+            op = OPS[f[1]]; when = [x for x in map(self.time_of, (f[2], base(f[3]))) if x]; when = ', both' * (len(when) > 1) + when[0] if when else ''
+            if f[3][0] == 'plus': d = f[3][2]; b = '%s %s %s than %s' % (OPS[f[1].replace('<', '>')], self.w.quantity(abs(d[1]), d[2]), 'more' if d[1] > 0 else 'less', self.t(f[3][1]))
             else: b = '%s %s' % (op, a(3))
             if f[2][:2] == ('amount', 'lasts'): return '%s %s %s' % (self.t(f[2][2]), 'lasts' if yes else 'does not last', b)
             return '%s %s%s%s' % (a(2), be, b, when)
-        if k == 'value': t = f[1]; return a(1) + ''.join(' ' + self.moment(m) for m in t[3 if t[0] == 'amount' else 6:])
+        if k == 'value': return a(1) + self.time_of(f[1])
         if k == 'open': return '(open: %s)' % f[1]
         raise ValueError(f)

@@ -71,7 +71,7 @@ for w, o in (('exactly', '='), ('at least', '>='), ('at most', '<='), ('more tha
 rule('VALUE', 'Dec AU', lambda n, u: ('num', n * u[1], u[0])); rule('VALUE', 'Dec', lambda n: ('num', n, None))
 def than(name, op, n): return ('measure', name, op, n if n[0] in ('num', 'amt', 'agg') else ('amt', name, n))
 def by(o, d, op, n):            # "at least 5 cm taller than Ana": >= her height and 5 cm. o: None if it says neither 'exactly' nor 'at least'
-    return ({'=': '=', '>=': '<=', '>': '<'}.get(o, o) if op == '<' else o or '=', ('plus', n, (d[0], -d[1] if op == '<' else d[1], d[2]), 'low' if d[1] <= 0 else None if o in ('=', '>', '>=') else 'bare' if o is None else 'most'))
+    return (o and o.replace('>', '<') if op == '<' else o or '=', ('plus', n, (d[0], -d[1] if op == '<' else d[1], d[2]), 'low' if d[1] <= 0 else None if o in ('=', '>', '>=') else 'bare' if o is None else 'at least' if o == '<' else 'more than'))
 def farther(name, o, d, op, n): m = than(name, op, n); o, y = by(o, d, op, m[3]); return ('measure', name, o, y)
 for t in TENSE:
     for p in POL:

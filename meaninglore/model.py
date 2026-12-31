@@ -19,7 +19,7 @@ class Event:
 class History:
     def __init__(self, words, things=None, events=(), fixed=(), start=(), amounts=()):
         self.amounts = dict(amounts)       # (name, thing or event) -> number. At the start, for one that changes
-        self.levels = {}        # (name, thing) -> [(point, the number from then on, or why it isn't known, the event, 'raises', 'lowers' or 'sets')]
+        self.levels = {}        # (name, thing) -> [(point, the number from then on, or why it isn't known, the event, can it have taken something?)]
         self.words = words; self.things = {**words.names, **(things or {})}
         self.events = sorted(events, key=lambda e: e.start); self.fixed = set(fixed); self.by_id = {e.id: e for e in self.events}
         self.points = sorted({p for e in self.events for p in (e.start, e.end)}); self.domains = {}; self.filled = {}; self.starts = {}; self.same = {}; self.frees = {}
@@ -49,9 +49,10 @@ class History:
             old = ls[-1][1] if ls else self.amount(name, x)
             if isinstance(old, Problem): raise old
             return old + n if how == 'raises' else old - n
+        took = how == 'lowers' if isinstance(n, Problem) else n < 0 if how != 'lowers' else n > 0
         try: n = exact(new())
         except Problem as why: n = why          # said only if a rule or a question needs it
-        ls.append((e.end, n, e, how))
+        ls.append((e.end, n, e, took))
     def domain(self, kind):
         if kind not in self.domains:
             is_a = self.words.is_a
@@ -76,9 +77,10 @@ class History:
         if f == ('true',): return dom
         if len(dom) < 3 or self.free(f) - {v, 'amount'}: return (x for x in dom if self.true(f, {**g, v: x}))
         return self.once(self.same, f, lambda: [x for x in dom if self.true(f, {v: x})])
-    def once(self, memo, f, work):
-        if id(f) not in memo: memo[id(f)] = f, work()         # f is kept, so that nothing else gets its id
-        return memo[id(f)][1]
+    def once(self, memo, f, work, *at):     # at: the moments it is for
+        k = (id(f), *at)
+        if k not in memo: memo[k] = f, work()         # f is kept, so that nothing else gets its id
+        return memo[k][1]
     def free(self, f): return self.once(self.frees, f, lambda: free(f))
     def with_role(self, kind, role):
         if (kind, role) not in self.filled:
@@ -90,9 +92,10 @@ class History:
     def after(self, p): return bisect.bisect_right(self.points, p)
     def gap(self, m): return (self.points[m - 1] if m else (-INF, 0)), (self.points[m] if m < len(self.points) else (INF, 0))
     def holds(self, fact, m):
-        a, b = self.gap(m); s = self.spans.get(fact, ()); e = self.by_id.get(fact[2])
-        if e and e.end > a and fact[0].split()[0] in KNOWING: return False          # nobody knows what is still to come
-        i = bisect.bisect_right(s, a, key=lambda x: x[0]) - 1; return i >= 0 and b <= s[i][1]        # the spans are in order
+        a, b = self.gap(m); s = self.spans_of(fact); i = bisect.bisect_right(s, a, key=lambda x: x[0]) - 1; return i >= 0 and b <= s[i][1]        # the spans are in order
+    def spans_of(self, fact):   # nobody knows what is still to come
+        s = self.spans.get(fact, ()); e = self.by_id.get(fact[2]) if s and fact[0].split()[0] in KNOWING else None
+        return [[max(a, e.end), b] for a, b in s if b > e.end] if e else s
     def now(self): return len(self.points)
 
     # ---- terms
@@ -110,7 +113,7 @@ class History:
         if k == 'agg':
             m = [self.moment(m, g) for m in t[6:]]
             def work(): xs = [self.amount(t[1], x, *m) for x in self.those(t[4], t[3], t[5], g)]; return sum(xs) if t[2] == 'total' else exact(Fraction(sum(xs), len(xs))) if xs else None
-            return work() if self.free(t) - {'amount'} else self.once(self.same, t, work)
+            return work() if self.free(t[5]) - {t[3], 'amount'} else self.once(self.same, t, work, *m)       # the same for everyone at that moment
         raise ValueError(t)
     def amount(self, name, x, m=None):          # one that isn't given is never guessed
         ls = self.levels.get((name, x), ()) if m is not None else (); i = ls and bisect.bisect_right(ls, self.gap(m)[0], key=lambda l: l[0])

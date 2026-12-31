@@ -102,6 +102,9 @@ door is locked
 character knows opening or locking | past knew | participle known
 '''
 RUMOUR = VAULT.replace('STATES\n', 'character discovers opening | noun discovery\n  starts the character knows of the opening\ncharacter forgets opening | noun forgetting\n  ends the character knows of the opening\ncharacter confuses opening | noun confusion\n  ends the character knows the opening\nSTATES\ncharacter knows of opening\n')
+AWAKE = VAULT.replace('  needs the door is not locked\n', '  needs the door is not locked\n  needs the character is awake\n').replace('STATES\n', 'character wakes character2 (character) | noun waking\n  starts the character2 is awake\nSTATES\ncharacter is awake\n')
+KNOWS = VAULT.replace('STATES\n', 'character studies | noun study\n  starts the character knows every opening\ncharacter boasts | noun boast\n  needs the character knows every opening\nSTATES\n')
+CARE = 'KINDS\ncharacter: person\nNAMES\nAna, Bo: character\nEVENTS\ncharacter tends character2 (character) | noun tending | lasting\ncharacter sees tending | noun sighting\n  starts the character knows the tending\ncharacter studies | noun study\n  starts the character knows every tending\nSTATES\ncharacter knows tending\n'
 BANK = '''KINDS
 client: person
 account
@@ -129,6 +132,7 @@ wage has worth in euros
 '''
 MANY = ['guest %s%s' % (a, b) for a in 'abcdefghijklmnopqrst' for b in 'abcdefghijklmnopqrst']
 # name, file, log or None, then what to expect: a part of the refusal, or the reports as (kind, line), or answers to questions, or a tuple of what goes wrong when scenes are skipped: (which, the reports)
+OWED = BANK.replace('size in euros', 'size in euros | can be negative')
 CASES = [
  # facts in a file
  ('START with "no"', TOWN + 'START\nno character is awake\n', None, "leave this out"),
@@ -382,8 +386,20 @@ CASES = [
  ('a missing balance hides no other rule', BANK + 'RULES\nThere must be at least 1 feeding.\nCHOICES\na or b\nSCENES\n1 (if a) Ana moves the pot to the jar with a size of 3 euros\n2 (if b) Ana drains the pot\n', None, ((((), [('broken', None)])), ((('if', 'a'),), [('gap', None)]))),
  ('a line that hangs on one side of a choice', RUMOUR + 'CHOICES\na or b\nSCENES\n1 (if a) Ana opens the oak gate\n3 the baker sees the opening\n2 (if b) the thief opens the oak gate\n', None, (((('if', 'b'),), [('gap', 1)]),)),
  ('nobody knows what is still to come', RUMOUR.replace('STATES\n', 'character studies | noun study\n  starts the character knows of every opening\nSTATES\n') + 'SCENES\n1 the baker opens the iron gate\n2 Ana studies\n3 the thief opens the oak gate\n', None, {'Which openings did Ana know of at the end of scene 1?': 'none', 'Which openings did Ana know of at the end of scene 2?': 'the opening in scene 1', 'Which openings does Ana know of now?': 'the opening in scene 1'}),
- ('two needs, each from another scene that can be skipped', VAULT.replace('  needs the door is not locked\n', '  needs the door is not locked\n  needs the character is awake\n').replace('STATES\n', 'character wakes character2 (character) | noun waking\n  starts the character2 is awake\nSTATES\ncharacter is awake\n') + 'SCENES\n1 (optional: x) the baker wakes Ana\n2 the thief locks the oak gate\n3 (optional: y) the baker unlocks the oak gate\n4 Ana opens the oak gate\n', None, ((('y',), [('contradiction', 3)]), (('x',), [('gap', 3)]))),
- ('one need that is never met, and one that a skipped scene meets', VAULT.replace('  needs the door is not locked\n', '  needs the door is not locked\n  needs the character is awake\n').replace('STATES\n', 'character wakes character2 (character) | noun waking\n  starts the character2 is awake\nSTATES\ncharacter is awake\n') + 'SCENES\n2 the thief locks the oak gate\n3 (optional: y) the baker unlocks the oak gate\n4 Ana opens the oak gate\n', None, ((('y',), [('contradiction', 2)]),)),
+ ('two needs, each from another scene that can be skipped', AWAKE + 'SCENES\n1 (optional: x) the baker wakes Ana\n2 the thief locks the oak gate\n3 (optional: y) the baker unlocks the oak gate\n4 Ana opens the oak gate\n', None, ((('y',), [('contradiction', 3)]), (('x',), [('gap', 3)]))),
+ ('one need that is never met, and one that a skipped scene meets', AWAKE + 'SCENES\n2 the thief locks the oak gate\n3 (optional: y) the baker unlocks the oak gate\n4 Ana opens the oak gate\n', None, ((('y',), [('contradiction', 2)]),)),
+ ('knowing what is still going on', CARE, [{'event': 'tending', 'id': 'a', 't': 1, 'end': 10, 'by': 'Ana', 'of': 'Bo'}, {'event': 'sighting', 't': 5, 'by': 'Ana', 'of': 'a'}, {'event': 'study', 't': 6, 'by': 'Bo'}, {'event': 'tending', 'id': 'b', 't': 12, 'end': 14, 'by': 'Ana', 'of': 'Bo'}], {'Which tendings does Ana know now?': 'a', 'Which tendings does Bo know now?': 'a'}),
+ ('one rule goes wrong in too many ways to go through', VAULT + 'RULES\nThere must be exactly 2 openings.\nThere must be at least 1 opening.\nCHOICES\n' + ''.join('a%d or b%d\n' % (i, i) for i in range(5)) + 'SCENES\n' + ''.join('%d (if a%d) Ana opens the oak gate\n' % (i + 1, i) for i in range(5)), None, ('ends', ((None, [(None, 1)]),))),
+ ('knowledge that comes when it is over', CARE + 'RULES\nWhen Ana sees a tending, Ana must then know the tending.\n', [{'event': 'tending', 'id': 'a', 't': 1, 'end': 10, 'by': 'Ana', 'of': 'Bo'}, {'event': 'sighting', 't': 5, 'by': 'Ana', 'of': 'a'}], [('gap', 1)]),
+ ('every opening is every one so far', KNOWS + 'RULES\nWhen Ana opens the oak gate, Ana must then know every opening.\nSCENES\n1 the baker opens the iron gate\n1 Ana studies\n2 Ana opens the oak gate\n3 Ana boasts\n4 the thief opens the iron gate\n', None, []),
+ ('... but not only those that Ana did', KNOWS + 'RULES\nWhen Ana opens the oak gate, Ana must then know every opening.\nSCENES\n1 the baker opens the iron gate\n2 Ana opens the oak gate\n3 Ana boasts\n', None, [('gap', 2), ('gap', 1)]),
+ ('... and with scenes that can be skipped', KNOWS + 'SCENES\n1 the baker opens the iron gate\n2 (optional) Ana studies\n3 Ana boasts\n4 (optional) the thief opens the iron gate\n5 Ana knows every opening\n', None, ((((KNOWS.count('\n') + 3,),), [('gap', 2), ('gap', 4)]),)),
+ ('who knows it knows of it', RUMOUR.replace('character knows of opening\n', 'cook knows of opening\n').replace('KINDS\n', 'KINDS\n').replace('character: person\n', 'character: person\ncook: character\n').replace('NAMES\n', 'NAMES\nBo: cook\n'), [], "write 'character knows of opening' under STATES as well"),
+ ('what was paid back is not to blame', OWED + 'START\nThe balance of the pot is 5 euros.\nThe balance of the jar is 0 euros.\n', [{'event': 'move', 't': 3, 'by': 'Ana', 'of': 'the pot', 'to': 'the jar', 'size': 9}, {'event': 'move', 't': 3, 'by': 'Ana', 'of': 'the pot', 'to': 'the jar', 'size': -1}], [('contradiction', 0)]),
+ ('less than nothing comes in', OWED + 'START\nThe balance of the pot is 5 euros.\nSCENES\n1 Ana moves the pot to the jar with a size of -1 euro\n', None, 'the jar has no balance'),
+ ('a missing balance hides nothing that comes later', BANK + 'CHOICES\na or b\nSCENES\n1 (if a) Ana moves the pot to the jar with a size of 3 euros\n2 Ana drains the pot\n3 Ana moves the pot to the jar with a size of 3 euros\n', None, (((), [('contradiction', 2)]), ((('if', 'a'),), [('gap', None)]))),
+ ('too many picks to go through each', BANK + 'START\nThe balance of the pot is 1 euro.\nRULES\nThe balance of the pot must be at least 100 euros now.\nCHOICES\n' + ''.join('a%d or b%d\n' % (i, i) for i in range(7)) + 'SCENES\n' + ''.join('%d (if a%d) Ana feeds the pot\n' % (i + 1, i) for i in range(7)), None, ('ends', (((), [('broken', 6, 1, None, "rule 1 is broken: The balance of the pot must be at least 100 euros now. (the balance of the pot is 36 euros), if for example 'a0', 'a1', 'a2', 'a3', 'a4', 'a5', 'a6' are picked")]),))),
+ ('something of two kinds has what one of them has', BANK.replace('Ana, Bo: client', 'Bo: client\nAna: client, account').replace('  sets the balance of the account to 0', '  sets the balance of Ana to 0') + 'SCENES\n1 Bo drains the pot\n', None, {'What is the balance of Ana now?': '0 euros'}),
  ('a role that the word list lacks', VAULT + 'SCENES\n1 Ana opens the oak gate with the iron gate\n', None, "doesn't give 'open' a 'with ...'"),
  ('a balance', BANK + 'START\nThe balance of the pot is 10 euros.\nThe jar has a balance of 2 euros.\nThe worth of the pay is 7 euros.\nSCENES\n1 Ana moves the pot to the jar with a size of 8 euros\n2 Bo feeds the pot\n3 Bo drains the jar\n5 Ana banks the pay in the jar\n6 Bo moves the jar to the jar with a size of 3 euros\n7 Ana halts\n', None, {
   'What was the balance of the pot at the end of scene 1?': '2 euros', 'What was the balance of the jar at the end of scene 1?': '10 euros', 'What was the balance of the pot at the end of scene 2?': '7 euros', 'What was the balance of the jar at the end of scene 4?': '0 euros', 'What was the total balance of all accounts at the end of scene 6?': '14 euros',
@@ -437,6 +453,7 @@ def check(file, log, want):
         except Problem as e: return str(e).split('.')[0]
     if isinstance(want, dict): return {q: a and ask(q) for q, a in want.items()}
     if isinstance(want, tuple) and want[:1] == ('answers',): return ('answers', {q: d.answers(read(d.words, q, None, 'QUESTION')) for q in want[1]})
+    if isinstance(want, tuple) and want[:1] == ('ends',): return ('ends', tuple(d.paths())[-len(want[1]):])
     if isinstance(want, tuple): return tuple((skip, [r[:2] for r in rs]) for skip, rs in d.paths())
     try: return [r[:2] for r in d.reports()]
     except Problem as e: return want if isinstance(want, str) and want in str(e) else str(e)
