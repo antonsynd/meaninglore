@@ -106,7 +106,9 @@ def some(rng, d, many=7): h = history(rng, d, many); h.doc, h.first = d, d.begin
 def told(lines, start, rules, names=None, cs=CHOICES):    # names: what the options are called instead
     cs = [c for c in cs if any('(if %s)' % x in l for x in re.split(', | or ', c) for l in lines)]; new = lambda x: re.sub('|'.join(names), lambda m: names[m[0]], x) if names else x
     return WORDS + 'START\n' + '\n'.join(start) + '\n' + new('CHOICES\n' * bool(cs) + ''.join(c + '\n' for c in cs) + 'SCENES\n' + '\n'.join(lines) + '\n') + 'RULES\n' + '\n'.join(rules) + '\n'
-def by_line(d, at=None): return {(at[x[0]] if at and x[0] is not None else x[0], *x[1:]) for x in fails(d)}
+def by_line(d, at=None):         # at: which line each line was before. An event is called after its line too: 'opening #3'
+    def back(x): return tuple(map(back, x)) if isinstance(x, tuple) else re.sub(r'#(\d+)$', lambda m: '#%d' % at[int(m[1])], x) if isinstance(x, str) else x
+    return {(at[x[0]] if x[0] is not None else None, *back(x[1:])) for x in fails(d)} if at else {*fails(d)}
 def choosing(rng, expect):
     lines, start = make(rng); lines = fit(lines); rules = rng.sample(RULES, 8); d = Document(told(lines, start, rules)); labels = [m for m in dict.fromkeys(m for i in sorted(d.marks) for m in sorted(d.marks[i], key=str)) if m[0] != 'if']
     if not d.marks: return
