@@ -30,8 +30,9 @@ class Document:
                 if w.unit: raise Problem('use only one of SCENES, STEPS and DAYS')
                 w.unit = k[:-1].lower(); w.forms['Unit'] = {(w.unit,): [1], (w.unit + 's',): [1], **({('week',): [7], ('weeks',): [7]} if k == 'DAYS' else {})}      # seconds mean nothing here
         for p in KNOWING:       # who knows an opening knows of it too: see known_of()
-            for (ks, b), (os, o) in itertools.product(w.states.get(p, ()), w.states.get(p + ' of', ())):
-                if isinstance(b, tuple) and o and w.might(b, o) and (k := next((k for k in ks if not any(w.takes([s], (k,), b, w.fits) for s in w.states[p + ' of'])), None)): raise Problem("whoever %ss %s %ss of it too. So write '%s %ss of %s' under STATES as well" % (p, an(o[0]), p, k, p, ' or '.join(o)))
+            for (ks, b), k in itertools.product(w.states.get(p, ()), w.kinds):
+                of = [os for os, o in w.states.get(p + ' of', ()) if isinstance(b, tuple) and w.fits((k,), b) and w.fits((k,), o)]; who = next((x for x in ks if of and not any(w.fits((x,), os) for os in of)), None)
+                if who: raise Problem("whoever %ss %s %ss of it too. So write '%s %ss of %s' under STATES as well" % (p, an(k), p, who, p, k))
         self.effects = {v.kind: [(k, f) for k, t, no in v.effects if k not in CHANGES for f in self.at(no, lambda: self.known_of(k, self.facts(t, v, k), v))] for v in w.verbs.values()}
         self.changes = {v.kind: [f for k, t, no in v.effects if k in CHANGES for f in self.at(no, lambda: self.change(k, t, v))] for v in w.verbs.values()}         # [('raises', 'lowers' or 'sets', amount, whose, a number or (amount, whose))]
         self.rules = []; self.questions = []; self.problems = []; self.notes = []
@@ -283,10 +284,11 @@ class Document:
                             if g[0].split()[0] in KNOWING and g[2] in h.by_id and h.by_id[g[2]].start > e.end: continue         # nobody learns of what is still to come. One that is under way is known when it's over: see holds()
                             (h.begin if k == 'starts' else h.finish)(g, e.end)
             for how, a, x, n in self.changes.get(e.kind, ()):
+                signed = isinstance(n, tuple) and self.words.amounts[n[0]].negative
                 if isinstance(n, tuple):
                     try: n = h.amount(n[0], self.ground((None, None, n[1], None), e, h)[0][1])
                     except Problem as why: n = why
-                for _, y, _ in self.ground((None, None, x, None), e, h): h.change(how, a, y, n, e)
+                for _, y, _ in self.ground((None, None, x, None), e, h): h.change(how, a, y, n, e, signed)
         return h
     def load(self, log):
         """log: lines of JSON. {"event": noun, "t": ms, "end": ms, "id": ..., role: id, ...}, {"thing": id, "kind": ...} or {"fact": "has", "of": [a, b]}"""

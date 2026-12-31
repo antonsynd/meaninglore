@@ -41,7 +41,7 @@ class History:
         self.same.clear()
         s = self.spans.get(fact)
         if s and s[-1][1] > p: s[-1][1] = p
-    def change(self, how, name, x, n, e):       # n: a number, or why there is none
+    def change(self, how, name, x, n, e, signed=False):       # n: a number, or why there is none. signed: can it be negative?
         self.same.clear(); ls = self.levels.setdefault((name, x), [])
         def new():
             if isinstance(n, Problem): raise n
@@ -49,7 +49,7 @@ class History:
             old = ls[-1][1] if ls else self.amount(name, x)
             if isinstance(old, Problem): raise old
             return old + n if how == 'raises' else old - n
-        took = how == 'lowers' if isinstance(n, Problem) else n < 0 if how != 'lowers' else n > 0
+        took = how == 'lowers' or signed if isinstance(n, Problem) else n < 0 if how != 'lowers' else n > 0
         try: n = exact(new())
         except Problem as why: n = why          # said only if a rule or a question needs it
         ls.append((e.end, n, e, took))

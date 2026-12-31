@@ -60,7 +60,7 @@ def settle(m, f):
     def so_far(f, vs=()):       # "knows every opening": every one that is over by then. vs: the variables of 'every ...' around it, if nothing between turns the sentence round
         if f[0] == 'holds': return ('or', NOT(('over', f[3], f[4])), f) if f[3] in vs and f[1].split()[0] in KNOWING and not contains(f[4], f[3]) else f
         if f[0] == 'q':
-            v = f[2]; every = v in m.each and v not in m.firsts and w.is_a(f[3], 'event')
+            v = f[2]; every = v in m.known_each and not says(f[4], ('after', 'before', 'during', 'overlap', 'window', 'inside'))         # with a time of its own it's about those and no others
             return (*f[:4], so_far(f[4]), so_far(f[5], (*vs, ('v', v)) if f[1] == 'all' and every else vs if f[1] in ('all', 'ex') else ()))
         return tuple(so_far(x, vs if f[0] in ('and', 'or') else ()) if isinstance(x, tuple) and x and isinstance(x[0], str) else x for x in f)
     def apart(f):               # an answer isn't within 5 s after itself
@@ -82,6 +82,7 @@ def at(w, t, m):                # an amount as it is at the moment m, if events 
     return (*t[:3 if t[0] == 'amount' else 6], m) if t[0] in ('amount', 'agg') and t[1] in w.amounts and w.amounts[t[1]].changes else t
 def base(t): return t[1] if t[0] == 'plus' else t         # "5 cm more than her height": her height
 def moments(t): return t[{'amount': 3, 'agg': 6}.get(t[0], len(t)):]         # the moment of an amount that events change, if it has one
+def says(f, ks): return isinstance(f, tuple) and (f[:1] and isinstance(f[0], str) and f[0] in ks or any(says(c, ks) for c in f))
 def contains(f, x): return f == x or isinstance(f, tuple) and any(contains(c, x) for c in f)
 def NOT(f): return ('not', f)
 class Var:
@@ -114,7 +115,7 @@ def unwrap(v):                  # what a verb phrase is about, and what was atta
     while v[0] in AROUND: items = ((v[0], *v[2:]), *items); v = v[1]
     return v, items
 class Meaning:
-    def __init__(self, words): self.w = words; self.vars = {}; self.none = set(); self.each = set(); self.firsts = {}      # firsts: {the variable of "the first X": does the sentence say what is so?}
+    def __init__(self, words): self.w = words; self.vars = {}; self.none = set(); self.each = set(); self.known_each = set(); self.firsts = {}      # firsts: {the variable of "the first X": does the sentence say what is so?}
     def var(self, *a, **k): v = Var(*a, **k); self.vars[v.id] = v; return v.id
     def q(self, kind, v, which, body): return ('q', kind, v, self.vars[v].noun, which, body)
 
@@ -357,7 +358,8 @@ class Meaning:
         m = m or {}
         if f[0] == 'q':
             o = self.vars[f[2]]; v = self.var(o.noun, o.pos, o.label, o.hidden); m = {**m, f[2]: v}
-            if f[2] in self.each: self.each.add(v)
+            for vs in (self.each, self.known_each):
+                if f[2] in vs: vs.add(v)
             if f[2] in self.firsts: self.firsts[v] = self.firsts[f[2]]
             return ('q', f[1], v, f[3], self.fresh(f[4], m), self.fresh(f[5], m))
         if f[0] == 'v': return ('v', m.get(f[1], f[1]))
@@ -373,6 +375,7 @@ class Meaning:
         def said(m):
             def atom(y):
                 a, b = (y, x) if passive else (x, y)
+                if b and b[0] == 'v' and b[1] in self.each and b[1] not in self.firsts and p in (KNOWING | {k + ' of' for k in KNOWING}) and self.w.is_a(self.vars[b[1]].noun, 'event'): self.known_each.add(b[1])         # "knows every opening", but not "for every opening X, ... knows X"
                 if isinstance(p, tuple): return ('isa', x, p[1]) if p[1:] else ('is', x, y)
                 return ('fixed', p, a, b) if fixed else ('holds', p, a, b, m)
             if known: return self.known(obj, x, p, m)
@@ -392,6 +395,7 @@ class Meaning:
             if it[0] == 'nth': raise Unclear("'for the ... time' goes with something that happens")
             if it[0] == 'tp' and (cl := clause(it[1])[0]): self.while_(cl, it[1])
             if it[0] not in ('tp', 'adv'): raise Drop("%s isn't something that can be counted in time" % name)
+        if any(i[0] == 'tp' and i[1][0] == 'some' for i in items) and any(q == 'every' for q, _ in in_thing(obj)): raise Unclear("it isn't clear whether that is one moment for all of them. If so, put the time in front: 'At some moment during ..., ... every ...'. If not, start with 'For every ...'")
         if holding(obj, 'either') and only_timed(items) and any(i[0] == 'tp' and (i[1][0] == 'throughout' or any(q == 'every' for q, _ in in_time(i[1]))) for i in items): raise Unclear("with 'or', it isn't clear whether it has to be the same one all the time. If not, put the time in front: '%s ..., ... or ...'" % next({'throughout': 'Throughout', 'some': 'At some moment during'}.get(i[1][0], 'At the end of') for i in items if i[0] == 'tp'))
     def when(self, said, name, c, items):       # at which moments it is so. said: what is so at a moment
         advs = [i[1] for i in items if i[0] == 'adv']; ts = [i[1] for i in items if i[0] == 'tp'] + list(c.front)

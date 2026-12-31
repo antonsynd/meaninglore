@@ -351,10 +351,15 @@ def follows(doc, rules, claim, size=1, limit=20):
     w = World(doc, [*rules, claim], size); s = solver(limit); fs = [w.true(f) for f in rules]; c = w.true(claim); s.add(w.wf['they'] + w.wf['we'] + fs + [Not(c)]); r = s.check()
     return ('no', w.history(s.model())) if r == z3.sat else ('yes' if r == z3.unsat else 'unknown', None)
 def wanted(world, fs, most=24):
-    """-> ({kind of event: how many of ours the rules can ask for in this world}, whether that is all of them)"""
+    """-> ({kind of event: how many of ours the rules can ask for in this world}, whether that is all of them, the kinds that they can ask for in any way, also to reach an amount)"""
     w = world.w; ours_ = {e['kinds'][0] for e in world.events if e['side'] == 'we'}; got = dict.fromkeys(ours_, 0); others = world.things + [e for e in world.events if e['side'] == 'they']
     who = {k: v.subject for k, v in w.verb_of.items()}; changes = lambda p: {k for k in ours_ if any(what != 'needs' and g[1] == p for what, g in world.effects.get(k, ()))}
     mixed = lambda kind: any(w.is_a(k, kind) for k in ours_); moves = [m for k in ours_ for m in world.doc.changes.get(k, ())]; aims = {(a, 1) for how, a, _, _ in moves if how == 'lowers' and not w.amounts[a].negative}         # aims: the amounts that it can help to raise (1) or lower (-1)
+    said = set(); toward = lambda how, n, d: (d, how) in ((1, 'raises'), (-1, 'lowers')) or how == 'sets' or isinstance(n, tuple) and w.amounts[n[0]].negative         # said: those of them that a rule is about
+    def asked():
+        ks = {k for k, n in got.items() if n} | {k for k in ours_ for how, a, _, n in world.doc.changes.get(k, ()) for b, d in said if a == b and toward(how, n, d)}
+        while more := {x for k in ks for what, g in world.effects.get(k, ()) if what == 'needs' for x in changes(g[1])} - ks: ks |= more
+        return ks
     while True:
         new = dict.fromkeys(ours_, 0)
         def ask(ks, n, before=()):      # and what has to happen first, but not round in circles
@@ -368,7 +373,7 @@ def wanted(world, fs, most=24):
             if f[0] == 'cmp':
                 for x, d in ((f[2], 1), (f[3], -1)):
                     x = base(x)
-                    if x[0] in ('amount', 'agg'): aims.update((x[1], s) for s in (1, -1) if f[1] == '=' or x[0] == 'agg' and x[2] == 'average' and x[5] != TRUE or not good or s == d * good * (1 if f[1][0] == '>' else -1))
+                    if x[0] in ('amount', 'agg'): said.update((x[1], s) for s in (1, -1) if f[1] == '=' or x[0] == 'agg' and x[2] == 'average' and x[5] != TRUE or not good or s == d * good * (1 if f[1][0] == '>' else -1))
             if f[0] == 'not': return go(f[1], n, -good)
             if f[0] != 'q' or f[3] == 'moment':
                 for c in f:
@@ -382,8 +387,9 @@ def wanted(world, fs, most=24):
                 n *= max(sum(w.fits(o['kinds'], (f[3],)) for o in others) + mine, 1)
             go(f[4], n, way); go(f[5], n, good if not isinstance(f[1], tuple) else 0)
         for f in fs: go(f, 1, 1)
-        if max(new.values(), default=0) > most: return {k: min(n, most) for k, n in new.items()}, False
-        if new == got: return got, not any((d, how) in ((1, 'raises'), (-1, 'lowers')) or how == 'sets' or isinstance(n, tuple) and w.amounts[n[0]].negative for how, a, _, n in moves for b, d in aims if a == b) and not any(x[0] == 'agg' and (x[5] != TRUE or mixed(x[4])) or x[0] == 'q' and x[1][0] == 'share' and mixed(x[3]) for f in fs for x in walk(f))         # how many of our own it takes to reach a share, a total or a balance isn't worked out
+        aims |= said
+        if max(new.values(), default=0) > most: return {k: min(n, most) for k, n in new.items()}, False, {*ours_}
+        if new == got: return got, not any(toward(how, n, d) for how, a, _, n in moves for b, d in aims if a == b) and not any(x[0] == 'agg' and (x[5] != TRUE or mixed(x[4])) or x[0] == 'q' and x[1][0] == 'share' and mixed(x[3]) for f in fs for x in walk(f)), asked()         # how many of our own it takes to reach a share, a total or a balance isn't worked out
         got = new
 def ours(world, z):                 # z: a rule as the solver sees it. Can anything 'we' do change whether it's kept?
     mine = {str(v) for v in world.vars['we']}; todo = [z3.simplify(z)]; seen = set()
@@ -405,7 +411,7 @@ def trap(doc, rules, controls, size=1, limit=60):
             if r != 'clash': return r, None
             out = way_out(fs, 2 * room + 4, theirs)
             if out == z3.unsat:     # with room for everything the rules can ask for?
-                want, all_ = wanted(World(doc, fs, size, controls), fs)
+                want, all_, _ = wanted(World(doc, fs, size, controls), fs)
                 if any(n > size + 2 * room + 4 for n in want.values()): out = way_out(fs, want, theirs)
                 if out == z3.unsat: return ('clash', h) if all_ else ('unknown', None)
             if out != z3.sat: return 'unknown', None
@@ -422,7 +428,7 @@ def trap(doc, rules, controls, size=1, limit=60):
         if r == z3.unsat:
             s = solver(limit); s.add(can)
             if a and s.check() != z3.sat: return 'stuck', None, None         # nothing at all keeps the rules that aren't up to us
-            asked = {k for k, n in wanted(World(doc, fs, size, controls), fs)[0].items() if n}
+            *_, asked = wanted(World(doc, fs, size, controls), fs)
             if w.needy and asked: s.add(w.alone(asked) + [stuck]); r = s.check()
             return 'none' if r == z3.unsat else 'unknown', None, None         # what they do can need something that the rules ask of us, and then we may have a way out or not
         if r != z3.sat: return 'unknown', None, None

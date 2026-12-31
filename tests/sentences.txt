@@ -2204,3 +2204,15 @@ Ana must be less than 5 cm taller than the thief.
     REFUSED it isn't clear whether that rules out the other way round too. Say '... must not be at least 5 cm ... than ...'
 Ana must not be at least 5 cm taller than the thief.
     = the height of Ana is not at least 5 cm more than the height of the thief
+Ana must know every clue at some moment during every story night.
+    REFUSED it isn't clear whether that is one moment for all of them. If so, put the time in front: 'At some moment during ..., ... every ...'. If not, start with 'For every ...'
+At some moment during every story night, Ana must know every clue.
+    = for every story night: at some moment when it is in the story night: for every clue: Ana knows the clue at that moment
+For every clue X, Ana must know X at some moment during every story night.
+    = for every clue: for every story night: at some moment when it is in the story night: Ana knows the clue at that moment
+Ana must be richer than every guard at some moment during every story night.
+    REFUSED it isn't clear whether that is one moment for all of them. If so, put the time in front: 'At some moment during ..., ... every ...'. If not, start with 'For every ...'
+For every opening X, Ana must know X at the end of every story night.
+    = for every opening: for every story night: Ana knows the opening at the end of the story night
+Ana must know every opening after the first story night at the end of every story night.
+    REFUSED it isn't clear whether there is one story night for all, or one for every story night. Say 'For every story night X, ...', or for one: 'that happens ...'
