@@ -133,6 +133,8 @@ CASES = [
  ('an unknown kind in a parent', 'KINDS\ndoor: gate\n', None, "'gate' has to be listed before 'door'"),
  ('a name without a kind', 'KINDS\ncharacter\nNAMES\nAna\n', None, 'say what kind they are'),
  ('a word that is two things', 'KINDS\nleaf (leaves)\nleave (leaves)\n', None, "a form of both"),
+ ('its own base form', 'KINDS\ncharacter\ndoor\nNAMES\nAna: character\nthe gate: door\nEVENTS\ncharacter axes door | base axe | noun axing\nRULES\nAna must axe the gate.\nSCENES\n1 Ana axes the gate\n', None, []),
+ ('an unknown word in FIXED', 'KINDS\ndoor\nFIXED\ndoor has\n', None, 'line 4'),
  ('a kind listed twice', 'KINDS\ndoor\ndoor\n', None, 'listed twice'),
  ('a kind of itself', 'KINDS\ndoor: gate\ngate: door\n', None, ''),
  ('"with" in the event and in FIXED', SHOP.replace('answers request |', 'answers request with lamp |')+ 'FIXED\nanswer has lamp\n', [], 'two meanings'),
