@@ -15,6 +15,7 @@ defaults:
   run:
     shell: bash
 env:
+  GIT_DEFAULT_HASH: sha256        # what this repository uses. Without it, actions/checkout can't fetch the commit
   SEED: ${{ inputs.seed || github.run_number }}
 jobs:
   random:
