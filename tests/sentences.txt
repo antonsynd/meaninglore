@@ -2216,3 +2216,327 @@ For every opening X, Ana must know X at the end of every story night.
     = for every opening: for every story night: Ana knows the opening at the end of the story night
 Ana must know every opening after the first story night at the end of every story night.
     REFUSED it isn't clear whether there is one story night for all, or one for every story night. Say 'For every story night X, ...', or for one: 'that happens ...'
+## HOUSE
+There must be every guard that is always awake.
+    REFUSED 'there must be every ...' is always true. Say what every one must do or be, or how many there must be
+There must be every guard and a door.
+    REFUSED 'there must be every ...' is always true. Say what every one must do or be, or how many there must be
+At the end of every story night, there must be every guard.
+    REFUSED 'there must be every ...' is always true. Say what every one must do or be, or how many there must be
+Every locking must happen outside a siren call.
+    REFUSED say 'outside every ...'
+For every door, nobody must always know who opened the door and locked it.
+    REFUSED what someone knows here is one thing that happened, such as 'who opened the door' or 'that Ana opened the door'
+For every door, someone must always know who opened the door and locked it.
+    REFUSED what someone knows here is one thing that happened, such as 'who opened the door' or 'that Ana opened the door'
+Before the thief enters the vault, the thief must never be in the vault.
+    REFUSED that can mean all the time, or only at that moment. Say 'When ..., ... must already ...'
+Ana must always know that someone opened every door.
+    REFUSED it isn't clear whether it's the same person for every door. For the same one, say 'There must be a person that ...'. Otherwise put 'every door' first
+Ana must always know that someone opened exactly 1 door.
+    REFUSED it isn't clear whether it's the same person each time. Say 'There must be a person that ...', or give no number
+While Ana has at most 1 key, there must be a door.
+    REFUSED 'While' needs something that can change. Say 'If ...' for what never changes, or 'When ...' for something that happens
+While a door is locked, Ana must not be at least 5 cm taller than the thief.
+    REFUSED 'height' never changes, so it takes no time and no count
+While Ana is awake, every guard must be taller than a character.
+    REFUSED 'While ...' goes with 'must not' or with something that lasts. For something to be done, say 'When ...' and by when
+Before the thief enters the vault, every guard must be taller than a character.
+    REFUSED 'height' never changes, so it takes no time and no count
+At least 50% of guards must open at most 1 door.
+    REFUSED it isn't clear whether the guards count together or each. Say 'must each ...', or 'There must be ... that ...'
+## DOORS
+Ana must open at most 2 doors at least twice.
+    REFUSED it isn't clear whether the doors count together or each. Say 'must each ...', or 'There must be ... that ...'
+Every outage must happen outside a story night.
+    REFUSED say 'outside every ...'
+Only at most 1 guard may open the oak door unless the thief is awake.
+    REFUSED after 'only', give a name or say 'a ...'
+Every guard must open or lock the oak door during the first story night.
+    = for every guard: either (for every story night where there is no story night 2 where the start of the story night 2 is before the start of the story night: there is an opening of the oak door by the guard during the story night), or for every story night 3 where there is no story night 4 where the start of the story night 4 is before the start of the story night 3: there is a locking of the oak door by the guard during the story night 3
+How long was the oak door locked during a story night?
+    REFUSED 'how long' asks about the whole time, so leave the other time out
+While Ana is awake, Ana must not open any door and must not enter the kitchen.
+    = (there is no door where there is an opening of the door by Ana where Ana is awake just before the opening), and there is no entry of the kitchen by Ana where Ana is awake just before the entry
+## LOGS
+Only no server may answer a request.
+    REFUSED after 'only', give a name or say 'a ...'
+After a server logs a request for the last time, no token may be a token.
+    REFUSED that can mean all the time, or only at that moment. Say 'When ..., ... must then ...'
+At least 2 admins must approve at most 1 deploy.
+    REFUSED it isn't clear whether the admins count together or each. Say 'must each ...', or 'There must be ... that ...'
+Before a deploy, there must be exactly 1 admin.
+    REFUSED a time phrase with 'a ...' in front can mean one of them or every one. Say 'When ..., ...' or 'For every ..., ...', or put it last
+## HOUSE
+Ana must not open exactly 1 doors.
+    REFUSED it isn't a sentence this language knows
+Ana must open the last letter.
+    REFUSED 'last': say 'for the last time', or 'after the last ... of ...'
+What is the last purse of Ana?
+    REFUSED 'last': say 'for the last time', or 'after the last ... of ...'
+Ana must not be a thief.
+    REFUSED after 'not', say 'any', not 'a': 'not ... a ...' can mean none, or not one of them
+Did no thief see Ana with a key?
+    REFUSED after 'no', say 'any', not 'a': 'no ... a ...' can mean none, or not one of them
+## DOORS
+[Ana must then] open the oak door.
+    REFUSED it isn't a sentence this language knows
+[Ana must] open the first oak door.
+    REFUSED 'first': say 'for the first time', or put it in the rule: '... after the first failure'
+For any door X, Ana opened X and locked X.
+    REFUSED 'any door' goes with 'not', 'no', 'only' or a description. Here say 'every door' or 'a door'
+A dog must be seen by a guard with oak door at most 3 s before the dog.
+    REFUSED a guard has no time
+## LOGS
+No admin approved at most 1 deploy.
+    REFUSED it has 2 readings:
+        [No admin] approved at most 1 deploy.
+        No admin approved at most 1 deploy.   (no brackets say this. It means: there is no admin where (for at most 1 deploy: there is an approval of the deploy by the admin), and (open: 'not' with a number can be read in two ways. Say 'any ...' or 'more than ...'))
+## LOGS
+At least 90% of all requests must be answered.
+    = for at least 90% of all requests: there is an answer of the request
+At most 5% of all requests may fail.
+    = for at most 5% of all requests: there is a failure of the request
+Less than 5% of requests may fail.
+    = for less than 5% of all requests: there is a failure of the request
+Less than 5% of all requests may fail.
+    = for less than 5% of all requests: there is a failure of the request
+No more than 5% of all requests may fail.
+    = for at most 5% of all requests: there is a failure of the request
+What percentage of all requests failed?
+    = share: for what part of all requests: there is a failure of the request
+What percentage of all requests were answered?
+    = share: for what part of all requests: there is an answer of the request
+Every request's sender must be an admin.
+    REFUSED it isn't a sentence this language knows. It could be followed up to 'Every request'
+The average size of requests must be at most 5 MB.
+    = either (there is no request), or the average size of all requests is at most 5 MB
+The average size of all requests must be at most 5 MB.
+    = either (there is no request), or the average size of all requests is at most 5 MB
+The total size of requests must be at most 5 MB.
+    = the total size of all requests is at most 5 MB
+What is the average size of requests?
+    = amount: the average size of all requests
+What is the average size of all requests?
+    = amount: the average size of all requests
+What is the total size of requests?
+    = amount: the total size of all requests
+What is the total size of all requests?
+    = amount: the total size of all requests
+Every request's size must be at most 5 MB.
+    REFUSED it isn't a sentence this language knows. It could be followed up to 'Every request'
+Every answer must be 2 MB larger than its request.
+    REFUSED '2 MB more' can mean exactly that much, or at least that much. Say which
+Every answer must be at least 2 MB larger than its request.
+    = for every answer: the size of the answer is at least 2 MB more than the size of the request of the answer
+The size of every answer must be 2 MB more than the size of its request.
+    REFUSED '2 MB more' can mean exactly that much, or at least that much. Say which
+The size of every answer must be 2 MB less than the size of its request.
+    REFUSED '2 MB more' can mean exactly that much, or at least that much. Say which
+The server must answer every request exactly 5 s after the request.
+    = for every request: there is an answer of the request by the server exactly 5 s after the request
+The server must answer every request 5 s after the request.
+    = for every request: there is an answer of the request by the server exactly 5 s after the request
+The server must log every request within 5 s before the first answer of the request.
+    = for every request: for every answer of the request where there is no answer 2 of the request before the answer: there is a log of the request by the server at most 5 s before the answer
+The server must log every request exactly 5 s before the first answer of the request.
+    = for every request: for every answer of the request where there is no answer 2 of the request before the answer: there is a log of the request by the server exactly 5 s before the answer
+The server must log every request 5 s before the first answer of the request.
+    = for every request: for every answer of the request where there is no answer 2 of the request before the answer: there is a log of the request by the server exactly 5 s before the answer
+The server must log every request at most 5 s before the first answer of the request.
+    = for every request: for every answer of the request where there is no answer 2 of the request before the answer: there is a log of the request by the server at most 5 s before the answer
+The server must log every request at least 5 s before the first answer of the request.
+    = for every request: for every answer of the request where there is no answer 2 of the request before the answer: there is a log of the request by the server at least 5 s before the answer
+At most 5 s after a request fails, the server must log the request.
+    = for every request: for every failure of the request: there is a log of the request by the server at most 5 s after the failure
+Exactly 5 s after a request fails, the server must log the request.
+    = for every request: for every failure of the request: there is a log of the request by the server exactly 5 s after the failure
+5 s after a request fails, the server must log the request.
+    = for every request: for every failure of the request: there is a log of the request by the server exactly 5 s after the failure
+The server must log every request at most 5 s after the request fails.
+    = for every request: for every failure of the request: there is a log of the request by the server at most 5 s after the failure
+The server must log every request 5 s after the request fails.
+    = for every request: for every failure of the request: there is a log of the request by the server exactly 5 s after the failure
+The server must log every request within 5 s before the request fails.
+    = for every request: for every failure of the request: there is a log of the request by the server at most 5 s before the failure
+The server must log every request at most 5 s before the request fails.
+    = for every request: for every failure of the request: there is a log of the request by the server at most 5 s before the failure
+The server must log every request exactly 5 s before the request fails.
+    = for every request: for every failure of the request: there is a log of the request by the server exactly 5 s before the failure
+The server must log every request 5 s before the request fails.
+    = for every request: for every failure of the request: there is a log of the request by the server exactly 5 s before the failure
+The server must log every request after the request fails.
+    REFUSED it can happen more than once, so 'after ...' can mean the first time or the last. Say '... for the first time', or give a limit: 'within 10 s after ...'
+No request may be logged and answered by the server.
+    REFUSED 'not ... and ...' can mean neither, or not both together. Write one sentence for each, or say 'or' for neither
+Every request must be logged and answered by the server.
+    REFUSED it has 2 readings:
+        Every request must be logged and answered by the server.   (no brackets say this. It means: for every request: (there is a log of the request by the server), and there is an answer of the request by the server)
+        Every request must be logged and [answered by the server].
+Every request must be logged or answered by the server.
+    REFUSED it has 2 readings:
+        Every request must be logged or answered by the server.   (no brackets say this. It means: for every request: either (there is a log of the request by the server), or there is an answer of the request by the server)
+        Every request must be logged or [answered by the server].
+Every deploy must cost 100 euros more than the first deploy.
+    REFUSED '100 euros more' can mean exactly that much, or at least that much. Say which
+No deploy may cost less than the first deploy.
+    = there is no deploy where there is a deploy (deploy 2) where (there is no deploy 3 before the deploy 2), and the cost of the deploy is less than the cost of the deploy 2
+Every deploy must cost 100 euros less than the first deploy.
+    REFUSED '100 euros more' can mean exactly that much, or at least that much. Say which
+When a maintenance started, the server must log a request.
+    REFUSED it isn't a sentence this language knows. It could be followed up to 'When a maintenance started'
+When a maintenance ended, the server must log a request.
+    REFUSED it isn't a sentence this language knows. It could be followed up to 'When a maintenance ended'
+There must be no deploy that no admin approved.
+    = there is no deploy where there is no admin where there is an approval of the deploy by the admin
+There must be no deploy that an admin did not approve.
+    = there is no deploy where there is an admin where there is no approval of the deploy by the admin
+The server must not answer any request, unless the request has a token.
+    = there is no request where (there is no token where the request has the token), and there is an answer of the request by the server
+The server must log every request within the first 5 s after the request.
+    REFUSED 'first': say 'for the first time', or put it in the rule: '... after the first failure'
+Every 2 deploys must be at least 5 s apart.
+    REFUSED '2 deploys' can mean exactly or at least. Say which
+Every two retries by the same client must be at least 5 s apart.
+    = for every retry: for every retry 2 where the retry is not the retry 2, and the retry is by the client of the retry 2: the retry and the retry 2 are at least 5 s apart
+Every 2 retries by the same client must be at least 5 s apart.
+    = for every retry: for every retry 2 where the retry is not the retry 2, and the retry is by the client of the retry 2: the retry and the retry 2 are at least 5 s apart
+There must not be any deploy.
+    = there is no deploy
+There must be fewer than 3 deploys.
+    = there are fewer than 3 deploys
+Fewer than 3 requests may fail.
+    REFUSED 'may' alone allows something and rules nothing out, so there is nothing to check. Say 'Only ... may ...' or 'No ... may ...'
+Every service has fewer than 2 tokens.
+    = for every service: for fewer than 2 tokens: the service has the token
+Every request that a client retries exactly 2 times within 5 s after the request must be logged.
+    REFUSED 'the request' can't be part of its own description
+Every request that is retried exactly 3 times in total within 10 s after the request must be logged.
+    REFUSED it isn't a sentence this language knows. It could be followed up to 'Every request that is retried exactly 3 times'
+Every request that is retried exactly 3 times in total, each time after a failure, must be logged.
+    REFUSED 'each': say 'every ...'
+Every request that the server answers during every maintenance must be logged.
+    REFUSED it isn't clear whether there is one request for all, or one for every maintenance. Say 'For every maintenance X, ...', or for one: 'that happens ...'
+Every request that the server logs exactly once must be answered.
+    = for every request where there is exactly 1 log of the request by the server: there is an answer of the request
+Every request that the server logs for the first time during a maintenance must be answered.
+    REFUSED it has 2 readings:
+        Every request that the server [logs for the first time during a maintenance] must be answered.   (it isn't clear whether that is the first, second or last time ever, or only in that time. Say 'When ... for the ... time, ...', and put the time in the other half)
+        Every request [that the server logs for the first time] during a maintenance must be answered.
+Every request that is retried within 10 s after its failure, exactly 3 times in that period, must be logged.
+    REFUSED it isn't a sentence this language knows. It could be followed up to 'Every request that is retried within 10 s after its failure, exactly 3 times in that period'
+Did the server answer and log a request?
+    = yes: there is a request where (there is an answer of the request by the server), and there is a log of the request by the server
+Did the server log every request, and did a request fail?
+    REFUSED it isn't a sentence this language knows. It could be followed up to 'Did the server log every request'
+Was every request answered, and did no deploy fail?
+    REFUSED it isn't a sentence this language knows. It could be followed up to 'Was every request answered'
+There was a maintenance during which a request failed.
+    REFUSED it isn't a sentence this language knows. It could be followed up to 'There was a maintenance'
+There was a maintenance during which no request failed and the server logged every request.
+    REFUSED it isn't a sentence this language knows. It could be followed up to 'There was a maintenance'
+## HOUSE
+Everyone taller than 2 cm must be awake now.
+    REFUSED it isn't a sentence this language knows
+Everyone with a height of at least 2 cm must open a door.
+    REFUSED the word list doesn't give a person a height: a character or a door has one
+Someone in the kitchen must open a door.
+    REFUSED 'a person must' can mean every one, or some one. Say 'every ...', or 'There must be ... that ...'
+Everyone in the kitchen at the end of the first story night must open a door.
+    REFUSED a person has no time
+Every guard who is not Ana or the thief must open a door.
+    REFUSED it has 2 readings:
+        Every guard who is not [Ana or the thief] must open a door.
+        Every guard who [is not Ana] or the thief must open a door.
+Every character that is not Ana or the thief must open a door.
+    REFUSED it has 2 readings:
+        Every character that is not [Ana or the thief] must open a door.
+        Every character that [is not Ana] or the thief must open a door.
+Ana's height must be at least 2 cm.
+    = the height of Ana is at least 2 cm
+What is Ana's purse now?
+    = amount: the purse of Ana now
+What was Ana's purse at the end of the first story night?
+    = amount: for every story night where there is no story night 2 where the start of the story night 2 is before the start of the story night: the purse of Ana at the end of the story night
+What is the average height of characters?
+    = amount: the average height of all characters
+What is the average height of all characters?
+    = amount: the average height of all characters
+What is the average purse of characters now?
+    = amount: the average purse of all characters now
+What is the average purse of all characters now?
+    = amount: the average purse of all characters now
+What is the total purse of characters now?
+    = amount: the total purse of all characters now
+What is the total purse of all characters now?
+    = amount: the total purse of all characters now
+What was the average purse of characters at the end of the last story night?
+    = amount: for every story night where there is no story night 2 where the start of the story night 2 is after the start of the story night: the average purse of all characters at the end of the story night
+What was the total purse of all characters at the end of the last story night?
+    = amount: for every story night where there is no story night 2 where the start of the story night 2 is after the start of the story night: the total purse of all characters at the end of the story night
+At the end of the first story night after a siren call, Ana must be awake.
+    REFUSED a siren call lasts, so say 'the end of' or 'the start of' it
+At any moment, no door may be locked.
+    = at every moment: there is no door where the door is locked at that moment
+At any moment, Ana must not be awake.
+    = at every moment: Ana is not awake at that moment
+At a moment, Ana must be awake.
+    REFUSED 'a moment' can mean one of them or every one. Say 'every moment', or name an event
+While Ana is not awake, no door may be locked.
+    = at every moment when Ana is not awake at that moment: there is no door where the door is locked at that moment
+While Ana does not know the letter, Ana must not open any door.
+    = there is no door where there is an opening of the door by Ana where Ana does not know the letter just before the opening
+When a story night started, every door must be locked.
+    REFUSED it isn't a sentence this language knows. It could be followed up to 'When a story night started'
+When a story night ended, every door must be locked.
+    REFUSED it isn't a sentence this language knows. It could be followed up to 'When a story night ended'
+Every key must weigh 5 g more than the first key.
+    REFUSED '5 g more' can mean exactly that much, or at least that much. Say which
+No key may weigh less than any key that is red.
+    = there is no key where there is a key (key 2) where the key 2 is red, and the weight of the key is less than the weight of the key 2
+Ana must believe that the thief knows the letter now.
+    = Ana believes that the thief knows the letter now
+Ana must believe that the thief does not know the letter now.
+    = Ana believes that the thief does not know the letter now
+Ana must believe that the thief is not in the vault now.
+    = Ana believes that the thief is not in the vault now
+Ana must believe that the thief believes that the baker is awake now.
+    = Ana believes that the thief believes that the baker is awake now
+Ana must believe that the thief does not believe that the baker is awake now.
+    = Ana believes that the thief does not believe that the baker is awake now
+Every clue that Ana already knows must be known by the thief now.
+    REFUSED 'already' needs a 'When ...' to say at which moment
+Every clue that Ana then knows must be known by the thief now.
+    REFUSED 'then' needs a 'When ...' to say at which moment
+Every character that Ana saw for the first time during a story night must be awake now.
+    REFUSED it isn't clear whether that is the first, second or last time ever, or only in that time. Say 'When ... for the ... time, ...', and put the time in the other half
+Every key that Ana saw a character with must be red.
+    = for every key where there is a character where there is a sighting of the character by Ana with the key: the key is red
+Every character that Ana paid with a worth of 5 euros must be awake now.
+    = for every character where there is a payment of the character by Ana where the worth of the payment is exactly 5 euros: the character is awake now
+Every character must be Ana or the thief.
+    = for every character: either the character is Ana, or the character is the thief
+Ana opened and locked a door.
+    = there is a door where (there is an opening of the door by Ana), and there is a locking of the door by Ana
+Every door must be opened and locked by Ana.
+    REFUSED it has 2 readings:
+        Every door must be opened and locked by Ana.   (no brackets say this. It means: for every door: (there is an opening of the door by Ana), and there is a locking of the door by Ana)
+        Every door must be opened and [locked by Ana].
+Every door must be opened or locked by Ana.
+    REFUSED it has 2 readings:
+        Every door must be opened or locked by Ana.   (no brackets say this. It means: for every door: either (there is an opening of the door by Ana), or there is a locking of the door by Ana)
+        Every door must be opened or [locked by Ana].
+Ana must open a door exactly 2 times within 5 s after the first gift.
+    REFUSED it isn't clear whether it's the same door each time. Say 'There must be a door that ...', or give no number
+Ana must open a door within 5 s after the first gift exactly 2 times.
+    REFUSED it isn't clear whether it's the same door each time. Say 'There must be a door that ...', or give no number
+Every door must be always locked.
+    = for every door: at every moment: the door is locked at that moment
+Every door must be already locked at the end of every story night.
+    REFUSED it says twice when this holds
+The baker's key must be red.
+    REFUSED the word list doesn't say that a character has one key
+Ana knew a clue, and the thief entered the vault, and the baker opened a door.
+    REFUSED say when: 'always', 'throughout ...' or 'at the end of ...'
+Ana entered the vault and the thief entered the kitchen.
+    = (there is an entry of the vault by Ana), and there is an entry (entry 2) of the kitchen by the thief

@@ -1,6 +1,6 @@
 """The verdicts against answer keys written by others: log_key.py and story_key.py come from separate agents that saw only a page of
 reading rules, never this code or the prototype. The checks in MORE were written by hand from the meaning of each sentence.
-  python3 tests/test_keys.py [histories per process] [stories per process]"""
+  python3 tests/test_keys.py [histories per process] [stories per process] [seed]"""
 import sys, os, random, collections, multiprocessing
 sys.path[:0] = [os.path.dirname(os.path.dirname(os.path.abspath(__file__))), os.path.join(os.path.dirname(os.path.abspath(__file__)), 'keys')]
 from meaninglore import Document, Words, read
@@ -159,9 +159,9 @@ def stories(args):
             if sorted(map(repr, map(fact, d.state(t)))) != sorted(map(repr, story_key.true_after(J, t))): wrong.append((J, t, 'state'))
     return n, wrong, kinds
 if __name__ == '__main__':
-    n = int(sys.argv[1]) if len(sys.argv) > 1 else 1500; m = int(sys.argv[2]) if len(sys.argv) > 2 else 400; bad = 0
+    n = int(sys.argv[1]) if len(sys.argv) > 1 else 1500; m = int(sys.argv[2]) if len(sys.argv) > 2 else 400; seed = 1000 * int(sys.argv[3]) if len(sys.argv) > 3 else 0; bad = 0
     with multiprocessing.get_context('fork').Pool(CPUS) as pool:
-        a = pool.map_async(logs, [(s, n) for s in range(CPUS)]); b = pool.map_async(stories, [(100 + s, m) for s in range(CPUS)]); a, b = a.get(), b.get()
+        a = pool.map_async(logs, [(seed + s, n) for s in range(CPUS)]); b = pool.map_async(stories, [(seed + 100 + s, m) for s in range(CPUS)]); a, b = a.get(), b.get()
     wrong = sum((x[1] for x in a), collections.Counter()); yes = sum((x[2] for x in a), collections.Counter())
     print('logs: %d sentences on %d random logs, %d verdicts, %d wrong' % (a[0][0], n * CPUS, a[0][0] * n * CPUS, sum(wrong.values())))
     for s, c in wrong.items(): bad += c; c and print('   WRONG', c, s)

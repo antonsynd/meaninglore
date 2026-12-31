@@ -39,6 +39,8 @@ The baker must never know any opening of the iron gate.
 At the end of scene 5, the baker must know who opened the oak gate.
 Between scene 2 and scene 4, the thief must not open any door.
 The oak gate must be locked throughout scene 4.
+When a character finds the coin, Ana must be in the vault throughout the 2 scenes after the find.
+When a character opens a door, the oak gate must be locked throughout the 2 scenes after the opening.
 At least 50% of openings must happen after scene 1.
 The first opening of the oak gate must happen after scene 1.
 The thief must not open any door unless Ana knows the letter.
@@ -100,12 +102,14 @@ def work(args):
                     for i, (_, _, _, l) in enumerate(d.scenes):             # a line that names an opening that isn't there
                         if not off & d.marks.get(i, set()) and {x for x in (l[2].values() if l[0] == 'event' else [a[1] for a in l[1][2:4] if a]) if x in ids and x not in h.by_id}: new.add((i, 'need', None))
                     for x in new - full: broken.setdefault(x, set()).add((way, skip))
-        d.history = usual; got = {}
+        d.history = usual; got = {}; whats = {}
         for what, rs in d.paths():
             if what is None: n['given up'] += len(rs); [broken.pop(x, None) for x in rs]; missing |= {*rs}; continue
             skip = {m for m in what if m[0] != 'if'}; sides = [{*m[1:]} for m in what if m[0] == 'if']; ways = [w for w in itertools.product(*d.choices) if all(s & {*w} for s in sides)]
-            for r in rs: got.setdefault(d.key(r), set()).update((w, tuple(l for l in labels if l in skip)) for w in ways)
+            for r in rs: whats.setdefault(r, []).append(what); got.setdefault(d.key(r), set()).update((w, tuple(l for l in labels if l in skip)) for w in ways)
         n['things that fail on some path'] += len(broken); fewest = lambda ps: {w: min(len(s) for v, s in ps if v == w) for w, _ in ps}
+        for x, ws in whats.items():
+            if any(i != j and {*a} <= {*b} for i, a in enumerate(ws) for j, b in enumerate(ws)): bad.append(('%s is reported more often than it has to be: %s' % (x, ws), built()[len(WORDS):]))
         for x in {*broken, *got}:
             a, b = got.get(x, set()), broken.get(x, set()); n['of them only with several skipped'] += min((len(s) for _, s in b), default=0) > 1; n['of them only with something else picked'] += bool(b) and bool(d.choices) and len(fewest(b)) < len([*itertools.product(*d.choices)])
             if x in missing and (d.choices or not a): continue          # the evaluator stops at an amount that nobody gave, also where the rule is kept whatever the amount is

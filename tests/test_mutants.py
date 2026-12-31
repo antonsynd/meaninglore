@@ -7,10 +7,10 @@ from concurrent.futures import ThreadPoolExecutor
 from words import CPUS
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 ALLOWED = .2
-TESTS = [['test_sentences.py'], ['test_files.py'], ['test_docs.py'], ['test_states.py', '300'], ['test_solver.py'], ['test_paths.py', '8'], ['test_keys.py', '40', '40'], ['test_properties.py', '4'], ['test_fuzz.py', '4', '3']]        # the quickest first
+TESTS = [['test_sentences.py'], ['test_files.py'], ['test_docs.py'], ['test_states.py', '300'], ['test_solver.py'], ['test_clash.py', '8', '3'], ['test_paths.py', '8'], ['test_keys.py', '40', '40'], ['test_properties.py', '4'], ['test_fuzz.py', '4', '3']]        # the quickest first
 SWAP = {ast.Lt: ast.LtE, ast.LtE: ast.Lt, ast.Gt: ast.GtE, ast.GtE: ast.Gt, ast.Eq: ast.NotEq, ast.NotEq: ast.Eq, ast.In: ast.NotIn, ast.NotIn: ast.In, ast.Is: ast.IsNot, ast.IsNot: ast.Is, ast.Add: ast.Sub, ast.Sub: ast.Add, ast.And: ast.Or, ast.Or: ast.And}
 def mutants(tree):
-    """(line, what changes, change, undo)"""
+    """(line, what changes, change, undo, and what to call it if the text doesn't show it)"""
     def put(o, name, new):
         old = getattr(o, name); return lambda: setattr(o, name, new), lambda: setattr(o, name, old)
     for n in ast.walk(tree):
@@ -23,21 +23,21 @@ def mutants(tree):
         if isinstance(n, ast.BinOp) and type(n.op) in SWAP and not any(isinstance(x, (ast.Constant, ast.JoinedStr)) and isinstance(getattr(x, 'value', ''), str) for x in (n.left, n.right)): yield at, n, *put(n, 'op', SWAP[type(n.op)]())
         if isinstance(n, ast.UnaryOp) and isinstance(n.op, ast.Not): yield at, n, *put(n, 'operand', ast.UnaryOp(ast.Not(), n.operand))
         if isinstance(n, ast.IfExp): yield at, n, *put(n, 'test', ast.UnaryOp(ast.Not(), n.test))
-        if isinstance(n, ast.If): yield at, n.test, *put(n, 'test', ast.Constant(False)); yield at, n.test, *put(n, 'test', ast.Constant(True))
+        if isinstance(n, ast.If): yield at, n.test, *put(n, 'test', ast.Constant(False)), 'never'; yield at, n.test, *put(n, 'test', ast.Constant(True)), 'always'
         if isinstance(n, ast.comprehension):
-            for i in range(len(n.ifs)): yield at or n.iter.lineno, n.ifs[i], *put(n, 'ifs', n.ifs[:i] + n.ifs[i + 1:])
+            for i in range(len(n.ifs)): yield at or n.iter.lineno, n.ifs[i], *put(n, 'ifs', n.ifs[:i] + n.ifs[i + 1:]), 'left out'
         if isinstance(n, ast.Constant) and type(n.value) in (int, bool): yield at, n, *put(n, 'value', not n.value if type(n.value) is bool else n.value + 1)
         for name in ('body', 'orelse'):     # leave a statement out
             b = getattr(n, name, None)
             if isinstance(b, list):
                 for i, s in enumerate(b):
-                    if isinstance(s, (ast.Assign, ast.AugAssign, ast.Raise, ast.Return)) or isinstance(s, ast.Expr) and not isinstance(s.value, ast.Constant): yield s.lineno, s, *put(n, name, [*b[:i], ast.Pass(), *b[i + 1:]])
+                    if isinstance(s, (ast.Assign, ast.AugAssign, ast.Raise, ast.Return)) or isinstance(s, ast.Expr) and not isinstance(s.value, ast.Constant): yield s.lineno, s, *put(n, name, [*b[:i], ast.Pass(), *b[i + 1:]]), 'left out'
 SOURCE = {f: open('%s/meaninglore/%s' % (ROOT, f), encoding='utf-8').read() for f in sorted(os.listdir(ROOT + '/meaninglore')) if f.endswith('.py') and f != '__init__.py'}       # read once, so the package can be worked on meanwhile
 def plan(): return [(f, m[0], i) for f, s in SOURCE.items() for i, m in enumerate(mutants(ast.parse(s)))]        # (file, line, number)
 def text_of(f, i):              # -> (the file with that mistake, before, after)
     tree = ast.parse(SOURCE[f])
-    for j, (_, n, do, undo) in enumerate(mutants(tree)):
-        if j == i: was = ast.unparse(n); do(); return ast.unparse(tree), was, ast.unparse(n) if not isinstance(n, ast.stmt) else 'left out'
+    for j, (_, n, do, undo, *what) in enumerate(mutants(tree)):
+        if j == i: was = ast.unparse(n); do(); return ast.unparse(tree), was, what[0] if what else ast.unparse(n)
 def copy_to(d):
     for x in ('meaninglore', 'tests', 'docs', 'examples', 'README.md'): (shutil.copytree if os.path.isdir('%s/%s' % (ROOT, x)) else shutil.copy)('%s/%s' % (ROOT, x), '%s/%s' % (d, x))
 def judge(d, f, new):           # the test that notices, or None

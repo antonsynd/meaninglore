@@ -1,5 +1,5 @@
 """Things that hold for a while, against checks written by hand. The checks replay the events into a list of snapshots, one per
-moment; the evaluator in model.py works with spans instead.      python3 tests/test_states.py [histories]"""
+moment; the evaluator in model.py works with spans instead.      python3 tests/test_states.py [histories] [seed]"""
 import sys, os, random, collections
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [os.path.dirname(HERE)]
 from meaninglore import Document, read
@@ -79,7 +79,7 @@ ASK = {"What is the purse of the thief now?": lambda w: w.snap[-1][3]['the thief
  "Who is in the vault now?": lambda w: sorted(p for p, r in w.snap[-1][2].items() if r == 'the vault'), "Which doors are not locked now?": lambda w: sorted(set(DOORS) - w.snap[-1][0]), "How many characters are awake now?": lambda w: len(w.snap[-1][1]),
  "Is every door locked now?": lambda w: w.snap[-1][0] == set(DOORS)}
 if __name__ == '__main__':
-    n = int(sys.argv[1]) if len(sys.argv) > 1 else 3000; d = Document(HOUSE); rng = random.Random(1); wrong = collections.Counter(); yes = collections.Counter()
+    n = int(sys.argv[1]) if len(sys.argv) > 1 else 3000; d = Document(HOUSE); rng = random.Random(int(sys.argv[2]) if len(sys.argv) > 2 else 1); wrong = collections.Counter(); yes = collections.Counter()
     fs = {s: read(d.words, s, None, 'CLAIM').formula for s in CHECKS}; qs = {s: read(d.words, s, None, 'QUESTION') for s in ASK}
     for _ in range(n):
         w = World(rng); d.history = h = w.history(d)

@@ -547,6 +547,7 @@ class Meaning:
             n = s[1]
             if n[0] == 'np' and n[1][0] in ('nth', 'share'): raise Drop("'there must be' goes with 'a ...' or a number")
             if n[0] == 'name' or n[0] in ('both', 'either') and any(x[0] == 'name' for x in n[1:]): raise Drop("'there must be' goes with 'a ...' or a number, not with a name")
+            if any(x[0] == 'np' and x[1] == 'every' for x in (n[1:] if n[0] in ('both', 'either') else [n])): raise Unclear("'there must be every ...' is always true. Say what every one must do or be, or how many there must be")
             event = n[0] == 'np' and self.w.is_a(n[2][1], 'event')
             if c.need and event and not in_time_for(c.need, [*c.front, *described(n[2][2])]): raise Unclear("say %s, for example '%s within 10 s after ...'" % (c.need, an(n[2][1])))
             return self.thing(s[1], lambda x: AND(*[self.time(p, x, c) for p in c.front], *[w(x) for w in c.whiles]), c.but(deep=not event))

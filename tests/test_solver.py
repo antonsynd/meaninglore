@@ -23,6 +23,9 @@ HEARD = PAIR % "character judges opening | noun judgement\n" + "STATES\ncharacte
 SHOP = "KINDS\nclient\nshop\nNAMES\nAna: client\nBo: shop\nEVENTS\nclient pays shop | noun payment\n  lowers the balance of the client by the size of the payment\n  raises the balance of the shop by the size of the payment\nshop refunds client | noun refund\n  lowers the balance of the shop by the size of the refund\n  raises the balance of the client by the size of the refund\nclient asks shop | noun request\nAMOUNTS\nclient or shop has balance in euros\npayment or refund has size in euros\nSTART\nThe balance of Ana is 5 euros.\nThe balance of Bo is 5 euros.\n"
 HUM = "KINDS\ncharacter\nsong\nNAMES\nAna: character\nthe ballad: song\nSTATES\ncharacter hears song\ncharacter hears of song\n"
 SING = ["The thief must not unlock any door.", "When the thief opens the oak door, Ana must sing to the thief within 5 s after the opening.", "Ana must not sing to the thief."]
+SLOW = "KINDS\ncharacter\ndoor\nNAMES\nAna, the thief: character\nthe oak door: door\nEVENTS\ncharacter guards door | noun watch | lasting\n  starts the door is locked\ncharacter opens door | noun opening\nSTATES\ndoor is locked\n"
+WATCH = "When the thief opens the oak door, Ana must guard the oak door within 10 s after the opening."
+KEYS = HOUSE.replace("NAMES\n", "NAMES\nthe old key: key\n") + "START\nThe baker has the old key.\n"
 CLASHES = [     # word list, rules, who, clash? (the numbers of the rules that clash), size of the world if not 1
     (LOGS, [A], 'the server', None), (LOGS, [A, B], 'the server', [0, 1]), (LOGS, [A2, B], 'the server', None), (LOGS, [A2, B, L], 'the server', [0, 1, 2]), (LOGS, [A, L], 'the server', None),
     (LOGS, [C, D % 6], 'client', [0, 1]), (LOGS, [C, D % 5], 'client', None),        # retries at 0, 5 and 10 s just fit
@@ -65,9 +68,17 @@ CLASHES = [     # word list, rules, who, clash? (the numbers of the rules that c
     (HEARD, ["When the thief judges an opening, Ana must sing to the thief within 5 s after the judgement.", "Ana must not sing to the thief."], 'Ana', [0, 1]),         # what they do can still be about something of ours
     (EARNS, ["The purse of Ana must be at least 1 euro now.", *SING[1:]], 'Ana', 'unknown'),        # nor if we have to unlock it to earn something
     (SHOP, ["When a client asks a shop, the shop must refund the client with a size of at least 3 euros within 5 s after the request."], 'Bo', 'unknown', 2),         # both sides change the same balance
+    (PAIR % "" + "STATES\ndoor is locked\n", ["The oak door must never be locked.", "Ana must sing to the thief."], 'Ana', None), (PAIR % "" + "STATES\ndoor is locked\n", ["The oak door must never be locked.", *SING[1:]], 'Ana', [1, 2]),        # no one can lock it, so it isn't up to Ana
+    (PAIR % "  needs the door is locked\n  ends the door is locked\ncharacter locks door | noun locking\n  starts the door is locked\n" + "STATES\ndoor is locked\nSTART\nThe purse of Ana is 0 euros.\nAMOUNTS\ncharacter has purse in euros\n",
+        ["When the thief opens the oak door, Ana must lock the oak door within 1 s after the opening.", "Ana must lock the oak door exactly once."], 'Ana', 'unknown'),         # the thief can wait for the one time
+    (SLOW, [WATCH, "No watch by Ana may last less than 20 s."], 'Ana', [0, 1]),         # all of it has to be within the 10 s
+    (LOGS, ["At least 50% of answers must be smaller than 1 MB."], 'the server', None), (HOUSE, ["Ana must always believe that the thief is awake.", "Ana must never believe that the baker is awake."], 'Ana', None),
     (HEARD, ["The thief must open the oak door.", "The thief must never know any opening."], 'the thief', None)]         # nobody knows at the start what is still to come
 FOLLOWS = [     # word list, rules, claim, does it follow?
     (LOGS, [A], A.replace('200', '300'), 'yes'), (LOGS, [A], A.replace('200', '100'), 'no'), (LOGS, [A], "Every request must be answered.", 'yes'),
+    (KEYS, [], "The baker must have a key.", 'yes'), (KEYS, [], "The thief must have a key.", 'no'),
+    (HOUSE, ["The average purse of all characters must be at most 4 euros at the end of every story night."], "The average purse of all characters must always be at most 4 euros.", 'no'),
+    (SLOW, ["The oak door must never be locked."], "The thief must not guard the oak door.", 'yes'), (SLOW, ["The thief must not guard the oak door."], "The oak door must never be locked.", 'no'),         # locked at the end of the watch
     (LOGS, ["There must be an admin that approves every deploy."], "Every deploy must be approved by an admin.", 'yes'), (LOGS, ["Every deploy must be approved by an admin."], "There must be an admin that approves every deploy.", 'no'),
     (HUM, ["Ana must hear the ballad now."], "Ana must hear of the ballad now.", 'no'),        # only what is known is also known of
     (LOGS, [B], "No answer by the server may happen during any maintenance.", 'yes'), (LOGS, ["The server must log every request exactly once."], "The server must log every request at most twice.", 'yes'),

@@ -14,6 +14,8 @@ from meaninglore import meaning, reading
 from meaninglore.say import Say
 from meaninglore.words import an, exact
 from words import LOGS, HOUSE, CPUS
+SLOW = HOUSE        # what is done to a door takes time, and counts from its end
+for x in ('opening', 'locking', 'unlocking'): SLOW = SLOW.replace('noun %s\n' % x, 'noun %s | lasting\n' % x)
 DEPTH = {}
 def depths():                   # how deep the shallowest tree of each symbol is
     for s in CLASSES: DEPTH[s] = 0
@@ -205,7 +207,7 @@ def history(rng, doc, many=7):
     sizes = {(a.name, x): rng.choice((0, 1, 2, 2, 5, 200, exact('1.5'))) for a in w.amounts.values() for x, k in [*((x, k) for x, k in [*w.names.items(), *things.items()]), *((e.id, (e.kind,)) for e in evs)] if w.fits(k, a.kinds)}
     doc.begin = facts(w.states); return doc.run(evs, things, facts(w.fixed), sizes)
 def work(args):
-    seed, seconds, solver = args; rng = random.Random(seed); end = time.time() + seconds; n = collections.Counter(); bad = []; docs = [Document(LOGS), Document(HOUSE)]; seen = set()
+    seed, seconds, solver = args; rng = random.Random(seed); end = time.time() + seconds; n = collections.Counter(); bad = []; docs = [Document(LOGS), Document(HOUSE), Document(SLOW)]; seen = set()
     if solver: import z3; from meaninglore import solve
     while time.time() < end:
         d = rng.choice(docs); w = d.words
@@ -240,6 +242,7 @@ def work(args):
                 x = solve.World(d, [f], 1); z = solve.solver(3); z.set('random_seed', rng.randrange(1000)); z.add(x.wf['they'] + x.wf['we']); said = x.true(f)
                 for _ in range(3):          # any history of the solver's, whatever it says about the sentence
                     z.push(); z.add([v if v.sort() == z3.BoolSort() else v > rng.choice([0, 0, 100]) for v in rng.sample(x.vars['they'], min(3, len(x.vars['they'])))])
+                    ts = [e[k] for e in x.events for k in ('t', 'end')]; ts and z.add([a == b for a, b in [rng.sample(ts, 2)] if rng.random() < .5])         # two times that fall together
                     if str(z.check()) != 'sat': z.pop(); n['solver histories refused'] += 1; continue
                     m = z.model(); n['solver histories'] += 1; h = x.history(m)
                     if z3.is_true(m.eval(said, model_completion=True)) != h.true(f): bad.append((s, 'the solver misjudges a history', *solve.tell(d, h)))

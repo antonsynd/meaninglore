@@ -61,6 +61,7 @@ python3 tests/test_sentences.py   # what about 1000 sentences mean, or why they 
 python3 tests/test_keys.py        # verdicts against the answer keys, on random logs and stories
 python3 tests/test_states.py      # states and time against checks written by hand
 python3 tests/test_solver.py      # clashes worked out by hand
+python3 tests/test_clash.py       # clashes in random stories, against trying every answer
 python3 tests/test_paths.py       # scenes that can be skipped or picked: the solver against running every path
 python3 tests/test_fuzz.py        # random sentences: crashes, brackets, and solver against evaluator. About a minute
 python3 tests/test_files.py       # whole files and logs: reports, answers and refusals

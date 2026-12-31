@@ -8,7 +8,7 @@ Meaninglore is a controlled English in which every accepted sentence has exactly
 
 ## Commands
 
-There is no build step, linter or test framework. Each test is a script that exits non-zero on failure. Install z3 first (`pip install -r requirements.txt`). Only `clash` and scenes marked `(optional)` or `(if ...)` need it, but without it `test_docs.py` and `test_files.py` crash, `test_solver.py` and `test_paths.py` are skipped and still pass, and `test_fuzz.py` leaves out the comparison with the solver.
+There is no build step, linter or test framework. Each test is a script that exits non-zero on failure. Install z3 first (`pip install -r requirements.txt`). Only `clash` and scenes marked `(optional)` or `(if ...)` need it, but without it `test_docs.py` and `test_files.py` crash, `test_solver.py`, `test_paths.py` and `test_clash.py` are skipped and still pass, and `test_fuzz.py` leaves out the comparison with the solver.
 
 ```
 python3 -m meaninglore check FILE [--log LOG]          # also: read, ask, words, clash (see README.md)
@@ -17,16 +17,19 @@ python3 -m meaninglore read FILE "one sentence"        # what one sentence means
 python3 tests/test_sentences.py [--update]             # sentences.txt: the meaning of each sentence, or the refusal
 python3 tests/test_files.py                            # whole files and logs: reports, answers, refusals
 python3 tests/test_docs.py [--update]                  # sentences quoted in the docs, and the output of the examples
-python3 tests/test_states.py [histories]
+python3 tests/test_states.py [histories] [seed]
 python3 tests/test_solver.py
 python3 tests/test_paths.py [stories] [seed]           # optional scenes and choices: the solver against running every path
-python3 tests/test_keys.py [histories] [stories]       # a quick run: 40 40
+python3 tests/test_keys.py [histories] [stories] [seed]   # a quick run: 40 40
+python3 tests/test_clash.py [seconds] [seed]           # random stories: `clash` against trying every answer
 python3 tests/test_properties.py [seconds] [seed]
 python3 tests/test_fuzz.py [seconds] [seed]
 python3 tests/test_mutants.py [how many|all] [seed] [file]   # plants mistakes in a copy of the package; 300 take about 5 minutes
 ```
 
 The first six take seconds, so run them after any change. The random tests start one process per core, and their sizes and seconds are per process. `PROCS=2` limits that when running several side by side.
+
+GitHub runs the quick tests and a minute of each random one on every push (`.github/workflows/tests.yml`), and long runs with planted mistakes every night (`nightly.yml`). The seed and the command of a nightly run are in its summary.
 
 To try one sentence with the word lists the tests use (`LOGS`, `HOUSE`, `DOORS`, `GATES` in `tests/words.py`):
 

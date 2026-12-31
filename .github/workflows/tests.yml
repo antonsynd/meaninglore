@@ -1,0 +1,43 @@
+# The quick tests and a short run of the random ones, on every push. The long runs are in nightly.yml.
+name: tests
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/mainline' }}
+defaults:
+  run:
+    shell: bash
+jobs:
+  test:
+    # a branch of this repository has had its run from the push already
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: quick
+            run: for t in sentences files docs states solver; do echo "== $t"; python3 tests/test_$t.py || bad=1; done; exit ${bad:-0}
+          - name: paths and keys
+            run: python3 tests/test_paths.py && python3 tests/test_keys.py 40 40
+          - name: properties
+            run: python3 tests/test_properties.py 60
+          - name: fuzz
+            run: python3 tests/test_fuzz.py 60
+          - name: clash
+            run: python3 tests/test_clash.py 60
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: ${{ matrix.run }}

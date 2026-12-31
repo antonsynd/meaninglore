@@ -7,16 +7,21 @@ Brackets:   writing down any group of an accepted sentence changes nothing.
 Words:      other nouns in the word list change nothing but those nouns.
 Histories:  moved in time, with other ids, or read from a log with its lines in any order, a history gets the same verdict.
 Reports:    a file has something to report exactly when one of its rules is false.
+Choices:    a story with choices and optional scenes says on each path what the story says in which only those scenes are written down,
+            and it doesn't matter what the options are called or in which order they come.
 Short cuts: the parser and the evaluator skip work that can't matter. Without the short cuts they say the same.
                                                                   python3 tests/test_properties.py [seconds per process] [seed]"""
 import sys, os, re, ast, json, random, time, collections, multiprocessing, traceback
 sys.path[:0] = [os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
-from meaninglore import Document, Refused, Words, read, readings
+from meaninglore import Document, Problem, Refused, Words, read, readings
 from meaninglore.model import Event, History
 from meaninglore.reading import Chart, cover, join, split
 from meaninglore.resolve import canon
 from test_fuzz import Typed, history
+from test_paths import WORDS, RULES, CHOICES, make, fit, fails
 from words import LOGS, HOUSE, CPUS
+try: import z3
+except ImportError: z3 = None
 
 # <a|b> is a choice: the first option everywhere in the group, or the second everywhere
 SAME = [(LOGS, *g) for g in [
@@ -49,7 +54,16 @@ SAME = [(LOGS, *g) for g in [
  ('Every door must always be locked.', 'At every moment, every door must be locked.'),
  ('Every door must be locked throughout every story night.', 'During every story night, every door must always be locked.', 'Throughout every story night, every door must be locked.'),
  ('Every character must know every clue at the end of every story night.', 'Every clue must be known by every character at the end of every story night.'),
- ('Ana must <open|lock> every door.', 'Every door must be <opened|locked> by Ana.')]]
+ ('Ana must <open|lock> every door.', 'Every door must be <opened|locked> by Ana.'),
+ # amounts that change, differences, and what is known of
+ ('Ana must always have a purse of at least 1 euro.', 'The purse of Ana must always be at least 1 euro.', 'At every moment, Ana must have a purse of at least 1 euro.', 'The purse of Ana must never be less than 1 euro.'),
+ ('Ana must be at least 2 euros richer than the thief at the end of every story night.', 'The thief must be at least 2 euros poorer than Ana at the end of every story night.', 'The purse of Ana must be at least 2 euros more than the purse of the thief at the end of every story night.'),
+ ('While the purse of Ana is less than 2 euros, Ana must not open any door.', 'While Ana has a purse of less than 2 euros, Ana must not open any door.', 'When Ana opens a door, Ana must already have a purse of at least 2 euros.'),
+ ('When Ana pays a character, Ana must then have a purse of at most 5 euros.', 'When Ana pays a character, the purse of Ana must then be at most 5 euros.', 'When a character is paid by Ana, Ana must then have a purse of at most 5 euros.'),
+ ('The average purse of all characters must never be more than 4 euros.', 'The average purse of all characters must always be at most 4 euros.'),
+ ('At every moment, no room may be cosier than 3 °C.', 'Every room must always have a warmth of at most 3 °C.'),
+ ('The thief must never know of any opening.', 'At every moment, the thief must not know of any opening.', 'For every opening, the thief must never know of the opening.', 'For every door, the thief must never know that anyone opened the door.'),
+ ('For every character X, X must never know of any opening.', 'At every moment, no character may know of any opening.')]]
 FOLLOWS = [(LOGS, *g) for g in [
  ('The server must answer every request within 200 ms after the request.', 'The server must answer every request within 10 s after the request.', 'The server must answer every request.', 'Every request must be answered.'),
  ('The server must log every request exactly 2 times.', 'The server must log every request at least twice.', 'The server must log every request.'),
@@ -63,7 +77,12 @@ FOLLOWS = [(LOGS, *g) for g in [
  ('Every 2 retries of the same request must be at least 6 s apart.', 'Every 2 retries of the same request must be at least 3 s apart.')]] + [(HOUSE, *g) for g in [
  ('Every door must always be locked.', 'Every door must be locked throughout every story night.', 'Every door must be locked at the end of every story night.'),
  ('No character may open any door.', 'Only a guard may open a door.', 'The thief must not open any door.'),
- ('Every character must know every clue at the end of every story night.', 'Every guard must know every clue at the end of every story night.', 'Ana must know the letter at the end of every story night.')]]
+ ('Every character must know every clue at the end of every story night.', 'Every guard must know every clue at the end of every story night.', 'Ana must know the letter at the end of every story night.'),
+ ('Ana must know every opening at the end of every story night.', 'Ana must know of every opening at the end of every story night.'), ('The thief must never know of any opening.', 'The thief must never know any opening.', 'For every door, the thief must never know that Ana opened the door.'),
+ ('At the end of every story night, for every door, Ana must know who opened the door.', 'At the end of every story night, for every door, Ana must know that someone opened the door.'),
+ ('The purse of Ana must always be at least 5 euros.', 'The purse of Ana must always be at least 2 euros.', 'The purse of Ana must be at least 2 euros at the end of every story night.', 'The purse of Ana must be more than 1 euro at the end of every story night.'),
+ ('Ana must be at least 2 euros richer than the thief at the end of every story night.', 'Ana must be at least 1 euro richer than the thief at the end of every story night.', 'Ana must be richer than the thief at the end of every story night.'),
+ ('Every character must always be richer than 2 euros.', 'The average purse of all characters must always be more than 2 euros.', 'The average purse of all characters must always be at least 1 euro.')]]
 def spell_out(groups):
     for text, *ss in groups:
         for i in range(max(x.count('|') for s in ss for x in re.findall('<.*?>', s) + ['']) + 1): yield text, *[re.sub('<(.*?)>', lambda m: m[1].split('|')[i], s) for s in ss]
@@ -84,6 +103,24 @@ def as_log(rng, d, h):          # written out as a log, with the lines in any or
     rows += [{'thing': x, 'kind': ', '.join(k)} for x, k in h.things.items() if x not in d.words.names] + [{'fact': p, 'of': [x for x in xs if x]} for p, *xs in h.fixed] + [{'fact': a, 'of': x, 'is': float(n / d.words.amounts[a].scale)} for (a, x), n in h.amounts.items() if x not in ids]
     rng.shuffle(rows); d.begin = h.first; return d.load([json.dumps(r) for r in rows])
 def some(rng, d, many=7): h = history(rng, d, many); h.doc, h.first = d, d.begin; return h
+def told(lines, start, rules, names=None, cs=CHOICES):    # names: what the options are called instead
+    cs = [c for c in cs if any('(if %s)' % x in l for x in re.split(', | or ', c) for l in lines)]; new = lambda x: re.sub('|'.join(names), lambda m: names[m[0]], x) if names else x
+    return WORDS + 'START\n' + '\n'.join(start) + '\n' + new('CHOICES\n' * bool(cs) + ''.join(c + '\n' for c in cs) + 'SCENES\n' + '\n'.join(lines) + '\n') + 'RULES\n' + '\n'.join(rules) + '\n'
+def by_line(d, at=None): return {(at[x[0]] if at and x[0] is not None else x[0], *x[1:]) for x in fails(d)}
+def choosing(rng, expect):
+    lines, start = make(rng); lines = fit(lines); rules = rng.sample(RULES, 8); d = Document(told(lines, start, rules)); labels = [m for m in dict.fromkeys(m for i in sorted(d.marks) for m in sorted(d.marks[i], key=str)) if m[0] != 'if']
+    if not d.marks: return
+    for _ in range(3):
+        way = [rng.choice(c) for c in d.choices]; off = {m for m in labels if rng.random() < .4} | {('if', x) for c, y in zip(d.choices, way) for x in c if x != y}; d.history = d.play(tuple(off))
+        left = [i for i in range(len(lines)) if i not in d.history.gone]; alone = [re.sub(r'\((optional|if)[^)]*\) ', '', lines[i]) for i in left]
+        if not left: continue               # nothing happens at all, so there is nothing to check
+        try: plain_ = Document(told(alone, start, rules))
+        except Problem: continue            # it speaks of an opening that isn't in it
+        expect('written down', by_line(plain_, left) == by_line(d), told(lines, start, rules)[len(WORDS):], off, by_line(d) ^ by_line(plain_, left))
+    if z3 and d.choices:
+        cs = [[*re.split(', | or ', c)] for c in CHOICES]; [rng.shuffle(c) for c in cs]; rng.shuffle(cs); names = {x: 'the ' + n for x, n in zip(sum(cs, []), rng.sample('moon star comet planet sun cloud'.split(), 5))}
+        e = Document(told(lines, start, rules, names, [' or '.join(filter(None, (', '.join(c[:-1]), c[-1]))) for c in cs])); any_ = lambda d: ({d.key(r) for what, rs in d.paths() if what is not None for r in rs}, any(what is None for what, _ in d.paths()))
+        a, b = any_(d), any_(e); a[1] or b[1] or expect('other options', a[0] == b[0], told(lines, start, rules)[len(WORDS):], names, a[0] ^ b[0])
 def work(args):
     seed, seconds = args; rng = random.Random(seed); n = collections.Counter(); bad = []; seen = collections.defaultdict(set); docs = {t: Document(t) for t in (LOGS, HOUSE)}; other = {t: Words(renamed(t)) for t in docs}
     groups = [(kind, t, tuple(ss), [read(docs[t].words, s).formula for s in ss]) for kind, gs in (('same', SAME), ('follows', FOLLOWS)) for t, *ss in spell_out(gs)]
@@ -99,6 +136,7 @@ def work(args):
         if t == LOGS:
             d.history = h; yes, no = d.ask('Which requests were answered?'), d.ask('Which requests were not answered?')
             expect('answers', sorted(yes + no) == sorted(h.domain('request')) and d.ask('How many requests were answered?') == len(yes), yes, no)
+        if rng.random() < .2: choosing(rng, expect)
         for _ in range(8):
             try: s = Typed(rng, w).sentence()
             except LookupError: continue
@@ -130,7 +168,7 @@ if __name__ == '__main__':
     for x in out:
         for ss, vs in x[2].items(): seen[ss] |= vs
     for k, v in n.items(): print('%8d %s' % (v, k))
-    lazy = [ss[0] for ss, vs in seen.items() if len(vs) < 2 and secs * CPUS > 20];       # a short run may just have been unlucky
+    lazy = [ss[0] for ss, vs in seen.items() if len(vs) < 2 and secs * CPUS > 100];       # a short run may just have been unlucky
     print('sentences whose verdict never changed:', lazy or 'none'); print(len(bad), 'problems'); one = collections.defaultdict(list)
     for b in sorted(bad, key=lambda b: len(str(b))): one[b[0]].append(b)
     for b in [b for bs in one.values() for b in bs[:3]]: print('-', *b, sep='\n    ')

@@ -1,0 +1,75 @@
+# Long runs of the random tests, and planted mistakes. Every night has its own seed: the number of the run, or the one that is given by hand.
+# The commands are in the log and in the summary, so a failure can be run again here: the same seed gives the same start.
+name: nightly
+on:
+  schedule:
+    - cron: '43 7 * * *'
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: Seed (empty for the number of the run)
+        required: false
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+env:
+  SEED: ${{ inputs.seed || github.run_number }}
+jobs:
+  random:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: paths
+            run: tests/test_paths.py 800
+          - name: properties
+            run: tests/test_properties.py 1200
+          - name: fuzz
+            run: tests/test_fuzz.py 1200
+          - name: clash
+            run: tests/test_clash.py 1200
+          - name: states
+            run: tests/test_states.py 60000
+          - name: keys
+            run: tests/test_keys.py 1500 400
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: python3 ${{ matrix.run }}
+        run: |
+          { echo "### python3 ${{ matrix.run }} $SEED"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          python3 ${{ matrix.run }} "$SEED" | tee out.txt || bad=1
+          { head -c 60000 out.txt; echo; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit ${bad:-0}
+  mistakes:
+    # 600 of about 13,000 a night, in four parts
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    name: planted mistakes ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: python3 tests/test_mutants.py 150
+        run: |
+          seed="${SEED}${{ matrix.part }}"
+          { echo "### python3 tests/test_mutants.py 150 $seed"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          python3 tests/test_mutants.py 150 "$seed" | tee out.txt || bad=1
+          { head -c 60000 out.txt; echo; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit ${bad:-0}
