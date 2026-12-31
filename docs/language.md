@@ -67,14 +67,14 @@ the riddle: clue
 
 EVENTS
 character explains clue | noun explanation
-teller (character) tells clue to listener (character) | past told | noun telling
+teller (character) tells clue to listener (character) | noun telling
     needs   the teller knows the clue       # must hold just before
     starts  the listener knows the clue     # holds from then on
-character forgets clue | past forgot | participle forgotten | noun forgetting
+character forgets clue | noun forgetting
     ends    the character knows the clue
 
 STATES                                  # can change
-character knows clue | past knew | participle known
+character knows clue
 door is locked
 character is in room
 character believes that
@@ -99,10 +99,11 @@ Who knows the riddle at the end of scene 6?
 
 - **Kinds are also the types.** A verb says which kinds can fill each role, and a word fits if its kind, or a parent of its kind, is allowed. "Every person must poop" is refused if only animals do.
 - **One word, one sense.** A verb can't be both an event and a state. A participle can be a state as well ("locked"). Then "is locked" is the state, and the action has to say who does it: "is locked by Ana".
-- **Regular forms are worked out.** Give the irregular ones: `| past`, `| participle`, `| noun` (`| noun reply (replies)` if the plural is irregular), `| base`. `| lasting` makes the action last.
+- **Forms are worked out,** also of common irregular verbs (tell, told). Give the others: `| past`, `| participle`, `| noun` (`| noun reply (replies)` if the plural is irregular), `| base`. `| lasting` makes the action last.
 - **A form belongs to one word.** If "found" were a form of both "find" and "found", the word list would be refused. `python3 -m meaninglore words FILE` shows every form, so check it once.
 - **A state holds only once something starts it,** in START or by an event. In one event, endings come before starts: "ends the character is in any room" and then "starts the character is in the room".
 - **What a fact in the word list, START or a scene can say:** "every" stands for each of them, and "any" goes with "ends" and "not". An event starts and ends facts, so it never "starts the door is not locked".
+- **A list means each of them, in START, in a scene and in the word list:** "the baker and the thief wake" is two wakings, in that order. A scene gives one thing after the verb: "the baker gives the pin to Ana and Bo" can be one gift or two, so it is refused. So are a list with "not" or "no", and two lists in one line.
 - `person`, `place`, `thing`, `event` and `lasting event` are built in.
 
 Instead of scenes, a log can be checked: one JSON object per line. Times are in whole ms.

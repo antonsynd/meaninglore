@@ -8,14 +8,14 @@ the apprentice, the baker: character
 the riddle: clue
 
 STATES
-character knows clue | past knew | participle known
+character knows clue
 
 EVENTS
 character explains clue | noun explanation
-teller (character) tells clue to listener (character) | past told | noun telling
+teller (character) tells clue to listener (character) | noun telling
     needs   the teller knows the clue
     starts  the listener knows the clue
-character forgets clue | past forgot | participle forgotten | noun forgetting
+character forgets clue | noun forgetting
     ends    the character knows the clue
 
 START

@@ -65,6 +65,14 @@ Started Dec 30, 2026. Each entry says what was decided, why, and how to undo it.
 41. **`clash` works out how many events the rules can ask for** and says "unknown" when that is more than it can try. Before, "every character must enter every room" looked impossible because the solver ran out of events.
 42. **A mistake counts as noticed only when a test fails,** or hangs or is killed twice in a row.
 
+## Added with the story in 28 chapters
+
+43. **A list in START, in a scene or in the word list means each of them:** "Wren, Tobin and Petra reach Highfold" is three arrivals, in that order. In a "When" clause a list is still refused, because there "together" and "each" are two rules. In a scene the word list has no event that several do together, so only "each" is left. A list after an event's verb, a list with "not" or "no", and two lists in one line are refused. To undo it: take the `DS` and `WHOS` rules out of `grammar.py`.
+44. **Common irregular verbs are built in** (`IRREGULAR` in `words.py`), because "finded" and "writed" went unnoticed in a word list and made "found" an unknown word. `| past` and `| participle` still win. Lie and hang have two sets of forms, so the word list has to say which.
+45. **A rule that names a time is reported at the last thing that happened in time,** when no event can be blamed: for "before scene 3" that is in scene 2, and for "after scene 3" it is the last event of all. It used to be reported at "the start".
+46. **`examples/map-chapters.txt` breaks one of its own rules on purpose:** a village comes back on one person's word, which is what the story turns on.
+47. **`read` says "a place (place 2)", not "another place",** because two "a place" in one sentence can be the same one. To rule that out, add a rule: "the great map must not drop the place".
+
 ## Removed
 
 All of it can be brought back from commit `b015b1b`, for example with `git checkout b015b1b -- prototype`.

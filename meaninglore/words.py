@@ -19,13 +19,17 @@ BUILTIN = {'thing': (), 'person': ('thing',), 'place': ('thing',), 'event': (), 
 PREPOSITIONS = ('to', 'from', 'with', 'in', 'at', 'on', 'into', 'onto', 'about', 'for', 'against')
 UNITS = {'ms': 1, 'millisecond': 1, 's': 1000, 'second': 1000, 'min': 60000, 'minute': 60000, 'h': 3600000, 'hour': 3600000,
          'day': 86400000, 'week': 604800000}
-IRREGULAR = {'has': ('have', 'had', 'had'), 'goes': ('go', 'went', 'gone'), 'does': ('do', 'did', 'done'), 'comes': ('come', 'came', 'come')}
-
 RESERVED = {'start', 'starts', 'end', 'ends', 'moment', 'moments', 'time', 'times', 'period', 'total', 'same', 'every', 'any', 'no', 'one'}
 def plural(w):
     head, _, last = w.rpartition(' ')
     last = (last[:-1] + 'ies' if re.search('[^aeiou]y$', last) else last + 'es' if re.search('(s|x|z|ch|sh)$', last) else last + 's')
     return (head + ' ' + last).strip()
+IRREGULAR = {'has': ('have', 'had', 'had'), 'goes': ('go', 'went', 'gone'), 'does': ('do', 'did', 'done'), **{plural(v.split()[0]): tuple(v.split()) for v in re.split(r'\||\n', """beat beat beaten|become became become|begin began begun|bend bent bent|bind bound bound|bite bit bitten|blow blew blown|break broke broken|bring brought brought|build built built|buy bought bought|catch caught caught|choose chose chosen
+come came come|cut cut cut|deal dealt dealt|dig dug dug|draw drew drawn|drink drank drunk|drive drove driven|eat ate eaten|fall fell fallen|feed fed fed|feel felt felt|fight fought fought|find found found|flee fled fled|fly flew flown|forget forgot forgotten|forgive forgave forgiven
+freeze froze frozen|get got got|give gave given|grow grew grown|hear heard heard|hide hid hidden|hit hit hit|hold held held|hurt hurt hurt|keep kept kept|know knew known|lay laid laid|lead led led|leave left left|lend lent lent|let let let|lose lost lost|make made made|mean meant meant
+meet met met|pay paid paid|put put put|read read read|rebuild rebuilt rebuilt|redraw redrew redrawn|rewrite rewrote rewritten|ride rode ridden|ring rang rung|rise rose risen|run ran run|say said said|see saw seen|seek sought sought|sell sold sold|send sent sent|set set set|shake shook shaken|show showed shown|shoot shot shot|shut shut shut|sing sang sung|sink sank sunk
+sit sat sat|sleep slept slept|speak spoke spoken|spend spent spent|spread spread spread|stand stood stood|steal stole stolen|stick stuck stuck|strike struck struck|swear swore sworn|sweep swept swept|swim swam swum|swing swung swung|take took taken|teach taught taught|tear tore torn|tell told told
+think thought thought|throw threw thrown|understand understood understood|wake woke woken|wear wore worn|win won won|withdraw withdrew withdrawn|write wrote written""")}}
 def base_of(s):
     if re.search('[^aeiou]ies$', s) and len(s) > 4: return s[:-3] + 'y'
     if re.search('(ss|x|zz|ch|sh)es$', s): return s[:-2]
@@ -154,8 +158,9 @@ class Words:
         raise Problem("no kind from KINDS at '%s'" % ' '.join(ws))
     def verb_forms(self, s, o):
         irregular = IRREGULAR.get(s, (None,) * 3)
+        if s in ('lies', 'hangs') and not o.get('past'): raise Problem("'%s' has two sets of forms. Give yours: %s" % (s, "'| past lay | participle lain' or '| past lied'" if s == 'lies' else "'| past hung' or '| past hanged'"))
         b = o.get('base') or irregular[0] or base_of(s)
-        past = o.get('past') or irregular[1] or past_of(b); pp = o.get('participle') or irregular[2] or past
+        past = o.get('past') or irregular[1] or past_of(b); pp = o.get('participle') or past == irregular[1] and irregular[2] or past
         for w in (b, s, past, pp):
             if self.owner.setdefault(w, b) != b: raise Problem("'%s' is a form of both '%s' and '%s'. Use another verb for one of them, or give its forms: '| past ... | participle ...'" % (w, self.owner[w], b))
         return dict(base=b, s=s, past=past, pp=pp)

@@ -1,0 +1,305 @@
+# The story of map.txt again, chapter by chapter: who is where, who has what, who knows what, and what is on the map.
+KINDS
+character: person
+listed character: character             # is on the map too, so the map can change what they remember
+exile: character                        # lives beyond the wall
+place
+item
+truth
+order
+evening
+gate
+map
+
+NAMES
+Wren, the Regent, the doorkeeper: character     # none of them is on the map, and nor are the exiles
+Sela, Ivo, Rafe, the ferryman: exile
+Tobin, Petra, Nan, Corin, Hale: listed character
+Jory, the headman, the cooper, the weaver, the sailmaker: listed character
+the dyer, Pip, the dye mistress, Joss, the ropemaker, the ringer: listed character
+the hermit, the novice, the old clerk, the innkeeper: listed character
+Millbrook, Larkholt, Stillwood, Madder, Bellmoor, Kingsmere, Flatfield: place
+Cold Pass, North Gate, the river, the lake, the evening street: place
+the bakery, the workshop, Highfold, the top fields, Eastwater, Eelpond, Ashby, the footbridge: place
+the string, the ribbon, the note, the blank page, the quilt: item
+the old order, the even order: order
+the lost evening: evening
+the wall gate: gate
+the great map: map
+the strike: truth                       # it was Tobin who erased the bakery
+the raid: truth                         # what soldiers did to Ashby, years ago
+the price: truth                        # whatever is drawn in pushes something else out
+the disguise: truth                     # the old bookbinder on the raft is the Regent
+the rhyme: truth                        # Wren's rhyme is how Eastwater called its people home
+the handover: truth                     # someone in Eastwater gave Nan a baby to hold for a minute
+the kinship: truth                      # that was the sailmaker, and the baby was Wren
+the cause: truth                        # the map is full because it still holds one evening
+the bargain: truth                      # Tobin erased himself so that Madder could stay
+the cure: truth                         # places that keep themselves, and no more old order
+the burning: truth                      # the ledger that Petra burned was all that held Ashby up
+
+EVENTS
+character reaches place | noun arrival
+    needs   the character is alive
+    ends    the character is in any place
+    starts  the character is in the place
+eraser (character) erases target (place or character) | noun erasure
+    needs   the eraser is alive
+    needs   the target is drawn
+    ends    the target is drawn
+    ends    any listed character remembers the target
+map drops target (place or character) | noun loss (losses)
+    needs   the target is drawn
+    ends    the target is drawn
+    ends    any listed character remembers the target
+character redraws place | noun redrawing
+    needs   the character is in the lake
+    needs   the character remembers the place
+    starts  the place is drawn
+    starts  the place is hollow
+caller (character) recalls target (place or character) | noun recall
+    needs   the caller remembers the target
+    ends    the target is hollow
+    starts  the target is drawn
+character vouches for target (place or character) | noun promise
+    needs   the character is alive
+    needs   the character remembers the target
+speaker (character) reminds listener (character) about target (place or character) | noun reminder
+    needs   the speaker remembers the target
+    starts  the listener remembers the target
+teller (character) tells truth to listener (character) in place | noun telling
+    needs   the teller is alive
+    needs   the teller knows the truth
+    needs   the teller is in the place
+    needs   the listener is in the place
+    starts  the listener knows the truth
+character discovers truth | noun discovery (discoveries)
+    starts  the character knows the truth
+giver (character) gives item to receiver (character) | noun gift
+    needs   the giver is alive
+    needs   the giver has the item
+    ends    the giver has the item
+    starts  the receiver has the item
+character finds item | noun find
+    starts  the character has the item
+character writes item | noun writing
+    needs   the character is alive
+    starts  the character has the item
+character issues order | noun issue
+    starts  the order is binding
+character withdraws order | noun withdrawal
+    needs   the character is alive
+    needs   the order is binding
+    ends    the order is binding
+character unlocks gate | noun unlocking
+    starts  the gate is unlocked
+map releases evening | noun release
+    needs   the map holds the evening
+    ends    the map holds the evening
+character dies | noun death
+    ends    the character is alive
+
+STATES
+character is alive
+character is in place
+place or character is drawn
+place or character is hollow            # only one line on the map, with nobody's memory behind it
+character has item
+character knows truth
+character remembers place or character
+order is binding
+gate is unlocked
+map holds evening
+
+START
+At the start, every character is alive.
+At the start, every character is drawn.
+At the start, every place is drawn.
+At the start, every listed character remembers every place.
+At the start, every listed character remembers every character.
+At the start, the Regent remembers every place.
+At the start, Wren remembers every character, the bakery, the workshop, Highfold and the top fields.
+At the start, the ferryman remembers Eelpond.
+At the start, Rafe remembers Ashby.
+At the start, Sela and Ivo remember Eastwater.
+At the start, the great map holds the lost evening.
+At the start, the old order is binding.
+At the start, the Regent knows the price and the disguise.
+At the start, Sela knows the rhyme and the handover.
+At the start, Nan knows the handover.
+At the start, Petra knows the raid.
+At the start, the old clerk knows the cure.
+At the start, Jory has the string.
+At the start, Nan has the quilt.
+At the start, the innkeeper has the ribbon.
+At the start, Wren, Nan, the cooper, the weaver and Petra are in Millbrook.
+At the start, Jory, the headman and Hale are in Highfold.
+At the start, the old clerk is in Larkholt.
+At the start, the innkeeper is in Cold Pass.
+At the start, the doorkeeper and the sailmaker are in Eastwater.
+At the start, the hermit and the novice are in Stillwood.
+At the start, the dyer, Pip and the dye mistress are in Madder.
+At the start, Joss, the ropemaker and the ringer are in Bellmoor.
+At the start, Corin and the Regent are in Kingsmere.
+
+RULES
+# No place comes back on one person's word.
+When a character recalls a place, at least 2 characters must each vouch for the place within 1 scene before the recall.
+# The map is full.
+When a character redraws a place, the great map must drop a place within 1 scene after the redrawing.
+When a character redraws a place, the great map must not drop the place within 1 scene after the redrawing.
+# Whoever knows the price doesn't pay it again.
+While a character knows the price, the character must not redraw any place.
+# Someone who is erased takes no part until they are called back.
+While Tobin is not drawn, Tobin must not tell any truth to any character.
+While Tobin is not drawn, Tobin must not reach any place.
+# Wren has to know the worst about Tobin before she can bring him back, and has to have his ribbon.
+When Wren recalls Tobin, Wren must already know the strike.
+When Wren recalls Tobin, Wren must already have the ribbon.
+# Nobody comes back from beyond the wall while its gate is shut.
+When an exile reaches North Gate, the wall gate must already be unlocked.
+# How the map can let go.
+While the old order is binding, the great map must not release the lost evening.
+When the great map releases the lost evening, Eastwater must already be drawn.
+When the great map releases the lost evening, Wren must already have the blank page.
+# Clues come before what they lead to.
+When Wren discovers the kinship, Wren must already know the handover.
+When Tobin discovers the strike, Tobin must tell the strike to Wren within 5 scenes after the discovery.
+# Two secrets that are kept.
+The sailmaker must never know the kinship.
+Pip must never know the bargain.
+# Where it has to end.
+At the end of scene 28, no place may be hollow.
+At the end of scene 28, the great map must not hold the lost evening.
+At the end of scene 28, no order may be binding.
+At the end of scene 28, Wren must know the kinship.
+
+SCENES
+0  the Regent erases Eastwater
+0  the Regent erases Eelpond
+# Setting out
+1  Tobin reaches Millbrook
+2  Petra erases Ashby                           # she burns the ledger. Nobody notices what goes with it
+3  Tobin erases the bakery
+3  Nan reaches Larkholt
+3  the great map drops the workshop
+3  Wren reminds the cooper about the workshop
+3  Wren and the cooper vouch for the workshop
+3  the cooper recalls the workshop
+# The wrong corrections
+4  Wren, Tobin and Petra reach Highfold
+4  Tobin erases the top fields
+4  Jory gives the string to Wren
+4  Wren reminds Jory about the top fields
+4  Wren reminds the headman about the top fields
+4  Jory and the headman vouch for the top fields
+4  Jory recalls the top fields
+5  Wren, Tobin and Petra reach Larkholt
+5  Tobin finds the note
+5  Tobin discovers the strike
+6  Wren, Tobin and Petra reach Eastwater
+# The road in
+7  Wren, Tobin and Petra reach Cold Pass
+7  the innkeeper gives the ribbon to Tobin
+8  Wren, Tobin and Petra reach Stillwood
+9  Wren, Tobin and Petra reach Madder
+9  Tobin tells the strike to the dye mistress in Madder
+9  the great map drops Pip
+9  Wren reminds the dyer about Pip
+9  Wren vouches for Pip
+9  the dyer recalls Pip
+10  Wren, Tobin, Petra and the Regent reach Bellmoor
+10  the great map drops Joss
+10  Wren reminds the ropemaker about Joss
+10  the ropemaker vouches for Joss
+10  the ropemaker recalls Joss
+10  Tobin tells the strike to Wren in Bellmoor
+11  Wren, Petra and the Regent reach the river
+11  Petra tells the raid to Wren in the river
+11  Petra tells the raid to the Regent in the river
+11  the Regent erases the footbridge          # by the light that Wren holds for him
+12  Wren, Petra, Tobin and Hale reach Kingsmere
+12  Tobin discovers the price
+13  the Regent, Wren, Petra, Hale and Tobin reach the lake
+13  Wren redraws the bakery
+13  the great map drops Highfold
+13  Tobin tells the price to Wren in the lake
+13  Wren discovers the disguise
+13  Tobin gives the note to Wren
+13  Tobin gives the ribbon to Wren
+13  the headman and Jory reach Flatfield
+# The road back
+14  Wren, Petra and Hale reach Flatfield
+14  Wren reminds the headman about Highfold
+15  Wren, the headman and Jory reach Highfold
+15  Wren and the headman vouch for Highfold
+15  Wren recalls Highfold
+16  Tobin and the Regent reach Kingsmere
+16  Tobin discovers the bargain
+16  Tobin erases Tobin
+17  Wren, Petra and Hale reach North Gate
+17  Hale unlocks the wall gate
+17  Sela, Ivo, Rafe and the ferryman reach North Gate
+17  Sela tells the rhyme to Wren in North Gate
+17  Sela tells the handover to Wren in North Gate
+18  Wren, Petra and Nan reach Millbrook
+18  Wren reminds Nan about the bakery
+18  Nan reminds the cooper about the bakery
+18  Nan reminds the weaver about the bakery
+18  the cooper and the weaver vouch for the bakery
+18  Nan recalls the bakery
+18  Nan tells the handover to Wren in Millbrook
+19  Wren and Petra reach Cold Pass
+19  Wren vouches for Tobin
+19  Wren recalls Tobin                           # rule 1 is about places: he comes back in person, and could say no
+19  Tobin reaches Cold Pass
+19  Wren gives the ribbon to Tobin
+19  Tobin tells the bargain to Wren in Cold Pass
+20  Wren, Sela and Ivo reach Eastwater
+20  Sela reminds the doorkeeper about Eastwater
+20  Wren discovers the kinship
+20  Wren discovers the cause
+# Many books
+21  Wren and Tobin reach Larkholt
+21  the old clerk tells the cure to Wren in Larkholt
+22  the hermit dies
+22  the ferryman, Wren and Tobin reach Eelpond
+22  the ferryman vouches for Eelpond
+22  the ferryman recalls Eelpond                 # one man is sure, and nobody listens to the child who says no
+23  Petra and Rafe reach Ashby
+23  Petra discovers the burning
+23  Rafe reminds Petra about Ashby
+23  Rafe and Petra vouch for Ashby
+23  Petra recalls Ashby
+24  Wren reaches Kingsmere
+24  the Regent withdraws the old order
+24  the Regent writes the blank page
+24  the Regent gives the blank page to Wren
+24  the Regent dies
+24  Corin issues the even order
+# Home
+25  Corin and Tobin reach the lake
+25  Corin withdraws the even order               # Corin admits nothing, and moves over
+26  Wren reaches the evening street
+27  Wren, Sela, Ivo and the doorkeeper reach the lake
+27  Sela and Ivo vouch for Eastwater
+27  the doorkeeper recalls Eastwater             # not everyone answers
+27  the great map releases the lost evening
+28  Wren reaches Millbrook
+28  Nan gives the quilt to Wren
+28  Wren reaches Eastwater
+28  Wren gives the quilt to the sailmaker
+
+QUESTIONS
+Who knows the strike at the end of scene 10?
+Did Wren know the price at the end of scene 12?
+Which places are not drawn at the end of scene 13?
+Who had the ribbon at the end of scene 18?
+Who remembered Tobin at the end of scene 18?
+Who knows the bargain now?
+Who knows the kinship now?
+Which places are not drawn now?
+Which characters are not alive now?
+Which items does the sailmaker have now?
+How many recalls happened after scene 13?
+How many places did Wren reach during scene 13?

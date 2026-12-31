@@ -25,7 +25,7 @@ eraser (character) erases target (place or character) | noun erasure
     needs   the target is drawn
     ends    the target is drawn
     ends    any listed character remembers the target
-character redraws place | past redrew | participle redrawn | noun redrawing
+character redraws place | noun redrawing
     needs   the character remembers the place
     starts  the place is drawn
 map drops place | noun loss (losses)
@@ -37,7 +37,7 @@ caller (character) recalls target (place or character) | noun recall
     starts  the target is drawn
 character vouches for place | noun promise
     needs   the character remembers the place
-teller (character) tells truth to listener (character) | past told | noun telling
+teller (character) tells truth to listener (character) | noun telling
     needs   the teller is alive
     needs   the teller knows the truth
     starts  the listener knows the truth
@@ -52,7 +52,7 @@ character dies | noun death
 STATES
 character is alive
 place or character is drawn
-character knows truth | past knew | participle known
+character knows truth
 character remembers place or character
 
 START
@@ -76,6 +76,7 @@ RULES
 When a character recalls a place, at least 2 characters must each vouch for the place within 1 scene before the recall.
 # The map is full.
 When a character redraws a place, the great map must drop a place within 1 scene after the redrawing.
+When a character redraws a place, the great map must not drop the place within 1 scene after the redrawing.
 # Wren has to know the worst about Tobin before she can bring him back.
 When Wren recalls Tobin, Wren must already know the strike.
 # What the ending hangs on.

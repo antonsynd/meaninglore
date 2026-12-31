@@ -5,7 +5,7 @@
   python3 -m meaninglore words FILE                   every form of every word in the word list
   python3 -m meaninglore ask FILE "a question?" [--log LOG]
   python3 -m meaninglore clash FILE --for NAME [--size N]   can NAME always keep the rules, whatever the others do?   (needs z3-solver)"""
-import argparse, sys
+import argparse, signal, sys
 from . import Document, Problem, Refused, read
 def main(argv=None):
     p = argparse.ArgumentParser(prog='meaninglore', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -19,9 +19,9 @@ def refused(d):
     for no, s, why in d.problems: print('line %d is refused: %s\n  %s\n' % (no, s, why))
 def check(d, a):
     refused(d)
-    rs = d.reports(); last = -1
+    rs = d.reports(); last = None
     for kind, line, source, fact, text in sorted(rs, key=lambda r: -1 if r[1] is None else r[1]):
-        if line != last: print(d.where(line)); last = line
+        if d.where(line) != last: last = d.where(line); print(last)
         print('  %s: %s' % (kind, text))
     if not rs and (d.scenes or d.history.events): print('no gaps, contradictions or broken rules')
     for no, s, r in d.questions: print('%s %s' % (s, d.answer_text(r)))
@@ -47,4 +47,6 @@ def clash(d, a):
     if r == 'none': print('No clash found with small numbers of everything (%d or more of each): %s can always keep the rules.' % (a.size, who)); return 0
     if r == 'unknown': print('The solver gave up before finding an answer.'); return 3
     print('These rules clash:' if len(core) > 1 else "%s can't always keep this rule:" % who); [print('  ' + d.rules[i][1]) for i in core]; print('When this happens, %s has no way to keep them all:' % who); [print('  ' + l) for l in solve.tell(d, h)]; return 1
-if __name__ == '__main__': sys.exit(main())
+if __name__ == '__main__':
+    if hasattr(signal, 'SIGPIPE'): signal.signal(signal.SIGPIPE, signal.SIG_DFL)        # piped into something that stops reading, such as head: end quietly
+    sys.exit(main())

@@ -143,7 +143,8 @@ def hint(words, text):
     m = re.search(r'(?<!least )(?<!most )(?<!exactly )(?<!than )\b(\d+|%s) (\w+)' % '|'.join(NUMBERS), s)
     if m and (m[2] == 'times' or tuple([m[2]]) in pl): return "'%s %s' can mean exactly or at least. Say which" % (m[1], m[2])
     for i, w in enumerate(low):
-        if w in HINTS and not (w == 'most' and low[i - 1] == 'at'): return told(w)
+        if w in HINTS and (low[i - 1], w) not in (('at', 'most'), ('how', 'many')): return told(w)
+    if re.search(r'\b(happen|happens|happened|arrive|arrives|arrived|come|comes|came) [.?]$', s): return "say when, such as '%s after ...'" % low[-2]
     if re.search(r'^(if|when|while)\b[^,]*\.$', s): return "put a comma after the '%s ...' part" % low[0]
 def explain(words, text, start):
     """Why nothing could be read: a hint, or how far it got"""

@@ -55,7 +55,7 @@ class Say:
             if kind == 'moment':
                 self.names[v] = 'moment'; w = '' if r == ('true',) else ' when ' + self.f(r)
                 return {'all': 'at every moment%s: ', 'ex': 'at some moment%s: '}[q] % w + self.f(b) if yes else {'all': 'not at every moment%s: ', 'ex': 'at no moment%s: '}[q] % w + self.f(b)
-            n = self.new(v, kind); two = n.split(' ')[-1].isdigit() and n != kind; one = 'another ' + kind + ' (%s)' % n if two else an(kind)
+            n = self.new(v, kind); two = n.split(' ')[-1].isdigit() and n != kind; one = an(kind) + (' (%s)' % n if two else '')
             if q == 'all': return ('for every %s%s: ' if yes else 'not for every %s%s: ') % (n, '' if r == ('true',) else ' where ' + self.f(r)) + self.f(b)
             both = AND(r, b); w = '' if both == TRUE else ' where ' + self.f(both)
             if q == 'ex': return ('there is ' + one if yes else 'there is no ' + n) + w

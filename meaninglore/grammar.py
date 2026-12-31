@@ -133,11 +133,13 @@ for t in TENSE:
     for u in FIN:
         rule('NOT.%s.%s' % (u, t), '%s not VP.do.neg.%s' % (DO[t][u], t), lambda v: ('not', v)); rule('NOT.%s.%s' % (u, t), '%s not VP.pr.neg.%s' % (BE[t][u], t), lambda v: ('not', v))
 # what someone believes: one plain fact, with nothing quantified in it
-for S, D, tag in (('BELIEF', 'D', ('that',)), ('FACT', 'WHO', ())):         # FACT: the same, as a line of a story or the word list
-    for no, does, c, yes in (('', '', 's', True), ('not ', 'does not ', 'base', False)):
+for S, D, DS, tag in (('BELIEF', 'D', None, ('that',)), ('FACT', 'WHO', 'WHOS', ())):         # FACT: the same, as a line of a story or the word list, where each side can be a list
+    for no, yes in (('', True), ('not ', False)):
         end = lambda x, p, y=None, tag=tag, yes=yes: (*tag, x, p, y, yes)
-        rule(S, '%s is %sAdj' % (D, no), end); rule(S, '%s is %sSprep %s' % (D, no, D), end)
-        rule(S, '%s %sVs.%s %s' % (D, does, c, D), end); rule(S, '%s %sVb.%s that BELIEF' % (D, does, c), end)
+        for X, u in ((D, 'sg'), (DS, 'pl')) if DS else ((D, 'sg'),):
+            be = BE['now'][u]; does = no and DO['now'][u] + ' not '; c = 'base' if no else verb_class(u, 'now')
+            rule(S, '%s %s %sAdj' % (X, be, no), end); rule(S, '%s %sVb.%s that BELIEF' % (X, does, c), end)
+            for Y in (D, DS) if DS else (D,): rule(S, '%s %s %sSprep %s' % (X, be, no, Y), end); rule(S, '%s %sVs.%s %s' % (X, does, c, Y), end)
 
 # ---------------- rules: what must be so
 for t in TENSE: rule('CLAIM', 'BODY.%s .' % t)
@@ -191,8 +193,12 @@ for t in TENSE:
     rule('WH.pl.' + t, 'how many N.pl.mix.' + t, lambda n: ('howmany', n))
 
 # ---------------- lines of a story: one thing that happens, or one plain fact
-rule('LINE', 'D Vt.s D PPS', lambda s, v, o, x: ('happens', s, v, o, x)); rule('LINE', 'D Vi.s PPS', lambda s, v, x: ('happens', s, v, None, x))
-rule('LINE', 'D Vt.s D', lambda s, v, o: ('happens', s, v, o, ())); rule('LINE', 'D Vi.s', lambda s, v: ('happens', s, v, None, ()))
-rule('PPS', 'Prep D', lambda p, d: ((p, d),)); rule('PPS', 'PPS Prep D', lambda x, p, d: x + ((p, d),)); rule('LINE', 'FACT', lambda f: ('fact', f))
+for D, DS in (('D', 'DS'), ('WHO', 'WHOS')):         # "Ana, the thief and the baker": in START and in a scene, each of them
+    rule(DS, '%s and %s' % (D, D), lambda x, y: ('list', x, y)); rule(DS, '%s , %s , and %s' % (D, D, D), lambda x, y, z: ('list', x, y, z)); rule(DS, '%s , %s' % (D, DS), lambda x, l: ('list', x, *l[1:]))
+for D, c in (('D', 's'), ('DS', 'base')):
+    for O in ('D', 'DS'): rule('LINE', '%s Vt.%s %s PPS' % (D, c, O), lambda s, v, o, x: ('happens', s, v, o, x)); rule('LINE', '%s Vt.%s %s' % (D, c, O), lambda s, v, o: ('happens', s, v, o, ()))
+    rule('LINE', '%s Vi.%s PPS' % (D, c), lambda s, v, x: ('happens', s, v, None, x)); rule('LINE', '%s Vi.%s' % (D, c), lambda s, v: ('happens', s, v, None, ()))
+for O in ('D', 'DS'): rule('PPS', 'Prep ' + O, lambda p, d: ((p, d),)); rule('PPS', 'PPS Prep ' + O, lambda x, p, d: x + ((p, d),))         # a list after an event's verb is read only to say why not
+rule('LINE', 'FACT', lambda f: ('fact', f))
 rule('WHO', 'D'); rule('WHO', 'the Role', lambda r: ('ref', r, 0))
 for q in ('every', 'any', 'no'): rule('WHO', q + ' Noun.sg', lambda n, q=q: (q, n[0]))

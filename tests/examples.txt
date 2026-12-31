@@ -98,6 +98,23 @@ STATES
   remember       remembers, remembered, remembered
 (exit 0)
 
+$ python3 -m meaninglore check examples/map-chapters.txt
+scene 22, the ferryman recalls Eelpond
+  broken: rule 1 is broken for the ferryman, Eelpond, recall 132: When a character recalls a place, at least 2 characters must each vouch for the place within 1 scene before the recall.
+Who knows the strike at the end of scene 10? Wren, Tobin, the dye mistress
+Did Wren know the price at the end of scene 12? no
+Which places are not drawn at the end of scene 13? Highfold, Eastwater, Eelpond, Ashby, the footbridge
+Who had the ribbon at the end of scene 18? Wren
+Who remembered Tobin at the end of scene 18? Wren
+Who knows the bargain now? Wren, Tobin
+Who knows the kinship now? Wren
+Which places are not drawn now? the footbridge
+Which characters are not alive now? the Regent, the hermit
+Which items does the sailmaker have now? the quilt
+How many recalls happened after scene 13? 6
+How many places did Wren reach during scene 13? 1
+(exit 1)
+
 $ python3 -m meaninglore read examples/service.txt
 The server must answer every request within 200 ms after the request.
   = for every request: there is an answer where the answer is by the server, and the answer is of the request, and the answer is at most 200 ms after the request

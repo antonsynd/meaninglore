@@ -217,7 +217,7 @@ The baker and the thief must open 2 doors.
 The baker and the thief must open at least 2 doors.
     REFUSED it isn't clear whether the two count together or each. Say 'must each ...', or 'There must be ... that ...'
 The baker and the thief must each open at least 2 doors.
-    = (there are at least 2 doors where there is an opening where the opening is by the baker, and the opening is of the door), and there are at least 2 doors 2 where there is another opening (opening 2) where the opening 2 is by the thief, and the opening 2 is of the door 2
+    = (there are at least 2 doors where there is an opening where the opening is by the baker, and the opening is of the door), and there are at least 2 doors 2 where there is an opening (opening 2) where the opening 2 is by the thief, and the opening 2 is of the door 2
 Every guard must open or lock every door during a story night.
     REFUSED it isn't clear whether both happen in the same one. Say 'There is a ... during which ...'
 Every key must fit exactly 1 door.
@@ -462,9 +462,9 @@ Only Ana may open and lock a door.
 The baker and the thief opened a door.
     REFUSED it isn't clear whether it's the same door for both. Say 'must each ...', or 'There must be a door that ...' for the same one
 The baker and the thief must each open a door.
-    = (there is a door where there is an opening where the opening is by the baker, and the opening is of the door), and there is another door (door 2) where there is another opening (opening 2) where the opening 2 is by the thief, and the opening 2 is of the door 2
+    = (there is a door where there is an opening where the opening is by the baker, and the opening is of the door), and there is a door (door 2) where there is an opening (opening 2) where the opening 2 is by the thief, and the opening 2 is of the door 2
 The baker or the thief opened a door.
-    = either (there is a door where there is an opening where the opening is by the baker, and the opening is of the door), or there is another door (door 2) where there is another opening (opening 2) where the opening 2 is by the thief, and the opening 2 is of the door 2
+    = either (there is a door where there is an opening where the opening is by the baker, and the opening is of the door), or there is a door (door 2) where there is an opening (opening 2) where the opening 2 is by the thief, and the opening 2 is of the door 2
 Ana must give the oak door and oak door to a guard.
     REFUSED the word list says you give a key, not a door
 Ana opened the oak door and hid it in the vault.
@@ -582,7 +582,7 @@ Every outage must happen during a story night.
 Every outage must happen at least twice.
     REFUSED it isn't a sentence this language knows. It could be followed up to 'Every outage'
 Every outage must happen.
-    REFUSED it isn't a sentence this language knows. It could be followed up to 'Every outage'
+    REFUSED say when, such as 'happen after ...'
 Every outage must start during a story night.
     = for every outage: there is a story night where the start of the outage is during the story night
 Every outage must end within 10 s after the start of the outage.
@@ -654,7 +654,7 @@ While Ana is awake, the thief must be awake.
 While Ana has a key, the thief must be awake.
     REFUSED 'While' needs something that lasts and can change. Say 'When ...' for something that happens
 While a guard is awake, no character may open any door or lock any door.
-    = for every guard: there is no character where either (there is a door where there is an opening where the opening is by the character, and the opening is of the door, and the guard is awake just before the opening), or there is another door (door 2) where there is a locking where the locking is by the character, and the locking is of the door 2, and the guard is awake just before the locking
+    = for every guard: there is no character where either (there is a door where there is an opening where the opening is by the character, and the opening is of the door, and the guard is awake just before the opening), or there is a door (door 2) where there is a locking where the locking is by the character, and the locking is of the door 2, and the guard is awake just before the locking
 If Ana has a key, the thief must be awake now.
     = for every key: either Ana does not have the key, or the thief is awake now
 If Ana opens a door, the thief must be awake now.
@@ -772,7 +772,7 @@ There must be a door that every guard opens.
 Every door that no guard opens must be locked now.
     = for every door where there is no guard where there is an opening where the opening is by the guard, and the opening is of the door: the door is locked now
 Every guard that Ana or the thief saw must be awake now.
-    = for every guard where either (there is a sighting where the sighting is by Ana, and the sighting is of the guard), or there is another sighting (sighting 2) where the sighting 2 is by the thief, and the sighting 2 is of the guard: the guard is awake now
+    = for every guard where either (there is a sighting where the sighting is by Ana, and the sighting is of the guard), or there is a sighting (sighting 2) where the sighting 2 is by the thief, and the sighting 2 is of the guard: the guard is awake now
 Every guard that opened exactly 2 doors during a story night must be awake now.
     REFUSED it isn't clear whether that is one story night or several. For one, say 'There is a story night during which ...'. For several, say ', each ... during a story night'
 At least 2 guards that opened a door during a story night must be awake now.
@@ -888,11 +888,11 @@ Most requests must be answered.
 Ana and the thief opened or locked the oak door.
     REFUSED it isn't clear whether both have to do the same. Say 'each ...' if they may differ
 Ana and the thief each opened or locked the oak door.
-    = (either (there is an opening where the opening is by Ana, and the opening is of the oak door), or there is a locking where the locking is by Ana, and the locking is of the oak door), and either (there is another opening (opening 2) where the opening 2 is by the thief, and the opening 2 is of the oak door), or there is another locking (locking 2) where the locking 2 is by the thief, and the locking 2 is of the oak door
+    = (either (there is an opening where the opening is by Ana, and the opening is of the oak door), or there is a locking where the locking is by Ana, and the locking is of the oak door), and either (there is an opening (opening 2) where the opening 2 is by the thief, and the opening 2 is of the oak door), or there is a locking (locking 2) where the locking 2 is by the thief, and the locking 2 is of the oak door
 Ana and the thief must open or lock the oak door.
     REFUSED it isn't clear whether both have to do the same. Say 'must each ...' if they may differ
 Ana and the thief must each open the oak door or the side door.
-    = (either (there is an opening where the opening is by Ana, and the opening is of the oak door), or there is another opening (opening 2) where the opening 2 is by Ana, and the opening 2 is of the side door), and either (there is another opening (opening 3) where the opening 3 is by the thief, and the opening 3 is of the oak door), or there is another opening (opening 4) where the opening 4 is by the thief, and the opening 4 is of the side door
+    = (either (there is an opening where the opening is by Ana, and the opening is of the oak door), or there is an opening (opening 2) where the opening 2 is by Ana, and the opening 2 is of the side door), and either (there is an opening (opening 3) where the opening 3 is by the thief, and the opening 3 is of the oak door), or there is an opening (opening 4) where the opening 4 is by the thief, and the opening 4 is of the side door
 Ana and the thief must enter the vault or the kitchen.
     REFUSED it isn't clear whether both have to do the same. Say 'must each ...' if they may differ
 Ana opened or locked the oak door and the side door.
@@ -904,9 +904,9 @@ Every guard must open or lock the oak door.
 Ana gave a key to the thief and the baker.
     REFUSED it isn't clear whether it's the same key for both. For the same one, say 'There must be a key that ...'. Otherwise write one sentence for each
 There must be a key that Ana gave to the thief and the baker.
-    = there is a key where (there is a gift where the gift is by Ana, and the gift is of the key, and the gift is to the thief), and there is another gift (gift 2) where the gift 2 is by Ana, and the gift 2 is of the key, and the gift 2 is to the baker
+    = there is a key where (there is a gift where the gift is by Ana, and the gift is of the key, and the gift is to the thief), and there is a gift (gift 2) where the gift 2 is by Ana, and the gift 2 is of the key, and the gift 2 is to the baker
 A guard opened the oak door and the side door.
-    = there is a guard where (there is an opening where the opening is by the guard, and the opening is of the oak door), and there is another opening (opening 2) where the opening 2 is by the guard, and the opening 2 is of the side door
+    = there is a guard where (there is an opening where the opening is by the guard, and the opening is of the oak door), and there is an opening (opening 2) where the opening 2 is by the guard, and the opening 2 is of the side door
 There must be Ana.
     REFUSED 'there must be' goes with 'a ...' or a number, not with a name
 There must be a clue and a key.
