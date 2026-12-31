@@ -32,6 +32,50 @@ Which requests were not answered? none
 How many requests failed? 1
 (exit 1)
 
+$ python3 -m meaninglore check examples/bridge.txt
+scene 5, Mara leaves for the old bridge
+  contradiction: rule 1 needs "Mara believes that the old bridge is standing", which stopped at scene 4, Tom warns Mara
+Is the old bridge standing now? no
+Did Mara believe that the old bridge is standing at the end of scene 3? yes
+Who believes that the old bridge is standing now? nobody
+(exit 1)
+
+$ python3 -m meaninglore check examples/map.txt
+scene 5, the ferryman recalls Eelpond
+  broken: rule 1 is broken for the ferryman, Eelpond, recall 18: When a character recalls a place, at least 2 characters must each vouch for the place within 1 scene before the recall.
+Who remembers the bakery at the end of scene 1? Wren, the Regent
+Who remembered Highfold at the end of scene 3? Wren, the Regent
+Who remembers Tobin at the end of scene 4? Wren
+Who knows the strike at the end of scene 6? Wren, Tobin
+Which places are not drawn at the end of scene 3? Highfold, Eastwater, Eelpond
+Did the sailmaker know the kinship at the end of scene 6? no
+Is every place drawn now? yes
+(exit 1)
+
+$ python3 -m meaninglore words examples/map.txt
+KINDS
+  place          places
+  character      characters
+  listed character listed characters
+  map            maps
+  truth          truths
+EVENTS
+  erase          erases, erased, erased; erasure, erasures
+  redraw         redraws, redrew, redrawn; redrawing, redrawings
+  drop           drops, dropped, dropped; loss, losses
+  recall         recalls, recalled, recalled; recall, recalls
+  vouch          vouches, vouched, vouched; promise, promises
+  tell           tells, told, told; telling, tellings
+  discover       discovers, discovered, discovered; discovery, discoveries
+  remind         reminds, reminded, reminded; reminder, reminders
+  die            dies, died, died; death, deaths
+STATES
+  alive          is alive
+  drawn          is drawn
+  know           knows, knew, known
+  remember       remembers, remembered, remembered
+(exit 0)
+
 $ python3 -m meaninglore read examples/service.txt
 The server must answer every request within 200 ms after the request.
   = for every request: there is an answer where the answer is by the server, and the answer is of the request, and the answer is at most 200 ms after the request

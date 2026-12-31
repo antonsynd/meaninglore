@@ -100,6 +100,7 @@ Who knows the riddle at the end of scene 6?
 - **Kinds are also the types.** A verb says which kinds can fill each role, and a word fits if its kind, or a parent of its kind, is allowed. "Every person must poop" is refused if only animals do.
 - **One word, one sense.** A verb can't be both an event and a state. A participle can be a state as well ("locked"). Then "is locked" is the state, and the action has to say who does it: "is locked by Ana".
 - **Regular forms are worked out.** Give the irregular ones: `| past`, `| participle`, `| noun` (`| noun reply (replies)` if the plural is irregular), `| base`. `| lasting` makes the action last.
+- **A form belongs to one word.** If "found" were a form of both "find" and "found", the word list would be refused. `python3 -m meaninglore words FILE` shows every form, so check it once.
 - **A state holds only once something starts it,** in START or by an event. In one event, endings come before starts: "ends the character is in any room" and then "starts the character is in the room".
 - `person`, `place`, `thing`, `event` and `lasting event` are built in.
 
@@ -141,7 +142,7 @@ In a condition, "a request" means every one, and so does "any request".
 
 **Questions** start with who, what, which, how many or when, or are answered yes or no.
 
-**Beliefs** are about one plain fact: "When the thief enters the vault, Ana must then believe that the thief is in the vault." What someone believes doesn't have to be so.
+**Beliefs** are about one plain fact: "When the thief enters the vault, Ana must then believe that the thief is in the vault." What someone believes doesn't have to be so. An event starts and ends a belief like any other state, so say which event tells them the truth: see `examples/bridge.txt`.
 
 ## Who and how many
 

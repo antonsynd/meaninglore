@@ -36,13 +36,13 @@ class World:
         while True:
             more = dict(need)
             for k, fx in self.effects.items():
-                if any(f[1] in facts and what != 'needs' for what, _, f in fx): more.setdefault(k, 1)
+                if any(f[1] in facts and what != 'needs' for what, f in fx): more.setdefault(k, 1)
             for k in list(more):
                 for sk in w.kinds:
                     if w.is_a(sk, k) and sk in w.event_roles:
                         for ks in w.event_roles[sk].values():
                             for r in ks: more.setdefault(r, 1)
-                        facts |= {f[1] for _, _, f in self.effects.get(sk, ()) if not f[0]}
+                        facts |= {f[1] for _, f in self.effects.get(sk, ()) if not f[0]}
             if more == need: break
             need = more
         self.sizes = {}
@@ -79,13 +79,13 @@ class World:
         self.points = [(e['p'], x) for e in self.events for x in ([e['t'], e['end']] if e['end'] is not e['t'] else [e['t']])]
         self.src = {}
         for e in self.events:
-            for what, _, f in self.effects.get(e['kinds'][0], ()): self.src.setdefault((what, f[1]), []).append((e, f))
+            for what, f in self.effects.get(e['kinds'][0], ()): self.src.setdefault((what, f[1]), []).append((e, f))
         for (what, p), es in self.src.items():      # no start and end of one state at the same moment
             if what == 'ends':
                 for (a, _), (b, _) in itertools.product(es, self.src.get(('starts', p), ())):
                     if a is not b: self.wf['we' if 'we' in (a['side'], b['side']) else 'they'].append(z3.Implies(z3.And(a['p'], b['p']), a['end'] != b['end']))
         for e in self.events:       # needs hold
-            for what, _, f in self.effects.get(e['kinds'][0], ()):
+            for what, f in self.effects.get(e['kinds'][0], ()):
                 if what == 'needs':
                     for x, gx in self.choices(f[2], e):
                         for y, gy in self.choices(f[3], e):

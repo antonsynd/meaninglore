@@ -27,7 +27,7 @@ class Document:
             if k in parts:
                 if w.unit: raise Problem('use only one of SCENES, STEPS and DAYS')
                 w.unit = k[:-1].lower(); w.forms['Unit'][(w.unit,)] = w.forms['Unit'][(w.unit + 's',)] = [1]
-        self.effects = {v.kind: [(k, t, self.fact(t, v)) for k, t in v.effects] for v in w.verbs.values()}
+        self.effects = {v.kind: [(k, self.at(no, lambda: self.fact(t, v))) for k, t, no in v.effects] for v in w.verbs.values()}
         self.rules = []; self.questions = []; self.problems = []; self.notes = []
         for no, s in self.sentences(parts.get('RULES', [])):
             try: notes = []; self.rules.append((no, s, read(w, s, notes, 'CLAIM').formula)); self.notes += [(no, s, n) for n in notes]
@@ -70,10 +70,12 @@ class Document:
             except Drop as e: bad.append(e); continue
             if g not in good: good.append(g)
         if not good: raise bad[0]
-        if len(good) > 1: raise Refused('this line can be read in %d ways' % len(good))
+        if len(good) > 1: raise Refused('this can be read in %d ways' % len(good))
         return good[0]
     def who(self, d, verb=None):    # -> ('name', n), ('role', r) or ('every'|'any'|'no', kind)
-        if d[0] == 'name': return d[:2]
+        if d[0] == 'name':
+            if verb and any(d[1].lower() == 'the ' + k for ks in verb.roles.values() for k in ks): raise Refused("'%s' is a name, and could also be the %s in this event. Give one of them another name" % (d[1], d[1][4:]))
+            return d[:2]
         if d[0] in ('every', 'any', 'no'): return d
         if d[0] == 'ref' and verb:
             rs = [r for r in verb.roles if verb.names[r] == d[1]] or [r for r in verb.roles if not verb.names[r] and verb.roles[r] == (d[1],)] or [r for r in verb.roles if verb.roles[r] == (d[1],)]
@@ -122,7 +124,7 @@ class Document:
         h = History(self.words, things, events, self.fixed | set(fixed), self.begin)
         for e in h.events:
             for want in ('ends', 'starts'):         # an ending comes before a start
-                for k, _, f in self.effects.get(e.kind, ()):
+                for k, f in self.effects.get(e.kind, ()):
                     if k == want:
                         for g in self.ground(f, e, h): (h.begin if k == 'starts' else h.finish)(g[1:], e.end)
         return h
@@ -175,7 +177,7 @@ class Document:
                 fact = tuple(fact)
                 if ((fact in h.fixed) if fixed else h.holds(fact, m)) != f[4]: add('broken' if fixed else self.judge(fact, m, f[4]), line, source, fact, intro + story(fact, m, f[4]))
         for e in h.events:
-            for k, _, f in self.effects.get(e.kind, ()):
+            for k, f in self.effects.get(e.kind, ()):
                 if k == 'needs': verify(f, e, h.before(e.start), e.line, 'need', "'%s' needs " % self.words.verb_of[e.kind].base)
         for i, (_, t, _, l) in enumerate(self.scenes):
             if l[0] == 'fact': verify(l[1], None, h.before((t, i)), i, 'claim', 'this says ')

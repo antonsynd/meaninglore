@@ -1,0 +1,41 @@
+# Someone can believe what isn't so. The bridge falls, and Mara hasn't heard.
+KINDS
+villager: person
+bridge
+
+NAMES
+Mara, Tom: villager
+the old bridge: bridge
+
+EVENTS
+bridge falls | past fell | participle fallen | noun fall
+    needs   the bridge is standing
+    ends    the bridge is standing
+villager sees bridge | past saw | participle seen | noun sighting
+    ends    the villager believes that the bridge is standing
+witness (villager) warns listener (villager) | noun warning
+    ends    the listener believes that the old bridge is standing
+villager leaves for bridge | past left | noun departure
+
+STATES
+bridge is standing
+villager believes that
+
+START
+At the start, the old bridge is standing.
+At the start, every villager believes that the old bridge is standing.
+
+RULES
+When a villager leaves for the old bridge, the villager must already believe that the old bridge is standing.
+
+SCENES
+1  the old bridge falls
+2  Mara believes that the old bridge is standing
+3  Tom sees the old bridge
+4  Tom warns Mara
+5  Mara leaves for the old bridge
+
+QUESTIONS
+Is the old bridge standing now?
+Did Mara believe that the old bridge is standing at the end of scene 3?
+Who believes that the old bridge is standing now?

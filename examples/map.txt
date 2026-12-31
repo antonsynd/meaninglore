@@ -1,0 +1,119 @@
+# A country exists only as long as a great map shows it, and the map is full. The whole story in six parts.
+KINDS
+character: person
+listed character: character             # is on the map too, so the map can change what they remember
+place
+map
+truth
+
+NAMES
+Wren, the Regent, the ferryman: character      # none of them is on the map
+Sela, Ivo: character                    # they were away when Eastwater was erased, so they still have the rhyme
+Tobin, Petra, Nan, Corin: listed character
+the sailmaker, the headman: listed character
+the bakery, Highfold, Eastwater, Eelpond, Ashby: place
+the great map: map
+the strike: truth                       # it was Tobin who erased the bakery
+the price: truth                        # whatever is drawn in pushes something else out
+the rhyme: truth                        # Wren's rhyme is how Eastwater called its people home
+the kinship: truth                      # the sailmaker is Wren's mother
+the burning: truth                      # the ledger that Petra burned was all that held Ashby up
+
+EVENTS
+eraser (character) erases target (place or character) | noun erasure
+    needs   the eraser is alive
+    needs   the target is drawn
+    ends    the target is drawn
+    ends    any listed character remembers the target
+character redraws place | past redrew | participle redrawn | noun redrawing
+    needs   the character remembers the place
+    starts  the place is drawn
+map drops place | noun loss (losses)
+    needs   the place is drawn
+    ends    the place is drawn
+    ends    any listed character remembers the place
+caller (character) recalls target (place or character) | noun recall
+    needs   the caller remembers the target
+    starts  the target is drawn
+character vouches for place | noun promise
+    needs   the character remembers the place
+teller (character) tells truth to listener (character) | past told | noun telling
+    needs   the teller is alive
+    needs   the teller knows the truth
+    starts  the listener knows the truth
+character discovers truth | noun discovery (discoveries)
+    starts  the character knows the truth
+speaker (character) reminds listener (character) about target (place or character) | noun reminder
+    needs   the speaker remembers the target
+    starts  the listener remembers the target
+character dies | noun death
+    ends    the character is alive
+
+STATES
+character is alive
+place or character is drawn
+character knows truth | past knew | participle known
+character remembers place or character
+
+START
+At the start, every character is alive.
+At the start, every character is drawn.
+At the start, every place is drawn.
+At the start, every listed character remembers every place.
+At the start, every listed character remembers every character.
+At the start, the Regent remembers every place.
+At the start, the ferryman remembers Eelpond.
+At the start, Sela remembers Eastwater.
+At the start, Ivo remembers Eastwater.
+At the start, Sela knows the rhyme.
+At the start, Wren remembers every character.
+At the start, Wren remembers the bakery.
+At the start, Wren remembers Highfold.
+At the start, the Regent knows the price.
+
+RULES
+# No place comes back on one person's word.
+When a character recalls a place, at least 2 characters must each vouch for the place within 1 scene before the recall.
+# The map is full.
+When a character redraws a place, the great map must drop a place within 1 scene after the redrawing.
+# Wren has to know the worst about Tobin before she can bring him back.
+When Wren recalls Tobin, Wren must already know the strike.
+# What the ending hangs on.
+The sailmaker must never know the kinship.
+At the end of scene 6, Wren must know the kinship.
+At the end of scene 6, every place must be drawn.
+
+SCENES
+0  the Regent erases Eastwater
+0  the Regent erases Eelpond
+1  Tobin erases the bakery
+2  Tobin discovers the strike
+3  Tobin tells the strike to Wren
+3  Wren redraws the bakery
+3  the great map drops Highfold
+3  the Regent tells the price to Wren
+4  Wren reminds the headman about Highfold
+4  the headman vouches for Highfold
+4  Wren vouches for Highfold
+4  Wren recalls Highfold
+4  Tobin erases Tobin
+4  Sela tells the rhyme to Wren
+4  Sela reminds Wren about Eastwater
+4  Wren discovers the kinship
+4  Wren recalls Tobin
+5  the ferryman vouches for Eelpond
+5  the ferryman recalls Eelpond                 # only one of them: the village comes back wrong
+5  Petra discovers the burning
+5  the Regent dies
+6  Sela vouches for Eastwater
+6  Ivo vouches for Eastwater
+6  Wren recalls Eastwater
+
+QUESTIONS
+Who remembers the bakery at the end of scene 1?
+Who remembered Highfold at the end of scene 3?
+Who remembers Tobin at the end of scene 4?
+Who knows the strike at the end of scene 6?
+Which places are not drawn at the end of scene 3?
+Did the sailmaker know the kinship at the end of scene 6?
+Is every place drawn now?

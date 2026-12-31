@@ -21,6 +21,7 @@ UNITS = {'ms': 1, 'millisecond': 1, 's': 1000, 'second': 1000, 'min': 60000, 'mi
          'day': 86400000, 'week': 604800000}
 IRREGULAR = {'has': ('have', 'had', 'had'), 'goes': ('go', 'went', 'gone'), 'does': ('do', 'did', 'done'), 'comes': ('come', 'came', 'come')}
 
+RESERVED = {'start', 'starts', 'end', 'ends', 'moment', 'moments', 'time', 'times', 'period', 'total', 'same', 'every', 'any', 'no', 'one'}
 def plural(w):
     head, _, last = w.rpartition(' ')
     last = (last[:-1] + 'ies' if re.search('[^aeiou]y$', last) else last + 'es' if re.search('(s|x|z|ch|sh)$', last) else last + 's')
@@ -39,12 +40,12 @@ class Verb:
     """An event verb. roles: role -> the kinds that can fill it. 'by' does it, 'of' is what it happens to; the rest are prepositions."""
     def __init__(self, base, kind, roles, names, subject, noun):
         self.base, self.kind, self.roles, self.names, self.subject, self.noun = base, kind, roles, names, subject, noun
-        self.effects = []       # (needs|starts|ends, text)
+        self.effects = []       # (needs|starts|ends, text, line number)
 
 class Words:
     def __init__(self, text=''):
         self.kinds = dict(BUILTIN); self.names = {}; self.verbs = {}; self.verb_of = {}; self.states = {}; self.fixed = {}; self.event_roles = {}
-        self.role_names = {}; self.forms = {}; self.shape = {}; self.unit = None
+        self.role_names = {}; self.forms = {}; self.shape = {}; self.owner = {}; self.unit = None
         for u in UNITS: self.form('Unit', u, UNITS[u]); self.form('Unit', plural(u), UNITS[u])
         for b in ('happen', 'arrive', 'come', 'start', 'end'):
             for c, x in self.verb_forms(b + 's', {}).items(): self.form('Occur.' + c, x, b)
@@ -59,7 +60,7 @@ class Words:
                 m = re.match(r'(needs|starts|ends)\s+(.*)', line)
                 if m and section == 'EVENTS':
                     if not verb: raise Problem('there is no event above this line')
-                    verb.effects.append((m[1], m[2].rstrip('.')))
+                    verb.effects.append((m[1], m[2].rstrip('.'), no))
                 elif section == 'KINDS': self.add_kind(line)
                 elif section == 'NAMES': self.add_names(line)
                 elif section == 'EVENTS': verb = self.add_event(line)
@@ -76,7 +77,13 @@ class Words:
         vs = self.forms.setdefault(cls, {}).setdefault(tuple(text.lower().split()), [])
         if value not in vs: vs.append(value)
     def add_noun(self, noun, many=None):
-        self.form('Noun.sg', noun, noun); self.form('Noun.pl', many or plural(noun), noun)
+        many = many or plural(noun)
+        for w in (noun, many):
+            if w in RESERVED: raise Problem("'%s' is a word of the language itself, so it can't be a kind" % w)
+            for c in ('Noun.sg', 'Noun.pl'):
+                for other in self.forms.get(c, {}).get(tuple(w.split()), ()):
+                    if other != noun: raise Problem("'%s' is a form of both '%s' and '%s'. Give an irregular plural like this: 'child (children)'" % (w, other, noun))
+        self.form('Noun.sg', noun, noun); self.form('Noun.pl', many, noun)
     def add_kind(self, line):
         head, _, rest = line.partition(':')
         for one in head.split(','): self.one_kind(*self.with_plural(one), rest)
@@ -141,6 +148,8 @@ class Words:
         irregular = IRREGULAR.get(s, (None,) * 3)
         b = o.get('base') or irregular[0] or base_of(s)
         past = o.get('past') or irregular[1] or past_of(b); pp = o.get('participle') or irregular[2] or past
+        for w in (b, s, past, pp):
+            if self.owner.setdefault(w, b) != b: raise Problem("'%s' is a form of both '%s' and '%s'. Use another verb for one of them, or give its forms: '| past ... | participle ...'" % (w, self.owner[w], b))
         return dict(base=b, s=s, past=past, pp=pp)
     def add_event(self, line):
         head, o = self.options(line); name, kinds, ws = self.take_arg(head.split())
@@ -188,4 +197,11 @@ class Words:
         table.setdefault(p, []).append(sig); self.shape.setdefault(p, f)
 
     # ---- saying things
+    def table(self):
+        """Every form of every word, for the author to check: [(section, word, its other forms)]"""
+        many = {k: ' '.join(p) for p, ks in self.forms.get('Noun.pl', {}).items() for k in ks if ' '.join(p) != 'persons'}
+        verb = lambda b: '%s, %s, %s' % (self.shape[b]['s'], self.shape[b]['past'], self.shape[b]['pp'])
+        out = [('KINDS', k, many[k]) for k in self.kinds if k in many and k not in self.verb_of and k not in ('thing', 'person')]
+        out += [('EVENTS', b, verb(b) + ('; %s, %s' % (v.noun, many[v.noun]) if v.noun else '; no noun')) for b, v in self.verbs.items()]
+        return out + [(s, p, verb(p) if self.shape[p] else 'is ' + p) for s, t in (('STATES', self.states), ('FIXED', self.fixed)) for p in t]
     def kinds_text(self, ks): return ' or '.join(an(k) for k in ks)
