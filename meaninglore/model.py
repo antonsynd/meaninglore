@@ -24,6 +24,11 @@ class History:
         self.points = sorted({p for e in self.events for p in (e.start, e.end)}); self.domains = {}; self.filled = {}; self.starts = {}; self.same = {}; self.frees = {}
         self.spans = {}         # fact -> [[from, to], ...]: true after the point 'from' until the point 'to'
         for f in start: self.assume(f)
+    def called(self, x):        # how to speak of a thing or an event. In a story that is by its scene
+        e = self.by_id.get(x) if self.words.unit else None
+        if not e: return x
+        same = [o.id for o in self.events if o.kind == e.kind and o.start[0] == e.start[0]]; nth = '' if len(same) == 1 else ('first second third fourth fifth sixth'.split() + ['number %d' % i for i in range(7, len(same) + 1)])[same.index(x)] + ' '
+        return 'the %s%s in %s %d' % (nth, e.kind.replace('-event', ' action'), self.words.unit, e.start[0])
     def assume(self, fact, fixed=False):        # it holds from the start
         self.same.clear()
         if fixed: self.fixed.add(fact)
@@ -96,7 +101,7 @@ class History:
         w = self.words; unit = w.amounts[name].unit
         if not w.fits((self.by_id[x].kind,) if x in self.by_id else self.things.get(x, ()), w.amounts[name].kinds): return None         # an owner has no height at all
         n = '...' + (' ' + unit if unit else '')
-        raise Problem("%s has no %s, and a rule or a question needs it. %s" % (x, name, "Say it under START: 'the %s of %s is %s'" % (name, x, n) if x in w.names else "Say it in the scene: '... with a %s of %s'" % (name, n) if w.unit else 'Give "%s" on its line in the log' % name))
+        raise Problem("%s has no %s, and a rule or a question needs it. %s" % (self.called(x), name, "Say it under START: 'the %s of %s is %s'" % (name, x, n) if x in w.names else "Say it in the scene: '... with a %s of %s'" % (name, n) if w.unit else 'Give "%s" on its line in the log' % name))
     def span(self, t, g):           # (first point, last point)
         k = t[0]
         if k == 'edge': p = self.span(t[2], g)[0 if t[1] == 'start' else 1]; return p, p
@@ -153,6 +158,7 @@ class History:
         if k == 'fixed': return (f[1], self.term(f[2], g), f[3] and self.term(f[3], g)) in self.fixed
         if k == 'isa': return self.term(f[1], g) in self.domain(f[2])
         if k == 'holds': return self.holds((f[1], self.term(f[2], g), f[3] and self.term(f[3], g)), self.moment(f[4], g))
+        if k == 'over': return self.span(f[1], g)[1] <= self.gap(self.moment(f[2], g))[0]
         if k == 'inside': return self.inside(self.moment(f[1], g), f[2], g)
         a, b = self.span(f[1], g); c, d = self.span(f[2], g)
         if k == 'during': return c <= a and b <= d

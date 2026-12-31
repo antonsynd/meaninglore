@@ -51,7 +51,7 @@ class Typed:
     def pick(self, *xs): return self.r.choice(xs)
     def chance(self, p): return self.r.random() < p
     def kind(self, ks):
-        subs = [k for k in self.w.kinds if any(self.w.is_a(k, a) for a in ks) and (k,) in self.w.forms['Noun.sg'] and k != 'thing']; return self.r.choice(subs)
+        subs = [k for k in self.w.kinds if any(self.w.is_a(k, a) for a in ks) and tuple(k.split()) in self.w.forms['Noun.sg'] and k != 'thing']; return self.r.choice(subs)
     def det(self, neg): return 'any' if neg and self.chance(.8) else self.pick('every', 'every', 'a', 'a', 'a', 'no', 'at least 2', 'exactly 1', 'at most 1', 'the')
     def np(self, ks, neg=False, d=1, det=None):
         names = [n for n, a in self.w.names.items() if self.w.fits(a, ks)]
@@ -91,7 +91,7 @@ class Typed:
         return more + ' than ' + (self.np(a.kinds, False, 0) if x < .8 else 'the %s %s of all %s' % (self.pick('average', 'total'), a.name, self.plural(self.kind(a.kinds))))
     def plural(self, k): return ' '.join(next(p for p, v in self.w.forms['Noun.pl'].items() if k in v))
     def share(self):
-        k = self.r.choice([k for k in self.w.kinds if (k,) in self.w.forms['Noun.sg'] and k != 'thing' and k not in ('person', 'place', 'event', 'lasting event')])
+        k = self.r.choice([k for k in self.w.kinds if tuple(k.split()) in self.w.forms['Noun.sg'] and k != 'thing' and k not in ('person', 'place', 'event', 'lasting event')])
         few = self.chance(.4); return k, '%s %s%% of %s%s %s ' % ('at most' if few else self.pick('at least', 'more than', 'exactly'), self.pick('50', '20', '99.5', '100'), self.pick('', 'all '), self.plural(k), 'may' if few else 'must'), few
     def clause(self, neg=False):
         vs = [v for v in self.w.verbs.values() if v.subject == 'by' and not self.w.is_a(v.kind, 'lasting event')]; v = self.r.choice(vs)
@@ -99,7 +99,7 @@ class Typed:
         return self.pick('before ', 'within 10 s after ', 'within 10 s after ', 'at most 3 s before ', 'after ') + s + (' for the %s time' % self.pick('first', 'second', 'last') if self.chance(.3) else '')
     def condition(self):
         k = self.kind(('person',)); x = self.r.random()
-        if x < .3 and (ks := [k for k in self.w.kinds if (k,) in self.w.forms['Noun.sg'] and any(a.words for a in self.amounts(k))]): k = self.r.choice(ks); return '%s is %s' % (self.np((k,), False, 0, self.pick(None, 'the')), self.size(k, 0))
+        if x < .3 and (ks := [k for k in self.w.kinds if tuple(k.split()) in self.w.forms['Noun.sg'] and any(a.words for a in self.amounts(k))]): k = self.r.choice(ks); return '%s is %s' % (self.np((k,), False, 0, self.pick(None, 'the')), self.size(k, 0))
         return '%s %s' % (self.np((k,), False, 0, self.pick(None, 'the')), self.vp(k, 's', False, 0))
     def when(self, d=1, neg=False):
         ev = [k for k in self.w.kinds if self.w.is_a(k, 'event') and k not in ('event', 'lasting event')]; long = [k for k in ev if self.w.is_a(k, 'lasting event')]
@@ -129,7 +129,7 @@ class Typed:
         elif self.chance(.08): s += ' for the %s time' % self.pick('first', 'second', 'last')
         return s
     def body(self, d=1):
-        w = self.w; ks = [k for k in w.kinds if (k,) in w.forms['Noun.sg'] and k != 'thing' and not w.is_a(k, 'event') and k not in ('person', 'place')]; k = self.r.choice(ks); x = self.r.random()
+        w = self.w; ks = [k for k in w.kinds if tuple(k.split()) in w.forms['Noun.sg'] and k != 'thing' and not w.is_a(k, 'event') and k not in ('person', 'place')]; k = self.r.choice(ks); x = self.r.random()
         if x < .12: e = self.kind([v.kind for v in w.verbs.values()]); return self.np((e,), False, d, self.pick('every', 'no')).replace('no ', 'every ', 1) + self.pick(' must happen ', ' must come ', ' must be ') + self.when(d)
         if x < .2: return 'there must be ' + self.np((k,), False, 1, self.pick('a', 'at least 2', 'exactly 1', 'at most 1'))
         if x < .3: return 'no ' + k + (self.described(k, d) if self.chance(.3) else '') + ' may ' + self.vp(k, 'base', True, d)
@@ -141,8 +141,16 @@ class Typed:
         if x < .55: return s + self.pick(' must not ', ' must never ') + self.vp(k, 'base', True, d)
         if x < .7: return s + ' ' + self.vp(k, 'past', False, d)
         return s + ' must ' + self.vp(k, 'base', False, d)
+    def knows(self):                # what someone knows of what happened, with a door to talk about
+        who = self.pick('Ana', 'the thief', 'every guard', 'at least 2 characters', 'a guard'); by = self.pick('who', 'who', 'that Ana', 'that the baker', 'that a guard', 'that anyone', 'that Ana or the thief'); no = self.chance(.3) and by != 'who' and 'Ana or' not in by
+        what = ' %sknow %s opened the door%s'; tail = self.pick('', '', '', ' after ' + self.pick('the first gift', 'the last departure') if by == 'who' else '')
+        return self.pick('When a character %s a door, ' % self.pick('opens', 'locks', 'unlocks') + (who + ' must' + ' not' * no if who != 'a guard' else 'there must be a guard that') + what.replace('know', 'know' if who != 'a guard' else 'knows') % (self.pick('already ', 'then '), by, tail),
+            'for every door, ' + (who if who != 'a guard' else 'Ana') + (' must never' if no else ' must always') + what % ('', by, tail),
+            'for every door, at the end of every story night, ' + (who if who != 'a guard' else 'Ana') + ' must' + ' not' * no + what % ('', by, tail)) + '.'
     def sentence(self):
-        x = self.r.random(); w = self.w; self.seen = []; k = self.r.choice([k for k in w.kinds if (k,) in w.forms['Noun.sg'] and k != 'thing' and not w.is_a(k, 'event') and k not in ('person', 'place')])
+        x = self.r.random(); w = self.w; self.seen = []
+        if self.chance(.04) and ('opening',) in [b for _, b in w.states.get('know', ())]: s = self.knows(); return s[0].upper() + s[1:]
+        k = self.r.choice([k for k in w.kinds if tuple(k.split()) in w.forms['Noun.sg'] and k != 'thing' and not w.is_a(k, 'event') and k not in ('person', 'place')])
         if x < .02: a = self.r.choice(list(w.amounts.values())); return 'What is the %s %s of all %s?' % (self.pick('average', 'total'), a.name, self.plural(self.kind(a.kinds)))
         if x < .03: k = self.share()[0]; return 'What percentage of %s %s?' % (self.plural(k), self.vp(k, 'past', False, 1))
         if x < .04: k = self.r.choice(list(w.names)); return 'How long was %s %s?' % (k, self.vp(w.names[k][0], 's', False, 0).split(' ', 1)[-1])

@@ -8,7 +8,7 @@ class Say:
     def __init__(self, words): self.w = words
     def of(self, f): self.names = {}; self.used = {}; self.bound = {}; return self.f(f)
     def new(self, v, kind):
-        n = self.used[kind] = self.used.get(kind, 0) + 1; self.names[v] = '%s%s' % (kind, '' if n == 1 else ' %d' % n); return self.names[v]
+        n = self.used[kind] = self.used.get(kind, any(x.lower() == 'the ' + kind for x in self.w.names)) + 1; self.names[v] = '%s%s' % (kind, '' if n == 1 else ' %d' % n); return self.names[v]        # with a name such as 'the gate', the first other gate is 'gate 2'
     def t(self, t):
         k = t[0]
         if k == 'v': return 'the ' + self.names.get(t[1], '?')
@@ -51,12 +51,14 @@ class Say:
     def short(self, f, v):          # what can stand right after the noun: (its place there, the words), or None
         if f[0] == 'not' and f[1][0] != 'window': s = self.short(f[1], v); return s and (s[0], 'not ' + s[1])
         if f[0] == 'fills' and f[2] == ('v', v) and self.prep(v, f[1]): r = self.prep(v, f[1]); return {'of': 0, 'by': 1}.get(r, 2), '%s %s' % (r, self.t(f[3]))
-        if f[0] in ('during', 'after', 'before', 'window') and f[1] == ('v', v): return 3, self.when(f)
+        if f[0] in ('during', 'after', 'before', 'window', 'over') and f[1] == ('v', v): return 3, self.when(f)
     def split(self, f, v):          # -> (the words after the noun, what is left to say)
         ps = [(self.short(p, v), p) for p in (f[1:] if f[0] == 'and' else (f,))]; return ''.join(' ' + s for _, s in sorted((s for s, _ in ps if s), key=lambda s: s[0])), AND(*[p for s, p in ps if not s])
     def noun(self, n, v, f, where=' where '): s, rest = self.split(f, v); return n + s + ('' if rest == TRUE else where + self.f(rest))
     def when(self, f):
-        k = f[0]; y = self.t(f[2])
+        k = f[0]
+        if k == 'over': m = f[2]; return ('before ' if m[0] == 'prior' or m[0] == 'at' and m[1][1] == 'end' and m[1][2][0] != 'unit' else 'up to ') + self.t(m[1]) if m[0] in ('prior', 'post', 'at') else {'v': 'up to that moment', 'now': 'up to now'}.get(m[0], 'by then')
+        y = self.t(f[2])
         if k != 'window': return '%s %s' % (k, y)
         lo, hi, way = f[3:]
         if lo == 0 and hi is None: return '%s %s or at the same time' % (way, y)
@@ -74,6 +76,7 @@ class Say:
                 self.names[v] = 'moment'; w = '' if r == ('true',) else ' when ' + self.f(r)
                 return {'all': 'at every moment%s: ', 'ex': 'at some moment%s: '}[q] % w + self.f(b) if yes else {'all': 'not at every moment%s: ', 'ex': 'at no moment%s: '}[q] % w + self.f(b)
             n = self.new(v, kind); two = n.split(' ')[-1].isdigit() and n != kind; one = an(kind) + (' (%s)' % n if two else '')
+            if b[0] == 'value': q = 'all'         # what is asked is the amount of each one that fits
             if q == 'all': return ('for every ' if yes else 'not for every ') + self.noun(n, v, r) + ': ' + self.f(b)
             if q == 'ex': return self.noun('there is ' + one if yes else 'there is no ' + n, v, AND(r, b))
             if q[0] == 'share': s = 'for %s of all %s: ' % ('what part' if q[2] is None else '%s %s%%' % (OPS[q[1]], number(q[2] * 100)), self.noun(plural(kind), v, r, ' for which ')) + self.f(b)
@@ -95,7 +98,7 @@ class Say:
         if k == 'inside': return 'it is %sin %s' % (no, self.per(f[2]))
         if k == 'overlap' and self.lasts(f[1]): return '%s %s %s' % (a(1), 'overlaps' if yes else 'does not overlap', a(2))
         if k == 'overlap': return '%s %sduring %s' % (a(1), be, a(2))
-        if k in ('during', 'after', 'before', 'window'): return a(1) + ' ' + be + self.when(f)
+        if k in ('during', 'after', 'before', 'window', 'over'): return a(1) + ' ' + be + self.when(f)
         if k == 'apart': return '%s and %s are %sat least %s apart' % (a(1), a(2), no, self.d(f[3]))
         if k == 'cmp':
             op = OPS[f[1]]

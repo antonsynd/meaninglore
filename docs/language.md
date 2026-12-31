@@ -115,6 +115,33 @@ Who knows the riddle at the end of scene 6?
 - **Where an amount is given:** under START ("Ana has a height of 170 cm"), in a scene for what happens there ("Ana sells the pie with a price of 5 euros"), or in a log. One that is missing is never guessed: when a rule or a question needs it, the check stops and says which.
 - `person`, `place`, `thing`, `event` and `lasting event` are built in.
 
+- **An event can be known, told or seen.** "The opening" in the lines under "character opens door" is that opening. For a role that takes several kinds, give it a name: "character sees deed (opening or locking)" and "starts the character knows the deed".
+- **A scene can name what happened before it:** "Ana sees the opening", "the opening of the vault by the thief", "the last opening". It has to be the only one that fits, or the line is refused and says which scenes it could mean.
+
+```
+EVENTS
+character opens door | noun opening
+    starts  the character knows the opening
+teller (character) describes opening to listener (character) | noun description
+    needs   the teller knows the opening
+    starts  the listener knows the opening
+STATES
+character knows opening
+SCENES
+1  the thief opens the vault
+2  the thief describes the opening to Ana
+```
+
+**Scenes that can be skipped** have a mark after the number. Those with the same name are skipped together.
+
+```
+2  (optional) the baker finds the key
+3  (optional: the well) Ana enters the cave
+5  (optional: the well) Ana finds the letter
+```
+
+`check` first reports what is wrong with every scene in the story. Then a solver looks at every choice of scenes. For each thing that only goes wrong when some are skipped, it gives one example, with as few scenes skipped as possible. A scene about something that was skipped, such as "Ana sees the opening", is reported as a gap and left out with it. A line or a rule that already fails with every scene in isn't looked at again, so fix those first. The answers to questions are for the story with every scene in it. See `examples/vault.txt`.
+
 Instead of scenes, a log can be checked: one JSON object per line. Times are in whole ms.
 
 ```
@@ -168,9 +195,20 @@ In a condition, "a request" means every one, and so does "any request".
 | "Which room is Ana in now?" | The rooms |
 | "How long was Ana in the vault?" | Each stretch, and in a log the total too. It says "at least" when it began before the log or goes on after it |
 | "What is the height of Ana?" "What is the average size of all requests?" | An amount |
+| "How long did the last maintenance last?" "What is the size of the first request?" | An amount of that one, "none" if there is no such one, and each of them if two were first at the same moment |
 | "What percentage of requests failed?" | A share, with the counts |
 
 **Beliefs** are about plain facts: "When the thief enters the vault, Ana must then believe that the thief is in the vault." What someone believes doesn't have to be so. "Ana must always believe that every door is locked" is one belief for each door, and "that a door is locked" is about one particular door. An event starts and ends a belief like any other state, so say which event tells them the truth: see `examples/bridge.txt`.
+
+**Knowing what happened** needs a line such as "character knows opening" under STATES. Then someone knows single openings, with everything about them.
+
+| Form | True when |
+| --- | --- |
+| For every door, Ana must always know who opened the door. | Someone has opened it by then, and for everyone who has, Ana knows of an opening by them |
+| For every door, the baker must never know that the thief opened the door. | The baker knows of no opening of it by the thief |
+| Ana must know the first opening at the end of every story night. | Ana knows that one opening |
+
+"Must never know who ..." is refused: it can mean knowing none of them, or not all. For none, say "must never know that anyone opened the door". What someone knows is one thing that happened, without "not", "or", "every" or "twice". Nobody knows it unless an event makes it so, not even the one who did it. An earlier opening by the same person counts too. For the one that has just happened, say "must then know the opening". "Remember" and "recall" work in the same way as "know". What is so can only be believed: "believes that the door is locked".
 
 ## Who and how many
 
@@ -278,6 +316,7 @@ Each comes with a suggestion.
 - "before the thief entered the vault" in a report or a question. Say "before the entry".
 - Who did something first of all, and an order for things that don't happen, such as "the first door".
 - "How long" about several things at once.
-- "Ana knows who opened the door", and beliefs with "no", "not every" or a number.
-- Optional story scenes, and "why".
+- Beliefs with "no", "not every" or a number, and knowing what is so or what someone else knows.
+- Scenes of which exactly one is played, and "why".
+- Very long sentences: a rule or a question has at most 400 words. A list in a scene or under START can have any length.
 - Scene numbers and dates in `clash`.

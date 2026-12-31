@@ -31,6 +31,17 @@ How many clues did the baker explain? 0
 When did the baker tell the riddle to the apprentice? scene 6
 (exit 1)
 
+$ python3 -m meaninglore check examples/vault.txt
+if these are skipped: 'the attic'; scene 4, the thief describes the opening of the vault to Ana
+  scene 6, Ana accuses the thief
+    broken: rule 1 is broken for the accusation in scene 6: When Ana accuses the thief, Ana must already know that the thief opened the vault.
+  scene 7, the baker finds the brass key
+    broken: rule 3 is broken for the thief: At the end of scene 7, Ana must know who opened the vault.
+the answers are for the story with every scene in it:
+Who knows who opened the vault now? Ana, the baker, the thief
+Which openings does Ana know now? the opening in scene 1, the opening in scene 5
+(exit 1)
+
 $ python3 -m meaninglore check examples/account.txt
 step 3, the customer opens the wallet
   contradiction: rule 1 needs "the wallet is not locked", which stopped at step 2, the admin locks the wallet
@@ -64,7 +75,7 @@ Who believes that the old bridge is standing now? nobody
 
 $ python3 -m meaninglore check examples/map.txt
 scene 5, the ferryman recalls Eelpond
-  broken: rule 1 is broken for the ferryman, Eelpond, recall 18: When a character recalls a place, at least 2 characters must each vouch for the place within 1 scene before the recall.
+  broken: rule 1 is broken for the ferryman, Eelpond, the recall in scene 5: When a character recalls a place, at least 2 characters must each vouch for the place within 1 scene before the recall.
 Who remembers the bakery at the end of scene 1? Wren, the Regent
 Who remembered Highfold at the end of scene 3? Wren, the Regent
 Who remembers Tobin at the end of scene 4? Wren
@@ -100,7 +111,7 @@ STATES
 
 $ python3 -m meaninglore check examples/map-chapters.txt
 scene 22, the ferryman recalls Eelpond
-  broken: rule 1 is broken for the ferryman, Eelpond, recall 132: When a character recalls a place, at least 2 characters must each vouch for the place within 1 scene before the recall.
+  broken: rule 1 is broken for the ferryman, Eelpond, the recall in scene 22: When a character recalls a place, at least 2 characters must each vouch for the place within 1 scene before the recall.
 Who knows the strike at the end of scene 10? Wren, Tobin, the dye mistress
 Did Wren know the price at the end of scene 12? no
 Which places are not drawn at the end of scene 13? Highfold, Eastwater, Eelpond, Ashby, the footbridge

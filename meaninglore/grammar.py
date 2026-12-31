@@ -156,6 +156,8 @@ for t in TENSE:
                 rule(V, 'Vt.%s %s' % (c, OB), lambda v, o: ('event', v, o)); rule(V, 'Vi.' + c, lambda v: ('event', v, None))
                 for op in ('and', 'or'): rule(V, 'Vt.%s %s Vt.%s %s' % (c, op, c, OB), lambda v, w, o, op=op: ('shared', op, ('event', v, 'gap'), ('event', w, 'gap'), o))
                 rule(V, 'Vs.%s %s' % (c, OB), lambda v, o: ('state', v, o)); rule(V, 'ADV Vs.%s %s' % (c, OB), lambda a, v, o: ('adv', ('state', v, o), a))
+                for a, adv in (('', lambda v, k: ('state', v, k)), ('ADV ', lambda a, v, k: ('adv', ('state', v, k), a))):         # "knows who opened the vault"
+                    rule(V, a + 'Vs.%s KNOWN.%s' % (c, p), adv)
                 rule(V, 'Vb.%s that BELIEF.%s' % (c, P), lambda v, b: ('state', v, b)); rule(V, 'ADV Vb.%s that BELIEF.%s' % (c, P), lambda a, v, b: ('adv', ('state', v, b), a))
                 rule(V, 'Vm.%s QTY.%s' % (c, P), lambda a, q: ('measure', a, *q)); rule(V, '%s SIZE.%s' % (HAVE[c], P)); rule(V, 'Last.%s LONG' % c, lambda a, q: ('measure', a, *q))
                 for w, op in (('more', '>'), ('less', '<')): rule(V, 'Vm.%s %s than %s' % (c, w, 'NP.sg.' + P), lambda a, n, op=op: than(a, op, n))
@@ -179,6 +181,10 @@ for t in TENSE:
         rule('FRAME.' + P, 'CNT ' + TP, lambda k, x: (k, x))
     for u in FIN:
         rule('NOT.%s.%s' % (u, t), '%s not VP.do.neg.%s' % (DO[t][u], t), lambda v: ('not', v)); rule('NOT.%s.%s' % (u, t), '%s not VP.pr.neg.%s' % (BE[t][u], t), lambda v: ('not', v))
+# what someone can know of what happened
+for p in POL:
+    rule('KNOWN.' + p, 'who VP.sg.mix.past', lambda v, p=p: ('knownwho', v, p))
+    for u in FIN: rule('KNOWN.' + p, 'that NP.%s.%s.past VP.%s.%s.past' % (u, p, u, p), lambda n, v: ('knownthat', n, v))
 # what someone believes: one plain fact, or one about each or one of several things
 for S, D, DS, tag in (*[('BELIEF.%s.%s' % (p, t), 'NP.sg.%s.%s' % (p, t), 'NP.pl.%s.%s' % (p, t), ('that',)) for p in POL for t in TENSE], ('FACT', 'WHO', 'WHOS', ())):         # FACT: the same, as a line of a story or the word list, where each side can be a list
     for no, yes in (('', True), ('not ', False)):
@@ -257,20 +263,26 @@ for t in TENSE:
             rule('Q', '%s %s NP.%s.%s GAP.pr.%s' % (W, BE[t][s], s, P, P), lambda w, s, v: ('askwhom', w, s, v)); rule('Q', '%s %s NP.%s.%s not GAP.pr.neg.%s' % (W, BE[t][s], s, P, t), lambda w, s, v: ('askwhom', w, s, ('not', v)))      # "which room is Ana in now"
         rule('Q', '%s NP.%s.%s VP.do.%s' % (DO[t][u], u, P, P), lambda s, v: ('ask', s, v)); rule('Q', '%s NP.%s.%s VP.pr.%s' % (BE[t][u], u, P, P), lambda s, v: ('ask', s, v))
         rule('Q', 'when %s NP.%s.%s VP.do.%s' % (DO[t][u], u, P, P), lambda s, v: ('askwhen', s, v)); rule('Q', 'when %s NP.%s.%s VP.pr.%s' % (BE[t][u], u, P, P), lambda s, v: ('askwhen', s, v))
-    if t == 'now': rule('Q', 'what is the Amt of D', lambda a, d: ('askamount', ('amt', a, d))); rule('Q', "what is D 's Amt", lambda d, a: ('askamount', ('amt', a, d)))
+    for n in TENSE:             # "what is the size of the first request that failed?"
+        NP = 'NP.sg.pos.' + n; rule('Q', 'what %s the Amt of %s' % (BE[t]['sg'], NP), lambda a, d: ('askamount', ('amt', a, d)))
+        rule('Q', 'how long %s %s Last.base' % (DO[t]['sg'], NP), lambda d, a: ('askamount', ('amt', a, d))); rule('Q', 'how long %s %s' % (BE[t]['sg'], NP), lambda d: ('askamount', ('amt', 'lasts', d)))
+    rule('Q', "what %s D 's Amt" % BE[t]['sg'], lambda d, a: ('askamount', ('amt', a, d)))
     rule('WH.sg.' + t, 'who', lambda: ('which', ('n', 'person', (), None, 0))); rule('WH.sg.' + t, 'what', lambda: ('which', ('n', 'thing', (), None, 0)))
     rule('WH.pl.' + t, 'how many N.pl.mix.' + t, lambda n: ('howmany', n))
     for all_ in ('', 'all '): rule('WH.pl.' + t, 'what percentage of ' + all_ + 'N.pl.mix.' + t, lambda n: ('share', n))
     for u in FIN: rule('Q', 'how long %s NP.%s.%s VP.do.%s' % (DO[t][u], u, P, P), lambda s, v: ('asklong', s, v)); rule('Q', 'how long %s NP.%s.%s VP.pr.%s' % (BE[t][u], u, P, P), lambda s, v: ('asklong', s, v))
 
 # ---------------- lines of a story: one thing that happens, or one plain fact
-for D, DS in (('D', 'DS'), ('WHO', 'WHOS')):         # "Ana, the thief and the baker": in START and in a scene, each of them
-    rule(DS, '%s and %s' % (D, D), lambda x, y: ('list', x, y)); rule(DS, '%s , %s , and %s' % (D, D, D), lambda x, y, z: ('list', x, y, z)); rule(DS, '%s , %s' % (D, DS), lambda x, l: ('list', x, *l[1:]))
-for D, c in (('D', 's'), ('DS', 'base')):
-    for O in ('D', 'DS'): rule('LINE', '%s Vt.%s %s PPS' % (D, c, O), lambda s, v, o, x: ('happens', s, v, o, x)); rule('LINE', '%s Vt.%s %s' % (D, c, O), lambda s, v, o: ('happens', s, v, o, ()))
+LISTS = {'DS': 'D', 'WHOS': 'WHO'}         # "Ana, the thief and the baker": in START and in a scene, each of them. Chart.many() reads them, so a long list isn't a deep tree
+for D, c in (('D', 's'), ('EV', 's'), ('DS', 'base')):
+    for O in ('D', 'EV', 'DS'): rule('LINE', '%s Vt.%s %s PPS' % (D, c, O), lambda s, v, o, x: ('happens', s, v, o, x)); rule('LINE', '%s Vt.%s %s' % (D, c, O), lambda s, v, o: ('happens', s, v, o, ()))
     rule('LINE', '%s Vi.%s PPS' % (D, c), lambda s, v, x: ('happens', s, v, None, x)); rule('LINE', '%s Vi.%s' % (D, c), lambda s, v: ('happens', s, v, None, ()))
-for O in ('D', 'DS'): rule('PPS', 'Prep ' + O, lambda p, d: ((p, d),)); rule('PPS', 'PPS Prep ' + O, lambda x, p, d: x + ((p, d),))         # a list after an event's verb is read only to say why not
+for O in ('D', 'EV', 'DS'): rule('PPS', 'Prep ' + O, lambda p, d: ((p, d),)); rule('PPS', 'PPS Prep ' + O, lambda x, p, d: x + ((p, d),))         # a list after an event's verb is read only to say why not
 for art in ('a', 'an'): rule('PPS', 'with %s Amt of VALUE' % art, lambda a, n: ((('amt', a), n),)); rule('PPS', 'PPS with %s Amt of VALUE' % art, lambda x, a, n: x + ((('amt', a), n),))
 rule('LINE', 'FACT', lambda f: ('fact', f))
-rule('WHO', 'D'); rule('WHO', 'the Role', lambda r: ('ref', r, 0))
+# "the opening of the vault by the thief", "the last opening": something that happened earlier in the story
+rule('ROLES', 'ROLES ROLES1', lambda x, y: x + y); rule('ROLES', 'ROLES1')
+for prep in ('Prep', 'Of', 'By'): rule('ROLES1', prep + ' D', lambda p, d: ((p, d),))
+for left, k in (('the', lambda *a: (None, *a)), ('the Ord', lambda *a: a)): rule('EV', left + ' Noun.sg', lambda *a, k=k: ('past', *k(*a), ())); rule('EV', left + ' Noun.sg ROLES', lambda *a, k=k: ('past', *k(*a)))
+rule('WHO', 'EV'); rule('WHO', 'D'); rule('WHO', 'the Role', lambda r: ('ref', r, 0))
 for q in ('every', 'any', 'no'): rule('WHO', q + ' Noun.sg', lambda n, q=q: (q, n[0]))

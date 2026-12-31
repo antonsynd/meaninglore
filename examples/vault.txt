@@ -1,0 +1,49 @@
+# A story in which the player can skip scenes, and in which it matters who knows what happened.
+KINDS
+character: person
+door
+key
+
+NAMES
+Ana, the baker, the thief: character
+the vault, the pantry: door
+the brass key: key
+
+EVENTS
+character finds key | noun find
+    starts  the character is ready
+character opens door | noun opening
+    needs   the character is ready
+    starts  the character knows the opening
+character sees opening | noun sighting
+    starts  the character knows the opening
+teller (character) describes opening to listener (character) | noun description
+    needs   the teller knows the opening
+    starts  the listener knows the opening
+character accuses suspect (character) | noun accusation
+
+STATES
+character is ready
+character knows opening
+
+START
+At the start, the thief is ready.
+
+RULES
+When Ana accuses the thief, Ana must already know that the thief opened the vault.
+The thief must never know that Ana opened the pantry.
+At the end of scene 7, Ana must know who opened the vault.
+
+SCENES
+1  the thief opens the vault
+2  (optional: the attic) the baker sees the opening of the vault
+2  (optional: the attic) the baker describes the opening of the vault to Ana
+3  (optional: the well) Ana finds the brass key
+4  (optional) the thief describes the opening of the vault to Ana
+5  (optional: the well) Ana opens the pantry
+6  Ana accuses the thief
+7  the baker finds the brass key
+
+QUESTIONS
+Who knows who opened the vault now?
+Which openings does Ana know now?

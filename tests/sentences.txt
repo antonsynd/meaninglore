@@ -43,7 +43,7 @@ Every token must be covered by exactly 1 span.
 No client may retry any request within 6 s after the request.
     = there is no client where there is a request where there is a retry of the request by the client at most 6 s after the request
 During every maintenance, no server may answer any request.
-    = for every maintenance: there is no server where there is a request where there is an answer of the request by the server during the maintenance
+    = for every maintenance: there is no server 2 where there is a request where there is an answer of the request by the server 2 during the maintenance
 The server must log no request.
     = there is no request where there is a log of the request by the server
 The server must log every request at most once.
@@ -1363,7 +1363,7 @@ Who sent the last request?
 Which client retried the first request?
     = list: there is a client where there is a request where (there is no request 2 before the request), and there is a retry of the request by the client
 What is the size of the first request?
-    REFUSED say what of it: 'the ... of ...'
+    = amount: for every request where there is no request 2 before the request: the size of the request
 There must be the first request.
     REFUSED 'there must be' goes with 'a ...' or a number
 The first server must answer every request.
@@ -1525,7 +1525,7 @@ How long did Ana enter the vault?
 How long was a guard in the vault?
     REFUSED ask 'how long' about one thing at a time, by name
 How long was the height of Ana?
-    REFUSED it isn't a sentence this language knows
+    REFUSED an amount doesn't last. In the word list, 'lasting event' does
 Ana must always believe that every door is locked.
     = at every moment: for every door: Ana believes that the door is locked at that moment
 At the end of every story night, Ana must believe that a door is locked.
@@ -1599,7 +1599,7 @@ The server must log [every request] during the second maintenance.
 The server must log every request between the first answer of the request and the last answer of the request.
     = for every request: for every answer of the request where there is no answer 2 of the request before the answer: for every answer 3 of the request where there is no answer 4 of the request after the answer 3: there is a log of the request by the server where either (the log is after the answer or at the same time, and the log is before the answer 3 or at the same time), or the log is after the answer 3 or at the same time, and the log is before the answer or at the same time
 At least 90% of requests must each be answered by a server.
-    = for at least 90% of all requests: there is a server where there is an answer of the request by the server
+    = for at least 90% of all requests: there is a server (server 2) where there is an answer of the request by the server 2
 More than 50% of requests must each have a token.
     = for more than 50% of all requests: there is a token where the request has the token
 At least 90% of requests during a maintenance must be answered.
@@ -1619,19 +1619,19 @@ When a client retries a request, the server must log the request within 1 s afte
 The total size of all answers by a server must be at most 5 MB.
     REFUSED it isn't clear whether that is for each server, or for all together. Say 'For every server X, ...', or 'any server' for all together
 The total size of all answers by any server must be at most 5 MB.
-    = the total size of all answers for which there is a server where the answer is by the server is at most 5 MB
+    = the total size of all answers for which there is a server (server 2) where the answer is by the server 2 is at most 5 MB
 For every server X, the total size of all answers by X must be at most 5 MB.
-    = for every server: the total size of all answers by the server is at most 5 MB
+    = for every server 2: the total size of all answers by the server 2 is at most 5 MB
 The average delay of all answers of a request must be at most 5 ms.
     REFUSED it isn't clear whether that is for each request, or for all together. Say 'For every request X, ...', or 'any request' for all together
 At least 90% of answers by a server must be smaller than 5 MB.
     REFUSED it isn't clear whether that is for each server, or for all together. Say 'For every server X, ...', or 'any server' for all together
 At least 90% of answers by any server must be smaller than 5 MB.
-    = for at least 90% of all answers for which there is a server where the answer is by the server: the size of the answer is less than 5 MB
+    = for at least 90% of all answers for which there is a server (server 2) where the answer is by the server 2: the size of the answer is less than 5 MB
 Did more than 50% of requests fail?
     = yes: (there is a request), and for more than 50% of all requests: there is a failure of the request 2
 Which servers answered at least 90% of requests?
-    = list: there is a server where (there is a request), and for at least 90% of all requests: there is an answer of the request 2 by the server
+    = list: there is a server (server 2) where (there is a request), and for at least 90% of all requests: there is an answer of the request 2 by the server 2
 More than 50% of requests failed.
     = (there is a request), and for more than 50% of all requests: there is a failure of the request 2
 Unless the first request is larger than 5 MB, the server must log every request.
@@ -1827,7 +1827,7 @@ Which request failed for the first time?
 Every client must answer the first request by the client.
     REFUSED the word list doesn't give a request a 'by ...'
 The first request must be answered by every server.
-    = for every request where there is no request 2 before the request: for every server: there is an answer of the request by the server
+    = for every request where there is no request 2 before the request: for every server 2: there is an answer of the request by the server 2
 
 ## HOUSE
 There must be a siren call during the first story night.
@@ -1890,3 +1890,125 @@ Every answer must happen within 5 s after the server logs a request.
     REFUSED that can mean after each time, or after any of them. Say 'after an entry', with the noun for what happens
 Every answer must happen within 5 s after a log.
     = for every answer: there is a log where the answer is at most 5 s after the log
+The average cost of all deploys must be at most 5 euros and must not be 3 euros.
+    = either (there is no deploy), or the average cost of all deploys is at most 5 euros, and the average cost of all deploys is not exactly 3 euros
+The average cost of all deploys must fail and must not fail.
+    REFUSED an amount can't fail: the word list says a request or a deploy does
+How long did the last maintenance last?
+    = amount: for every maintenance where there is no maintenance 2 where the start of the maintenance 2 is after the start of the maintenance: the length of the maintenance
+How long was the first maintenance?
+    = amount: for every maintenance where there is no maintenance 2 where the start of the maintenance 2 is before the start of the maintenance: the length of the maintenance
+How long is the second maintenance?
+    = amount: for every maintenance where (for at most 1 maintenance 2: the start of the maintenance 2 is before the start of the maintenance), and for at least 2 maintenances 3: the start of the maintenance 3 is not after the start of the maintenance: the length of the maintenance
+How long did every maintenance last?
+    REFUSED ask about one thing at a time: give a name, or say 'the first ...' or 'the last ...'
+How long did a maintenance last?
+    REFUSED ask about one thing at a time: give a name, or say 'the first ...' or 'the last ...'
+How long did the first request last?
+    REFUSED a request doesn't last. In the word list, 'lasting event' does
+How long did the server last?
+    REFUSED a server doesn't last. In the word list, 'lasting event' does
+What was the size of the last answer of the first request?
+    REFUSED it isn't clear whether that is the first of all of them, or one for each. Name it first: 'When a request fails for the first time, ...', or 'For every request, ... the first answer of the request ...'
+What is the size of a request?
+    REFUSED ask about one thing at a time: give a name, or say 'the first ...' or 'the last ...'
+What is the size of every request?
+    REFUSED ask about one thing at a time: give a name, or say 'the first ...' or 'the last ...'
+What is the first request's size?
+    REFUSED 'first': say 'for the first time', or put it in the rule: '... after the first failure'
+What is the average size of the first request?
+    REFUSED 'average': say 'the average ... of all ...', with an amount from the word list
+
+## HOUSE
+Ana must always know who opened the door.
+    REFUSED no door has been mentioned that 'the door' could mean
+For every door, Ana must always know who opened the door.
+    = for every door: at every moment: (there is a person where there is an opening of the door by the person up to that moment), and for every person 2 where there is an opening (opening 2) of the door by the person 2 up to that moment: there is an opening (opening 3) of the door by the person 2 up to that moment where Ana knows the opening 3 at that moment
+When a character locks a door, the character must already know who opened the door.
+    = for every character: for every door: for every locking of the door by the character: (there is a person where there is an opening of the door by the person before the locking), and for every person 2 where there is an opening (opening 2) of the door by the person 2 before the locking: there is an opening (opening 3) of the door by the person 2 before the locking where the character knows the opening 3 just before the locking
+When a character opens a door, every guard must then know that the character opened the door.
+    = for every character: for every door: for every opening of the door by the character: for every guard: there is an opening (opening 2) of the door by the character up to the opening where the guard knows the opening 2 just after the opening
+At the end of every story night, Ana must know that the thief opened a door.
+    = for every story night: there is an opening before the end of the story night where (there is a door where the opening is by the thief, and the opening is of the door), and Ana knows the opening at the end of the story night
+For every door, the baker must never know that the thief opened the door.
+    = for every door: at no moment: there is an opening of the door by the thief up to that moment where the baker knows the opening at that moment
+For every door, the baker must never know that anyone opened the door.
+    = for every door: at no moment: there is a person where there is an opening of the door by the person up to that moment where the baker knows the opening at that moment
+For every door, the baker must never know who opened the door.
+    REFUSED 'not know who ...' can mean none of them, or not all of them. Say '... know that anyone ...' for none
+When the thief opens a door, the baker must not then know who opened the door.
+    REFUSED 'not know who ...' can mean none of them, or not all of them. Say '... know that anyone ...' for none
+Ana must always know who opened a door.
+    REFUSED 'know who ... a door' can be about one door or about each. Give a name, or say 'For every door X, ...'
+Ana must always know who opened every door.
+    REFUSED 'know who ... a door' can be about one door or about each. Give a name, or say 'For every door X, ...'
+Ana must always know who opened any door.
+    REFUSED 'know who ... a door' can be about one door or about each. Give a name, or say 'For every door X, ...'
+For every door, Ana must always know who opened the door twice.
+    REFUSED what someone knows is something that happened: 'knows who opened the door' or 'knows that Ana opened the door'. What is so can be believed: 'believes that the door is locked'
+For every door, Ana must always know who opened the door after the first gift.
+    REFUSED 'the first ...' and 'the last ...' can't be part of what someone knows. Say which one by name, or leave it out
+For every door, Ana must always know that the thief opened the door before the last gift.
+    REFUSED 'the first ...' and 'the last ...' can't be part of what someone knows. Say which one by name, or leave it out
+For every door, Ana must always know who did not open the door.
+    REFUSED what someone knows is something that happened: 'knows who opened the door' or 'knows that Ana opened the door'. What is so can be believed: 'believes that the door is locked'
+For every door, Ana must always know that the thief did not open the door.
+    REFUSED what someone knows is something that happened: 'knows who opened the door' or 'knows that Ana opened the door'. What is so can be believed: 'believes that the door is locked'
+For every door, Ana must always know that every guard opened the door.
+    REFUSED what someone knows takes 'a ...' or a name. Write one sentence for each thing
+For every door, Ana must always know that Ana and the thief opened the door.
+    REFUSED what someone knows takes 'a ...' or a name. Write one sentence for each thing
+For every door, Ana must always know who opened the door during a story night.
+    REFUSED it has 2 readings:
+        For every door, Ana must always know who [opened the door during a story night].   ('know who ... a story night' can be about one story night or about each. Give a name, or say 'For every story night X, ...')
+        For every door, Ana must always know [who opened the door] during a story night.
+Ana must always know who opened the letter.
+    REFUSED the word list says you open a door, not a clue
+Ana must always know who locked a door.
+    REFUSED the word list doesn't say who can know what happened. Add a line such as 'character knows locking' under STATES
+Ana must always know who is awake.
+    REFUSED what someone knows is something that happened: 'knows who opened the door' or 'knows that Ana opened the door'. What is so can be believed: 'believes that the door is locked'
+Ana must always know that the thief is awake.
+    REFUSED what someone knows is something that happened: 'knows who opened the door' or 'knows that Ana opened the door'. What is so can be believed: 'believes that the door is locked'
+Ana must always know who entered the vault.
+    REFUSED the word list doesn't say who can know what happened. Add a line such as 'character knows entry' under STATES
+Ana must always know that the thief entered the vault.
+    REFUSED the word list doesn't say who can know what happened. Add a line such as 'character knows entry' under STATES
+Ana must know who opened the door.
+    REFUSED no door has been mentioned that 'the door' could mean
+For every door, Ana must know who opened the door.
+    REFUSED say when: 'already' (just before), 'then' (just after), 'always', 'throughout ...' or 'at the end of ...'
+For every opening X of a door, Ana must never know X.
+    = for every opening where there is a door where the opening is of the door: at no moment: Ana knows the opening at that moment
+Ana must know the first opening at the end of every story night.
+    = for every opening where there is no opening 2 before the opening: for every story night: Ana knows the opening at the end of the story night
+Which openings does Ana know now?
+    = list: there is an opening where Ana knows the opening now
+Who knows that the thief opened a door now?
+    = list: there is a person where there is an opening up to now where (there is a door where the opening is by the thief, and the opening is of the door), and the person knows the opening now
+Does Ana know that the thief opened a door now?
+    = yes: there is an opening up to now where (there is a door where the opening is by the thief, and the opening is of the door), and Ana knows the opening now
+Did Ana know that the thief opened any door at the end of every story night?
+    REFUSED it has 2 readings:
+        Did Ana know that the thief [opened any door at the end of every story night]?   (what someone knows takes 'a ...' or a name. Write one sentence for each thing)
+        Did Ana know [that the thief opened any door] at the end of every story night?
+Who knew that Ana opened a door at the end of the first story night?
+    REFUSED it has 2 readings:
+        Who knew that Ana [opened a door at the end of the first story night]?   ('the first ...' and 'the last ...' can't be part of what someone knows. Say which one by name, or leave it out)
+        Who knew [that Ana opened a door] at the end of the first story night?
+Every guard that always knows that Ana opened a door must open a door.
+    = for every guard where at every moment: there is an opening up to that moment where (there is a door where the opening is by Ana, and the opening is of the door), and the guard knows the opening at that moment: there is a door (door 2) where there is an opening (opening 2) of the door 2 by the guard
+When a character locks a door, there must be a guard that already knows who opened the door.
+    = for every character: for every door: for every locking of the door by the character: there is a guard where (there is a person where there is an opening of the door by the person before the locking), and for every person 2 where there is an opening (opening 2) of the door by the person 2 before the locking: there is an opening (opening 3) of the door by the person 2 before the locking where the guard knows the opening 3 just before the locking
+Only a guard may know who opened a door.
+    REFUSED 'only ... may' is for actions
+Every key must always know who opened a door.
+    REFUSED 'know who ... a door' can be about one door or about each. Give a name, or say 'For every door X, ...'
+For every door, Ana must always know who was seen by Ana.
+    REFUSED the word list doesn't say who can know what happened. Add a line such as 'character knows sighting' under STATES
+For every door, nobody must always know who opened the door.
+    REFUSED 'nobody knows who ...' can mean that nobody knows any of them, or that nobody knows them all. Say 'There must be no ... that ... knows that anyone ...' for none of them
+For every door, Ana must always know that Ana or the thief opened the door.
+    REFUSED what someone knows is one thing that happened, without 'or': it could be knowing which of them, or only that it was one of them
+For every door, Ana must always know that Ana or nobody opened the door.
+    REFUSED what someone knows is one thing that happened, without 'or': it could be knowing which of them, or only that it was one of them

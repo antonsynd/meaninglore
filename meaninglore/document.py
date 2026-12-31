@@ -5,7 +5,7 @@ A log can stand in for the scenes: one JSON object per line, {"event": "answer",
 import json, math, re
 from fractions import Fraction
 from .words import Words, Problem, Refused, an, exact, number
-from .reading import Chart, build, read, split, explain
+from .reading import Chart, build, read, split, explain, not_too_long
 from .model import History, Event, INF
 from .meaning import Drop
 from .resolve import sub
@@ -24,7 +24,7 @@ class Document:
                 if not section: raise Problem('line %d: start with a section such as KINDS' % no)
                 parts.setdefault(section, []).append((no, line))
             ws.append(raw if section in WORD_SECTIONS else '')      # the word list keeps its line numbers
-        self.words = w = Words('\n'.join(ws)); self.say = Say(w)
+        self.words = w = Words('\n'.join(ws)); self.say = Say(w); self.told = None         # told: the lines of the story so far
         for k in LINES:
             if k in parts:
                 if w.unit: raise Problem('use only one of SCENES, STEPS and DAYS')
@@ -40,12 +40,14 @@ class Document:
         first = [(no, f) for no, line in parts.get('START', []) for f in self.at(no, lambda: self.facts(re.sub(r'(?i)^\s*at the start, ', '', line), None, 'start'))]
         self.start = [f for _, f in first if f[0] != 'amount'] if 'START' in parts and not (first and all(f[0] == 'amount' for _, f in first)) else None; self.sizes = [(no, *f[1:]) for no, f in first if f[0] == 'amount']       # sizes: (line, amount, who, number)
         self.begin = []         # more facts to start from, already spelled out
-        self.scenes = []; last = -INF
+        self.scenes = self.told = []; last = -INF; self.optional = {}; self.skip = ()         # optional: {place in the list: its label, or its line if it has none}
         for no, line in [x for k in LINES for x in parts.get(k, [])]:
             m = re.match(r'\s*(\d+)[.:]?\s+(.*)', line)
             if not m: raise Problem("line %d: start with a number: '4  the baker opens the door'" % no)
             if int(m[1]) < last: raise Problem('line %d: %s %s comes after %s %s' % (no, w.unit, last, w.unit, m[1]))
-            last = int(m[1]); self.scenes += [(no, last, m[2], l) for l in self.at(no, lambda: self.line(m[2]))]
+            last = int(m[1]); o = re.match(r'(?i)\(optional(?:: *([^()]+?))? *\) *(.*)', m[2]); text = o[2] if o else m[2]; self.label = o and (next((l for l in self.optional.values() if isinstance(l, str) and l.lower() == o[1].lower()), o[1]) if o[1] else (no,))      # an unnamed one goes by its line in the file
+            if o is None and re.match(r'(?i)\(optional', m[2]): raise Problem("line %d: write '(optional)' in front, or '(optional: the well)' with a name that can't have brackets in it. Scenes with the same name are skipped together" % no)
+            new = [(no, last, text, l) for l in self.at(no, lambda: self.line(text))]; self.optional.update({len(self.scenes) + i: self.label for i in range(len(new)) if o}); self.scenes += new
         if log is not None and self.scenes: raise Problem('this file has its own %ss, so it takes no log' % w.unit)
         self.history = self.load(log) if log is not None else self.play()
     def at(self, no, f):
@@ -59,6 +61,7 @@ class Document:
         if buf: raise Problem('line %d: this has no full stop' % no0)
 
     # ---- lines of a story
+    @not_too_long
     def parse(self, text, start):
         toks, _ = split(text.rstrip('.')); toks = toks[:-1]; ts = Chart(self.words, toks).trees(start)
         out = list({repr(b): b for b in (build(t) for t in ts)}.values())
@@ -70,23 +73,48 @@ class Document:
             try: g = f(o)
             except Drop as e: bad.append(e); continue
             if g not in good: good.append(g)
-        if not good: raise bad[0]
+        if not good: raise next((e for e in bad if not e.vague), bad[0])
         if len(good) > 1: raise Refused('this can be read in %d ways' % len(good))
         return good[0]
-    def who(self, d, verb=None):    # -> ('name', n), ('role', r) or ('every'|'any'|'no', kind)
+    def who(self, d, verb=None, ks=None):    # ks: the kinds that can be there, if they are known -> ('name', n), ('role', r) or ('every'|'any'|'no', kind)
         if d[0] == 'name':
             if verb and any(d[1].lower() == 'the ' + k for ks in verb.roles.values() for k in ks): raise Refused("'%s' is a name, and could also be the %s in this event. Give one of them another name" % (d[1], d[1][4:]))
             return d[:2]
         if d[0] in ('every', 'any', 'no'): return d
+        if d[0] == 'ref' and verb and d[1] == verb.kind: return ('self',)          # "character opens door | noun opening", "starts the character knows the opening"
+        if d[0] == 'past': return self.earlier(*d[1:], ks)
         if d[0] == 'ref' and verb:
             rs = [r for r in verb.roles if verb.names[r] == d[1]] or [r for r in verb.roles if not verb.names[r] and verb.roles[r] == (d[1],)] or [r for r in verb.roles if verb.roles[r] == (d[1],)]
             if len(rs) == 1: return ('role', rs[0])
             raise Drop("'the %s' could be %d things in this event. Name the roles: 'teller (character)'" % (d[1], len(rs)) if rs else "this event has no %s" % d[1])
-        raise Drop("say who or what by name")
-    def kinds(self, x, verb): return self.words.kinds_of(x[1]) if x[0] == 'name' else verb.roles[x[1]] if x[0] == 'role' else ('claim',) if x[0] == 'that' else (x[1],)
+        raise Drop("say who or what by name", vague=True)
+    def hangs_on(self, i):      # the marks that can take scene i out of the story
+        return set([self.optional[i]] if i in self.optional else []).union(*map(self.hangs_on, self.about(i)))
+    def earlier(self, k, noun, roles, ks):   # "the opening of the vault": the one event before this line that it can be
+        w = self.words; noun = noun[0]
+        if self.told is None or not w.is_a(noun, 'event'): raise Drop("say who or what by name", vague=True)
+        if ks and not any(w.fits((x,), ks) for x in w.kinds if w.is_a(x, noun)): raise Drop("the word list wants %s there, and not %s" % (w.kinds_text(ks), an(noun)))
+        hits = []
+        for i, (_, _, _, l) in enumerate(self.told):
+            v = l[0] == 'event' and w.verbs[l[1]]
+            if v and w.is_a(v.kind, noun) and all(l[2].get('of' if p == 'by' and 'by' not in v.roles else p) == self.who(d)[1] for p, d in roles): hits.append(i)
+        for p, _ in roles:
+            if not any(w.is_a(k, noun) and (p in v.roles or p == 'by') for k, v in w.verb_of.items()): raise Drop("the word list doesn't give %s a '%s ...'" % (an(noun), p))
+        sure = lambda i: self.hangs_on(i) <= {self.label}
+        if k and not all(map(sure, hits[-1:] if k < 0 else hits[:k])): raise Refused("some of those can be skipped, so 'the %s %s' isn't always the same one. Say who or what instead" % ('last' if k < 0 else 'first' if k == 1 else '%d.' % k, noun))
+        if k: hits = hits[-1:] if k < 0 else hits[k - 1:k]
+        if not hits: raise Drop("nothing before this line is %s" % ('that ' + noun if roles or k else an(noun)))
+        if len(hits) > 1:
+            say = ["'the %s ...'" % x for x, i in (('first', hits[0]), ('last', hits[-1])) if sure(i)]; same = all(self.told[i][3][2] == self.told[hits[0]][3][2] for i in hits)
+            say = 'Say ' + ' or '.join(say) + ('' if same else ', or add who or what') if say else 'Add who or what' if not same else "They are the same but for the scene, and can be skipped. Give this line the mark of the one you mean, and say 'the first ...' or 'the last ...'"
+            raise Refused("'the %s' could be %d things: %s. %s" % (noun, len(hits), ', '.join('%s %d' % (w.unit, self.told[i][1]) for i in hits), say))
+        return ('name', self.id_of(hits[0]))
+    def id_of(self, i): return '%s #%d' % (self.words.verbs[self.told[i][3][1]].kind, i)         # no name can have a '#' in it
+    def kinds_of(self, n): return self.words.kinds_of(n) or next(((self.words.verbs[l[3][1]].kind,) for i, l in enumerate(self.told or ()) if l[3][0] == 'event' and self.id_of(i) == n), ())
+    def kinds(self, x, verb): return (verb.kind,) if x[0] == 'self' else self.kinds_of(x[1]) if x[0] == 'name' else verb.roles[x[1]] if x[0] == 'role' else ('claim',) if x[0] == 'that' else (x[1],)
     def each(self, d):              # "Ana and the thief": what a line says is so of each of them
         if not d or d[0] != 'list': return [d]
-        if len(set(x[:2] for x in d[1:])) < len(d) - 1: raise Refused('this names the same one twice')
+        if len(set(x[:2] if x[0] in ('name', 'ref', 'every', 'any', 'no') else self.who(x) for x in d[1:])) < len(d) - 1: raise Refused('this names the same one twice')
         return d[1:]
     def split(self, o, verb, use):
         if o[0] == 'amount': return self.sized(o, use)
@@ -116,13 +144,14 @@ class Document:
         if 'no' in ds:
             if ds != ['no'] or not yes: raise Refused("say it with 'not' and 'any', and only one of each")
             yes = False; x, y = [('any', d[1]) if d and d[0] == 'no' else d for d in (x, y)]
+        elif use == 'start' and not fixed and any(d and d[0] == 'every' and self.words.is_a(d[1], 'event') for d in (x, y)): raise Refused("nothing has happened yet at the start. Let an event start this")
         elif not yes and 'every' in ds: raise Refused("'not' with 'every' can mean none, or not all. Say 'any' for none")
         elif yes and 'any' in ds and use != 'ends': raise Refused("'any' here can mean some or every. Say 'every', or give a name")
         if not yes and use != 'needs': raise Refused("a fact doesn't hold until something starts it, so leave this out" if use == 'start' else "say what the event %s without 'not' or 'no'" % ('ends' if use == 'starts' else 'starts'))
         return fixed, p, x, y, yes
     def settle(self, o, verb):
-        d, p, y, yes = o; w = self.words; x = self.who(d, verb); fixed = p in w.fixed
-        if y: y = ('that', y[2], *self.settle(y[1:], verb)[2:]) if y[0] == 'that' else self.who(y, verb)
+        d, p, y, yes = o; w = self.words; fixed = p in w.fixed; sigs = (w.fixed if fixed else w.states)[p]; x = self.who(d, verb, tuple(k for a, _ in sigs for k in a))
+        if y: y = ('that', y[2], *self.settle(y[1:], verb)[2:]) if y[0] == 'that' else self.who(y, verb, tuple(k for _, b in sigs if b and b != 'claim' for k in b))
         kx, ky = self.kinds(x, verb), self.kinds(y, verb) if y else None
         if not w.takes((w.fixed if fixed else w.states)[p], kx, ky, w.fits):
             raise Drop("the word list doesn't let %s be '%s'%s" % (w.kinds_text(kx), p, ' with ' + w.kinds_text(ky) if y else ''))
@@ -131,6 +160,7 @@ class Document:
         def each(x):
             if x is None: return [None]
             if x[0] == 'name': return [x[1]]
+            if x[0] == 'self': return [ev.id]
             if x[0] == 'role': return [ev.roles[x[1]]]
             if x[0] == 'that': return [('that', x[1], a, b, x[-1]) for a in each(x[2]) for b in each(x[3])]
             return h.domain(x[1])
@@ -151,20 +181,28 @@ class Document:
                 if d and d[0] == 'list':
                     for x in self.each(d): event(s, b, x if not i else obj, tuple((q, x if j == i else e) for j, (q, e) in enumerate(pps, 1)))      # if one of them can't be there, it's no list
                     raise Refused("'and' after the verb can mean one %s or several. Write one line for each" % (v.noun or b))
-            roles = {v.subject: self.who(s)[1]}
-            if obj: roles['of'] = self.who(obj)[1]
+            roles = {v.subject: self.who(s, None, v.roles[v.subject])[1]}
+            if obj: roles['of'] = self.who(obj, None, v.roles.get('of'))[1]
             for p, d in pps:
                 if p not in v.roles or p in roles: raise Drop("the word list doesn't give '%s' a '%s ...'" % (b, p))
-                roles[p] = self.who(d)[1]
+                roles[p] = self.who(d, None, v.roles[p])[1]
             for r, ks in v.roles.items():
                 if r not in roles: raise Drop("say '%s ...' too: the word list wants %s there" % (r, self.words.kinds_text(ks)))
-                if not self.words.fits(self.words.kinds_of(roles[r]), ks): raise Drop("the word list wants %s there, and %s is %s" % (self.words.kinds_text(ks), roles[r], self.words.kinds_text(self.words.kinds_of(roles[r]))))
+                if not self.words.fits(self.kinds_of(roles[r]), ks): raise Drop("the word list wants %s there, and %s is %s" % (self.words.kinds_text(ks), roles[r], self.words.kinds_text(self.kinds_of(roles[r]))))
             return ('event', b, roles, sizes)
         return self.one(self.parse(text, 'LINE'), make)
 
     # ---- histories
-    def play(self):
-        w = self.words; events = [Event('%s %d' % (w.verbs[l[1]].kind, i), w.verbs[l[1]].kind, (t, i), (t, i + .5) if w.is_a(w.verbs[l[1]].kind, 'lasting event') else None, i, **l[2]) for i, (_, t, _, l) in enumerate(self.scenes) if l[0] == 'event']
+    def about(self, i):         # the earlier scenes that line i names something from
+        l = self.scenes[i][3]; xs = l[2].values() if l[0] == 'event' else [a[1] for a in l[1][2:4] if a and a[0] == 'name']; return [j for j in range(i) if self.scenes[j][3][0] == 'event' and self.id_of(j) in xs]
+    def left_out(self, skip):   # the lines that aren't played: nobody sees an opening that never happened
+        out = set()
+        for i in range(len(self.scenes)):
+            if i in self.optional and self.optional[i] in skip or skip and out.intersection(self.about(i)): out.add(i)
+        return out
+    def play(self, skip=None):  # skip: the labels of the optional scenes that are left out
+        out = self.left_out(self.skip if skip is None else skip)
+        w = self.words; events = [Event(self.id_of(i), w.verbs[l[1]].kind, (t, i), (t, i + .5) if w.is_a(w.verbs[l[1]].kind, 'lasting event') else None, i, **l[2]) for i, (_, t, _, l) in enumerate(self.scenes) if l[0] == 'event' and i not in out]
         return self.run(events, amounts={(a, e.id): n for e in events for a, n in self.scenes[e.line][3][3].items()})
     def run(self, events, things=None, fixed=(), amounts=()):
         h = History(self.words, things, events, fixed, self.begin, amounts); h.given = set(); h.told = set()       # given, told: what START says
@@ -260,8 +298,8 @@ class Document:
     def where(self, line): return '%s %d, %s' % (self.words.unit, self.scenes[line][1], self.scenes[line][2]) if line is not None and line >= 0 and self.scenes else 'log line %d' % (line + 1) if line is not None and line >= 0 else 'the start'
     def ever(self, fact, m): b = self.history.gap(m)[1]; return any(x < b and x < y for x, y in self.history.spans.get(fact, ()))
     def judge(self, fact, m, want): return 'gap' if want and not self.ever(fact, m) else 'contradiction'
-    def reports(self):
-        """[(kind, scene line or None, source, fact or None, text)]; source: 'need', 'claim' or the number of a rule"""
+    def reports(self, only=None):
+        """[(kind, scene line or None, source, fact or None, text)]; source: 'need', 'claim' or the number of a rule. only: the number of the one rule to look at"""
         h = self.history; out = []; seen = set(); ended = {}; began = {}         # moment -> the first event that ends, or starts, just before it
         for e in h.events: ended.setdefault(h.after(e.end), e); began.setdefault(h.after(e.start), e)
         def add(kind, line, source, fact, text):
@@ -280,9 +318,11 @@ class Document:
         for e in h.events:
             for k, f in self.effects.get(e.kind, ()):
                 if k == 'needs': verify(f, e, h.before(e.start), e.line, 'need', "'%s' needs " % self.words.verb_of[e.kind].base)
+        gone = self.left_out(self.skip)
         for i, (_, t, _, l) in enumerate(self.scenes):
-            if l[0] == 'fact': verify(l[1], None, h.before((t, i)), i, 'claim', 'this says ')
+            if l[0] == 'fact' and i not in gone: verify(l[1], None, h.before((t, i)), i, 'claim', 'this says ')
         for n, (no, s, f) in enumerate(self.rules, 1):
+            if only not in (None, n): continue
             for env, leaf, m in self.failures(f, {}, True):
                 line = max((h.by_id[x].line for x in env.values() if x in h.by_id), default=None)
                 if m in ended or m in began: line = (ended.get(m) or began[m]).line
@@ -292,6 +332,23 @@ class Document:
                     add(self.judge(fact, at, want), line, n, fact, 'rule %d needs %s' % (n, story(fact, at, want)))
                 else: add('broken', line, n, tuple(self.words_of(x) for v, x in env.items() if x not in h.by_id and not isinstance(x, int)) or None, 'rule %d is broken%s: %s%s' % (n, self.which(env), s, self.measured(leaf, env)))
         return out
+    def paths(self):
+        """What goes wrong only when optional scenes are skipped: [(the labels to skip, reports)]. For everything that can fail, one example with the fewest of them"""
+        if not self.optional: return []
+        try: from . import solve
+        except ImportError: raise Problem('scenes that can be skipped need the solver: pip install z3-solver') from None
+        line = lambda r: (r[1] if isinstance(r[2], str) else None, r[2]); out = {}; whole = self.history
+        for i in range(len(self.scenes)):       # what a line names has to have happened
+            for j in self.about(i):
+                for l in sorted(self.hangs_on(j) - {self.optional.get(i)}, key=str): out.setdefault((l,), []).append(('gap', i, 'need', None, 'this is about %s, which %s' % (self.words_of(self.id_of(j)), 'is skipped' if self.optional.get(j) == l else 'is left out then')))
+        for what, skip in solve.skips(self, set(map(line, self.reports()))):
+            if skip is None: out.setdefault(None, []).append(what); continue
+            try: self.skip = skip; self.history = self.play(); rs = [r for r in self.reports(what[1] if what[0] is None else 0) if line(r) == what]
+            except Problem as e: rs = [('gap', None, what[1], None, str(e))]            # an amount that nobody gave, and that is needed only now
+            finally: self.skip = (); self.history = whole
+            if rs: out.setdefault(tuple(skip), []).extend(rs)
+        return list(out.items())
+    def scenes_of(self, label): return "'%s'" % label if isinstance(label, str) else self.where(next(i for i, l in self.optional.items() if l == label))
     def deadline(self, f, env):     # the last moment that counts for a part of a rule, if it names a time outright
         h = self.history; k = f[0]
         def fixed(t): return t[0] in ('unit', 'date') or t[0] == 'edge' and fixed(t[2])
@@ -312,7 +369,7 @@ class Document:
         return ' (%s)' % ', and '.join(('%s lasts %s' % (self.words_of(x), self.words.size(a, n)) if a == 'lasts' else 'the %s of %s is %s' % (a, self.words_of(x), self.words.size(a, n))) for a, x, n in xs if n is not None) if xs else ''
     def which(self, env):
         xs = [self.words_of(x) for x in env.values() if not isinstance(x, int)]; return ' for ' + ', '.join(xs) if xs else ''
-    def words_of(self, x): return x and x.replace('-event', ' action') if x is None or isinstance(x, str) else 'that ' + self.say.fact(x[1], self.words_of(x[2]), self.words_of(x[3]), x[4])
+    def words_of(self, x): return x and self.history.called(x) if x is None or isinstance(x, str) else 'that ' + self.say.fact(x[1], self.words_of(x[2]), self.words_of(x[3]), x[4])
     def failures(self, f, env, want, m=None):
         """Where a rule fails: [(what the variables stand for, the part that fails, moment or None)]"""
         h = self.history; k = f[0]
@@ -335,6 +392,7 @@ class Document:
     def answer(self, r):
         h = self.history; kind, v = r.ask; f = r.formula
         if kind == 'yes': return h.true(f)
+        if kind == 'amount' and f[0] == 'q': return [(x, h.term(f[5][1], {f[2]: x})) for x in h.those(f[3], f[2], f[4], {})]         # two at the same moment are both the first
         if kind == 'amount': return h.term(f[1], {})
         if kind == 'share': return h.share(f, {})
         if kind == 'long': return h.runs(f[5], v)
@@ -345,12 +403,13 @@ class Document:
     def answer_text(self, r):
         a = self.answer(r)
         if a is True or a is False: return 'yes' if a else 'no'
+        if isinstance(a, list) and r.ask[0] == 'amount': n = r.formula[5][1][1]; return ', '.join(self.words.size(n, y) + (' (%s)' % self.words_of(x) if len(a) > 1 else '') for x, y in a if y is not None) or 'none'
         if r.ask[0] == 'amount': t = r.formula[1]; return 'none' if a is None else self.words.size(t[1], a)
         if r.ask[0] == 'share': return '%s%% (%d of %d)' % (number(Fraction(100 * a[0], a[1])), *a) if a[1] else 'there are none'
         if r.ask[0] == 'long': return self.long(a)
         if isinstance(a, int): return str(a)
         if r.ask[0] == 'when': return ', '.join('%s %s' % (u, t) if u != 't' else '%s ms' % t for u, t in a) or 'never'
-        return ', '.join(a) or ('nobody' if r.formula[3] == 'person' else 'none')
+        return ', '.join(map(self.words_of, a)) or ('nobody' if r.formula[3] == 'person' else 'none')
     def long(self, runs):           # a log gives lengths of time, a story its scenes
         if not runs: return 'never'
         ps = self.history.points; u = self.words.unit

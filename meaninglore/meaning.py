@@ -2,6 +2,7 @@
 
 Formulas: ('and', ...) ('or', ...) ('not', f) ('true',) ('q', kind-of-quantifier, variable, noun, which, body)
   ('fills', role, event, x) ('fixed', pred, x, y) ('holds', pred, x, y, moment) ('inside', moment, period) ('is', x, y)
+  ('over', event, moment): it has ended by then
   ('during'|'overlap'|'after'|'before', x, y) ('window', x, y, lo, hi, 'after'|'before') ('apart', x, y, d)
   ('cmp', '='|'<'|'<='|'>'|'>=', x, y), x and y amounts or numbers
   A quantifier is 'all', 'ex', (comparison, n) or ('share', comparison, part): at least 9/10 of those that 'which' describes
@@ -136,7 +137,7 @@ class Meaning:
             return AND(k(('ref', *n[1])), ('open', "'the %s' already says which one, so it takes no description" % n[1][0]))
         if t == 'clause': return self.happens(n, k)
         if t == 'that': return self.belief(n, k, c)
-        if t == 'agg':
+        if t == 'agg' and len(n) == 5:          # with 6 it is already worked out: "the average ... must ... and must not ..."
             _, fn, name, noun, pol = n; v = self.var(noun[1], noun[4], noun[3]); which = self.which(noun, ('v', v), c.but(lift=None)); a = ('agg', name, fn, v, noun[1], which)
             if fn == 'total' or pol == 'ask': return k(a)
             some = self.fresh(self.q('ex', v, TRUE, which))
@@ -345,17 +346,20 @@ class Meaning:
             if it[0] == 'nth': raise Unclear("'for the ... time' goes with something that happens")
             if it[0] == 'tp' and (cl := clause(it[1])[0]): self.while_(cl, it[1])
             if it[0] not in ('tp', 'adv'): raise Drop("'%s' isn't something that can be counted in time" % name)
+        known = isinstance(obj, tuple) and obj[0] in ('knownwho', 'knownthat')
         co = c.but(ante=False, lift=None) if obj and obj[:2] == ('np', 'no') else c          # "if a request has no token"
         def said(m):
             def atom(y):
                 a, b = (y, x) if passive else (x, y)
                 if isinstance(p, tuple): return ('isa', x, p[1]) if p[1:] else ('is', x, y)
                 return ('fixed', p, a, b) if fixed else ('holds', p, a, b, m)
+            if known: return self.known(obj, x, p, m)
             return atom(None) if obj is None else atom(gap) if obj == 'gap' else self.thing(obj, atom, co)
+        if known and fixed: raise Drop("the word list says '%s' never changes, so it can't be about what happened" % name, True)
         if fixed:
             if items or c.front or c.whiles: raise Drop("the word list says '%s' never changes, so it takes no time" % name, True)
             return said(None)
-        if obj is not None and obj != 'gap' and any(i[0] == 'tp' for i in items) and not any(i[0] == 'adv' for i in items):      # the object comes before the time, so it's wider
+        if obj is not None and obj != 'gap' and not known and any(i[0] == 'tp' for i in items) and not any(i[0] == 'adv' for i in items):      # the object comes before the time, so it's wider
             return self.thing(obj, lambda y: self.state((v[0], p, 'gap'), x, c, y, items), co)
         advs = [i[1] for i in items if i[0] == 'adv']; ts = [i[1] for i in items if i[0] == 'tp'] + list(c.front)
         if advs == ['always'] and len(ts) == 1 and ts[0][0] in ('during', 'throughout', 'some') and not c.moment:       # "during every story night, every door must always be locked"
@@ -380,6 +384,25 @@ class Meaning:
         if k in ('during', 'after', 'before'): return AND(said(('open',)), ('open', "'%s' with '%s' can mean all the time or at some moment. Say 'throughout ...', 'from ... until ...' or 'at some moment during ...'" % (k, p)))
         raise Drop("'%s' lasts, so it can't happen at a time. Say 'throughout ...'" % p)
 
+    def known(self, n, x, p, m):    # knowing what happened is knowing the event, with everything in it. 'who' is everyone who did it by then, and there has to be someone
+        if p not in ('know', 'remember', 'recall'): raise Unclear("'%s who ...' and '%s that ...' could be about the person or about what they did. Only 'know', 'remember' and 'recall' take them" % (p, p))
+        v = n[-2 if n[0] == 'knownwho' else -1]; cores = self.cores(v); wrong = "what someone knows here is one thing that happened, such as 'who opened the door' or 'that Ana opened the door'"
+        if len(cores) != 1 or cores[0][0] not in ('event', 'passive') or negated(v): raise Unclear(wrong)
+        if any(i[0] not in ('tp', 'pp', 'size') for i in unwrap(v)[1]): raise Unclear(wrong + ". Leave out how often")
+        verb = self.w.verbs[cores[0][1]]; about = quantifiers(v) + (in_thing(n[1]) if n[0] == 'knownthat' else [])
+        if not any(b not in (None, 'claim') and self.w.fits((verb.kind,), b) for _, b in self.w.states[p]): raise Drop("the word list doesn't say who can %s what happened. Add a line such as 'character %s %s' under STATES" % (p, self.w.shape[p]['s'], verb.noun or 'event'), True)
+        def did(who, k): e = self.var(verb.kind, hidden=True); return self.q('ex', e, TRUE, AND(who(lambda y: self.vp(v, y, Ctx(event=('v', e), so=True))), k(('v', e))))
+        over = lambda e: ('over', e, m); knows = lambda e: AND(over(e), ('holds', p, x, e, m))         # an effect can say that someone knows every opening, and nobody knows one that is still to come
+        if holding(n, 'either'): return ('open', "what someone knows is one thing that happened, without 'or': it could be knowing which of them, or only that it was one of them")
+        if any(q == 'nth' for q, _ in about): return ('open', "'the first ...' and 'the last ...' can't be part of what someone knows. Say which one by name, or leave it out")
+        if n[0] == 'knownthat':
+            if any(q not in ('a', 'any') for q, _ in about): return ('open', "what someone knows takes 'a ...' or a name. Write one sentence for each thing")
+            return self.thing(n[1], lambda y: did(lambda k: k(y), knows), Ctx(so=True))
+        if any(not k for _, k in about): return ('open', "'%s who ...' is about one thing that happened. Write one sentence for each" % p)
+        if about: return ('open', "'%s who ... %s' can be about one %s or about each. Give a name, or say 'For every %s X, ...'" % (p, an(about[0][1]), about[0][1], about[0][1]))
+        if n[2] == 'neg': raise Unclear("'not %s who ...' can mean none of them, or not all of them. Say '... %s that anyone ...' for none" % (p, p))
+        one, each = self.var('person', hidden=True), self.var('person', hidden=True)
+        return AND(self.q('ex', one, TRUE, did(lambda k: k(('v', one)), over)), self.q('all', each, did(lambda k: k(('v', each)), over), did(lambda k: k(('v', each)), knows)))
     def while_(self, cl, p):        # "every door must be locked before the thief enters"
         raise Unclear("that can mean all the time, or only at that moment. Say 'When ..., ... must %s ...'" % ('already' if 'before' in p else 'then'))
     # ================= time
@@ -572,7 +595,11 @@ class Meaning:
     # ================= questions: (what is asked, formula with one open variable)
     def question(self, s):
         t = s[0]
-        if t == 'askamount': return ('amount', None, self.thing(s[1], lambda x: ('value', x), ASK))
+        if t == 'askamount':
+            if s[1][:2] == ('amt', 'lasts') and s[1][2][0] == 'np' and not self.w.is_a(s[1][2][2][1], 'lasting event'): raise Drop("%s doesn't last. In the word list, 'lasting event' does" % an(s[1][2][2][1]))
+            if s[1][0] == 'amt' and (s[1][2][0] == 'either' or any(q != 'nth' for q, _ in in_thing(s[1]))): raise Unclear("ask about one thing at a time: give a name, or say 'the first ...' or 'the last ...'")
+            if s[1][:2] == ('amt', 'lasts') and self.w.unit: raise Unclear("a story counts in %ss, so nothing in it lasts for a time" % self.w.unit)
+            return ('amount', None, self.thing(s[1], lambda x: ('value', x), ASK))
         if t == 'ask': return ('yes', None, self.thing(s[1], lambda x: self.vp(s[2], x, ASK), ASK))
         if t == 'asklong':
             if in_thing(s[1]): raise Unclear("ask 'how long' about one thing at a time, by name")
@@ -608,6 +635,7 @@ def in_thing(n):
     if not isinstance(n, tuple) or n[0] == 'np' and len(n) > 3: return []
     if n[0] == 'np': return [(n[1] if n[1] in ('every', 'a', 'any', 'no') else 'nth' if n[1][0] == 'nth' else 'count', n[2][1])]
     if n[0] == 'that': return in_thing(n[1]) + in_thing(n[3])
+    if n[0] == 'knownthat': return in_thing(n[1]) + quantifiers(n[2])
     return [('both', '')] if n[0] == 'both' else in_thing(n[2]) if n[0] in ('of', 'amt') else []
 def in_time(p):
     if p[0] == 'outside': return []
@@ -666,6 +694,7 @@ def pooled(n):                  # "the total size of all answers by a server": o
     for m in n[2]:
         for q, k in in_thing(m[2]) if m[0] == 'pp' and m[1] != 'with' else in_thing(m[1]) if m[0] == 'relobj' else in_time(m[1]) if m[0] == 'tp' else ():
             if q in ('a', 'count', 'both'): return "it isn't clear whether that is for each %s, or for all together. Say 'For every %s X, ...', or 'any %s' for all together" % (k, k, k)
+def holding(x, *ts): return isinstance(x, tuple) and (x[:1] and x[0] in ts or any(holding(y, *ts) for y in x))        # is there such a part anywhere in the tree?
 def scope_problem(s):
     """A reason to refuse, or None. s: a syntax tree; looks at every clause in it"""
     if not isinstance(s, tuple) or not s: return None
@@ -674,11 +703,13 @@ def scope_problem(s):
         does = lambda p: p[1][1] if len(s) > 3 and in_time(s[3]) else p[1]        # a time at the end can belong to one or both, which brackets show
         return next(filter(None, (scope_problem(('must', s[1], does(p), False) if p[0] == 'must' else ('mustnot', one, does(p), *p[2:])) for p in s[2])), None)
     if s[0] == 'agg': return pooled(s[3]) or scope_problem(('np', 'every', s[3]))
+    if s[0] == 'np' and s[1] == 'no' and holding(s[2], 'knownwho'): return "'no ... that knows who ...' can mean that nobody knows any of them, or that nobody knows them all. Say '... that knows that anyone ...' for none of them"
     if s[0] == 'np' and s[1][0] == 'share' and (r := pooled(s[2])): return r
     qs = None; sq = []
     if s[0] in ('must', 'did', 'mustnot', 'didnot', 'relobj', 'when', 'if', 'while', 'ask', 'cond', 'asklong'):
         subj, v = s[1], s[2]; each = s[0] in ('must', 'did') and s[3]
         sq = in_thing(subj); qs = sq + quantifiers(v)
+        if any(q == 'no' for q, _ in sq) and holding(v, 'knownwho'): return "'nobody knows who ...' can mean that nobody knows any of them, or that nobody knows them all. Say 'There must be no ... that ... knows that anyone ...' for none of them"
         if s[0] == 'must' and sq and sq[0][0] == 'a': return "'%s must' can mean every one, or some one. Say 'every ...', or 'There must be ... that ...'" % an(sq[0][1])
         if s[0] in ('mustnot', 'didnot') and sq and sq[0][0] in ('every', 'count', 'a', 'no'): return "'%s ... not' can mean none, or not all. Say 'No ... may ...', or name one thing" % sq[0][0]
         if (s[0] == 'mustnot' or sq and sq[0][0] == 'no') and any(q == 'every' for q, _ in qs[len(sq):]): return "'not ... always' and 'not ... throughout' can mean never, or not all the time. Say 'at any moment during ...' or 'must never'"

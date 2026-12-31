@@ -81,7 +81,28 @@ KNOCKS = CLUB + 'EVENTS\nperson knocks | noun knock\nSTART\nthe baker has a heig
 VISIT = 'character enters room | noun entry\n  ends the character is in any room\n  starts the character is in the room\n'
 STAY = CLUB.replace('AMOUNTS', VISIT + 'AMOUNTS') + 'START\nthe thief is in the hall\nthe thief is awake\nSCENES\n1 the baker enters the attic\n2 the baker enters the hall\n4 the thief enters the attic\n5 the baker enters the attic\n'
 R = {'event': 'request', 'id': 'r1', 't': DAY + 3600000, 'sender': 'ann'}
-# name, file, log or None, then what to expect: a part of the refusal, or the reports as (kind, line), or answers to questions
+VAULT = '''KINDS
+character: person
+door
+NAMES
+Ana, the thief, the baker: character
+the oak gate, the iron gate: door
+EVENTS
+character opens door | noun opening
+  needs the door is not locked
+  starts the character knows the opening
+character locks door | noun locking
+  starts the door is locked
+character unlocks door | noun unlocking
+  ends the door is locked
+character sees deed (opening or locking) | past saw | participle seen | noun sighting
+  starts the character knows the deed
+STATES
+door is locked
+character knows opening or locking | past knew | participle known
+'''
+MANY = ['guest %s%s' % (a, b) for a in 'abcdefghijklmnopqrst' for b in 'abcdefghijklmnopqrst']
+# name, file, log or None, then what to expect: a part of the refusal, or the reports as (kind, line), or answers to questions, or a tuple of what goes wrong when scenes are skipped: (which, the reports)
 CASES = [
  # facts in a file
  ('START with "no"', TOWN + 'START\nno character is awake\n', None, "leave this out"),
@@ -269,6 +290,56 @@ CASES = [
  ('what someone believes about each', CLUB + 'NAMES\nthe shed: door\nSTART\nthe baker believes that the gate is locked\nQUESTIONS\nDoes the baker believe that every door is locked now?\nDoes the baker believe that a door is locked now?\n', None, {'Does the baker believe that every door is locked now?': 'no', 'Does the baker believe that a door is locked now?': 'yes'}),
  ('which room, and leaving one out', STAY + 'QUESTIONS\nWhich room is the baker in now?\nWhich character that is not the thief entered the attic?\n', None, {'Which room is the baker in now?': 'the attic', 'Which character that is not the thief entered the attic?': 'the baker'}),
  ('a verb with forms of its own', 'KINDS\ncharacter: person\nkey\nNAMES\nAna: character\nthe pin: key\nEVENTS\ncharacter finds key | noun find\ncharacter flees | noun flight\nSCENES\n1 Ana finds the pin\n2 Ana flees\nQUESTIONS\nWho found the pin?\nWho fled?\n', None, {'Who found the pin?': 'Ana', 'Who fled?': 'Ana'}),
+ # long lists, and amounts of the first and the last
+ ('a long list', 'KINDS\ncharacter: person\nNAMES\n%s: character\nEVENTS\ncharacter wakes | past woke | participle woken | noun waking\n  starts the character is awake\nSTATES\ncharacter is awake\nSCENES\n1 %s and %s wake\nQUESTIONS\nHow many characters woke?\n' % (', '.join(MANY), ', '.join(MANY[:-1]), MANY[-1]), None, {'How many characters woke?': '400', 'Is guest tt awake now?': 'yes'}),
+ ('a rule that is too long', 'KINDS\ncharacter: person\nNAMES\n%s: character\nEVENTS\ncharacter wakes | noun waking\nRULES\n%s and %s must each wake.\n' % (', '.join(MANY), ', '.join(MANY[:-1]), MANY[-1]), None, 'this is too long to read in one piece'),
+ ('amounts of the first and the last', PARCELS, [*SIZED, {'event': 'break', 't': 100, 'end': 300}, {'event': 'break', 't': 5000, 'end': 9000}], {'How long did the first break last?': '200 ms', 'How long was the last break?': '4 s', 'How long did the third break last?': 'none'}),
+ ('ids in a log stay as they are', PARCELS, [{**O(1, 5), 'id': 'pre-event-1'}], {'Which orders were not delivered?': 'pre-event-1'}),
+ ('an amount of the one or the other', PARCELS + 'QUESTIONS\nWhat is the weight of the first order or the last order?\n', SIZED, 'ask about one thing at a time'),
+ ('an amount of two at once', PARCELS, [{**O(1, 5), 'weight': 2}, {**O(2, 5), 'weight': 3}, {**O(3, 9), 'weight': 4}], {'What is the weight of the first order?': '2 kg (o1), 3 kg (o2)', 'What is the weight of the last order?': '4 kg', 'What is the weight of the second order?': '2 kg (o1), 3 kg (o2)', 'What is the weight of the fourth order?': 'none'}),
+ # knowing what happened
+ ('who knows who did it', VAULT + 'SCENES\n1 the thief opens the oak gate\n2 Ana sees the opening\n3 the baker opens the oak gate\n4 Ana sees the last opening of the oak gate\n5 the thief locks the iron gate\n6 the baker sees the locking\n6 the baker sees the opening by the thief\n', None, {'Who knew who opened the oak gate at the end of scene 1?': 'the thief',
+    'Who knew who opened the oak gate at the end of scene 2?': 'Ana, the thief', 'Who knew who opened the oak gate at the end of scene 3?': 'nobody', 'Who knows who opened the oak gate now?': 'Ana, the baker', 'Who knows that the thief opened the oak gate now?': 'Ana, the thief, the baker', 'Who knows that anyone opened the oak gate now?': 'Ana, the thief, the baker',
+    'Who knows who opened the iron gate now?': 'nobody', 'Who knows who locked the iron gate now?': 'the baker', 'Does Ana know that the thief locked the iron gate now?': 'no', 'Which openings does the thief know now?': 'the opening in scene 1', 'Which openings does Ana know now?': 'the opening in scene 1, the opening in scene 3'}),
+ ('rules about knowing who did it', VAULT + 'RULES\nWhen a character opens the iron gate, the character must already know who opened the oak gate.\nThe baker must never know that the thief opened the oak gate.\nAt the end of scene 4, every character must know who opened the oak gate.\nSCENES\n1 the thief opens the oak gate\n2 the baker opens the iron gate\n3 the baker sees the first opening\n4 Ana sees the opening by the baker\n', None, [('broken', 1), ('broken', 2), ('broken', 3)]),
+ ('two that did it at once', VAULT + 'SCENES\n1 Ana and the baker open the oak gate\n2 the thief sees the first opening\n3 the thief sees the opening by the baker\n', None, {'Did the thief know who opened the oak gate at the end of scene 2?': 'no', 'Does the thief know who opened the oak gate now?': 'yes', 'Which openings does the thief know now?': 'the first opening in scene 1, the second opening in scene 1'}),
+ ('which opening is meant', VAULT + 'SCENES\n1 Ana opens the oak gate\n2 the baker opens the oak gate\n3 the thief sees the opening of the oak gate\n', None, "'the opening' could be 2 things: scene 1, scene 2"),
+ ('two openings in one line', VAULT + 'SCENES\n1 the thief opens the oak gate\n2 the thief opens the iron gate\n3 the thief knows the opening of the oak gate and the opening of the iron gate\n', None, []),
+ ('the same opening twice', VAULT + 'SCENES\n1 the thief opens the oak gate\n3 the thief knows the opening and the opening\n', None, 'this names the same one twice'),
+ ('to whom', 'KINDS\ncharacter: person\nletter\nNAMES\nAna, Bo, the thief: character\nthe note: letter\nEVENTS\ncharacter sends letter to character | past sent | noun sending\ncharacter describes sending to character | noun description\nSCENES\n1 the thief sends the note to Ana\n2 Ana describes the sending to Bo\n', None, {'Who described [a sending] to Bo?': 'Ana'}),
+ ('knowing what is still to come', VAULT.replace('starts  the character knows the deed', 'starts the character knows the deed').replace('  starts the character knows the deed\n', '  starts the character knows every opening\n') + 'SCENES\n1 the baker opens the iron gate\n1 Ana sees the opening\n2 the thief opens the oak gate\n', None, {'Did Ana know [that the thief opened the oak gate] at the end of scene 1?': 'no', 'Did Ana know who opened the oak gate at the end of scene 1?': 'no', 'Does Ana know that the thief opened the oak gate now?': 'yes'}),
+ ('nothing to know at the start', VAULT + 'START\nAna knows every opening\n', None, 'nothing has happened yet at the start'),
+ ('a door called the opening', VAULT.replace('NAMES\n', 'NAMES\nthe opening: door\n') + 'SCENES\n1 Ana opens the oak gate\n2 Ana opens the oak gate\n3 the opening is not locked\n', None, []),
+ ('a door called opening 0', VAULT.replace('NAMES\n', 'NAMES\nopening 0: door\n') + 'SCENES\n1 (optional) Ana opens the oak gate\n2 the thief opens opening 0\n', None, ()),
+ ('admiring who did it', VAULT.replace('STATES\n', 'STATES\ncharacter admires opening\n') + 'QUESTIONS\nDoes Ana admire who opened the oak gate now?\n', None, 'could be about the person'),
+ ('no one who knows who', VAULT + 'RULES\nThere must be no character that always knows who opened the oak gate.\n', None, "'no ... that knows who ...' can mean"),
+ ('a room called the opening', 'KINDS\ncharacter: person\ndoor\nroom: place\nNAMES\nAna: character\nthe gate: door\nthe opening: room\nEVENTS\ncharacter opens door | noun opening\ncharacter enters room | noun entry\nSCENES\n1 Ana opens the gate\n2 Ana enters the opening\n3 Ana opens the gate\n4 Ana enters the opening\n', None, []),
+ ('nobody knows who', VAULT + 'QUESTIONS\nDoes nobody know who opened the oak gate now?\n', None, "'nobody knows who ...' can mean that nobody knows any of them"),
+ ('a gate called the gate', VAULT.replace('door\n', 'door\ngate: door\n', 1).replace('NAMES\n', 'NAMES\nthe gate, the west gate: gate\n') + 'RULES\nFor every gate, Ana must know who opened the gate.\n', None, 'say when'),
+ ('an opening that is still to come', VAULT + 'SCENES\n1 Ana opens the oak gate\n2 the thief sees the opening of the iron gate\n3 the baker opens the iron gate\n', None, 'nothing before this line is that opening'),
+ ('nobody has opened it yet', VAULT + 'START\nAna knows the opening\n', None, 'say who or what by name'),
+ ('a word list in which nobody can know it', 'KINDS\ncharacter: person\ndoor\nNAMES\nAna: character\nthe gate: door\nEVENTS\ncharacter opens door | noun opening\nSTATES\ncharacter knows door\nRULES\nAna must always know who opened the gate.\n', None, "Add a line such as 'character knows opening' under STATES"),
+ # scenes that can be skipped
+ ('a scene that is needed', VAULT + 'START\nthe oak gate is locked\nSCENES\n1 (optional) Ana unlocks the oak gate\n2 the thief opens the oak gate\n', None, ((((23,),), [('contradiction', 1)]),)),
+ ('scenes that are skipped together', VAULT + 'START\nthe oak gate is locked\nSCENES\n1 (optional: the well) Ana unlocks the oak gate\n2 (Optional: The Well) the thief opens the oak gate\n', None, ()),
+ ('either is enough', VAULT + 'START\nthe oak gate is locked\nSCENES\n1 (optional: the well) Ana unlocks the oak gate\n1 (optional: the attic) Ana unlocks the oak gate\n2 the oak gate is not locked\n', None, ((('the well', 'the attic'), [('contradiction', 2)]),)),
+ ('a rule about scenes that are skipped', VAULT + 'RULES\nAna must open the oak gate before scene 3.\nThe thief must open the oak gate.\nSCENES\n1 (optional: the well) Ana opens the oak gate\n2 (optional: the attic) Ana opens the oak gate\n3 the baker opens the iron gate\n', None, ((('the well', 'the attic'), [('broken', None)]),)),
+ ('what is seen has been skipped', VAULT + 'SCENES\n1 (optional: the well) Ana opens the oak gate\n2 the thief sees the opening\n3 (optional: the well) the baker sees the opening\n', None, ((('the well',), [('gap', 1)]),)),
+ ('the first of what can be skipped', VAULT + 'SCENES\n1 (optional) Ana opens the oak gate\n2 Ana opens the iron gate\n3 the thief sees the first opening\n', None, "some of those can be skipped, so 'the first opening' isn't always the same one"),
+ ('a first one that cannot be skipped', VAULT + 'SCENES\n1 Ana opens the oak gate\n2 (optional) Ana opens the iron gate\n3 the thief opens the oak gate\n4 the baker sees the first opening\n5 the baker sees the last opening\n', None, ()),
+ ('apart, with scenes skipped', VAULT + 'RULES\nEvery 2 openings of the same door must be at least 2 scenes apart.\nSCENES\n1 (optional) Ana opens the oak gate\n2 (optional) Ana opens the iron gate\n5 Ana opens the oak gate\n', None, ()),
+ ('a line about an event', VAULT + 'SCENES\n1 the thief opens the oak gate\n2 (optional: the well) Ana sees the opening\n3 Ana knows the opening\n', None, ((('the well',), [('gap', 2)]),)),
+ ('a line about an event that is skipped', VAULT + 'SCENES\n1 (optional: the well) the thief opens the oak gate\n3 the thief knows the opening\n', None, ((('the well',), [('gap', 1)]),)),
+ ('an amount that is missing on one path', VAULT + 'AMOUNTS\nopening has noise in dB\nRULES\nThe noise of the first opening must be at most 3 dB.\nAna must open the oak gate.\nSCENES\n1 (optional: the well) Ana opens the oak gate with a noise of 3 dB\n2 the thief opens the iron gate\n', None, ((('the well',), [('gap', None), ('broken', None)]),)),
+ ('a number as a name', VAULT + 'START\nthe oak gate is locked\nSCENES\n1 (optional: 24) Ana opens the iron gate\n2 (optional) Ana unlocks the oak gate\n3 the thief opens the oak gate\n', None, ((((24,),), [('contradiction', 2)]),)),
+ ('a scene in which nothing happens', VAULT + 'RULES\nThe oak gate must be locked throughout scene 4.\nThe oak gate must be locked throughout scene 1.\nSCENES\n2 (optional: the well) Ana locks the oak gate\n6 Ana unlocks the oak gate\n', None, ((('the well',), [('gap', None)]),)),
+ ('what is about a skipped scene goes with it', VAULT + 'RULES\nAna must open the oak gate.\nThe thief must see an opening.\nSCENES\n1 (optional: the well) Ana opens the oak gate\n2 the thief sees the opening\n3 (optional: the attic) Ana opens the oak gate\n', None, ((('the well',), [('gap', 1), ('broken', None)]), (('the well', 'the attic'), [('broken', None)]))),
+ ('what hangs on what is skipped', VAULT.replace('STATES\n', 'character reports sighting | noun report\nSTATES\n') + 'SCENES\n1 (optional: the well) Ana opens the oak gate\n2 Ana sees the opening\n3 the thief reports the sighting\n', None, ((('the well',), [('gap', 1), ('gap', 2)]),)),
+ ('a first one that hangs on what is skipped', VAULT.replace('STATES\n', 'character reports sighting | noun report\nSTATES\n') + 'SCENES\n1 (optional: the well) Ana opens the oak gate\n1 Ana locks the iron gate\n2 Ana sees the opening\n3 the baker sees the locking\n4 the thief reports the first sighting\n', None, "so 'the first sighting' isn't always the same one"),
+ ('the same twice, both can be skipped', VAULT + 'SCENES\n1 (optional: the well) Ana opens the oak gate\n2 (optional: the attic) Ana opens the oak gate\n3 the thief sees the opening\n', None, 'Give this line the mark of the one you mean'),
+ ('all of it in one optional part', VAULT + 'SCENES\n1 (optional: the well) Ana opens the oak gate\n2 (optional: the well) Ana opens the iron gate\n3 (optional: the well) the thief sees the last opening\n', None, ()),
+ ('a mark that is not finished', VAULT + 'SCENES\n1 (optional:) Ana opens the oak gate\n', None, "write '(optional)' in front"),
+ ('questions are about the whole story', VAULT + 'SCENES\n1 (optional) Ana opens the oak gate\n', None, {'Who opened the oak gate?': 'Ana'}),
 ]
 def check(file, log, want):
     try: d = Document(file, log=None if log is None else [r if isinstance(r, str) else json.dumps(r) for r in log])
@@ -278,6 +349,7 @@ def check(file, log, want):
         try: return d.answer_text(read(d.words, q, None, 'QUESTION'))
         except Problem as e: return str(e).split('.')[0]
     if isinstance(want, dict): return {q: a and ask(q) for q, a in want.items()}
+    if isinstance(want, tuple): return tuple((skip, [r[:2] for r in rs]) for skip, rs in d.paths())
     try: return [r[:2] for r in d.reports()]
     except Problem as e: return want if isinstance(want, str) and want in str(e) else str(e)
 if __name__ == '__main__':

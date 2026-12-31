@@ -8,7 +8,7 @@ Meaninglore is a controlled English in which every accepted sentence has exactly
 
 ## Commands
 
-There is no build step, linter or test framework. Each test is a script that exits non-zero on failure. Install z3 first (`pip install -r requirements.txt`). Only `clash` needs it, but without it `test_docs.py` crashes, `test_solver.py` is skipped and still passes, and `test_fuzz.py` leaves out the comparison with the solver.
+There is no build step, linter or test framework. Each test is a script that exits non-zero on failure. Install z3 first (`pip install -r requirements.txt`). Only `clash` and scenes marked `(optional)` need it, but without it `test_docs.py` and `test_files.py` crash, `test_solver.py` and `test_paths.py` are skipped and still pass, and `test_fuzz.py` leaves out the comparison with the solver.
 
 ```
 python3 -m meaninglore check FILE [--log LOG]          # also: read, ask, words, clash (see README.md)
@@ -19,13 +19,14 @@ python3 tests/test_files.py                            # whole files and logs: r
 python3 tests/test_docs.py [--update]                  # sentences quoted in the docs, and the output of the examples
 python3 tests/test_states.py [histories]
 python3 tests/test_solver.py
+python3 tests/test_paths.py [stories] [seed]           # optional scenes: the solver against running every path
 python3 tests/test_keys.py [histories] [stories]       # a quick run: 40 40
 python3 tests/test_properties.py [seconds] [seed]
 python3 tests/test_fuzz.py [seconds] [seed]
 python3 tests/test_mutants.py [how many|all] [seed] [file]   # plants mistakes in a copy of the package; 300 take about 5 minutes
 ```
 
-The first five take seconds, so run them after any change. The random tests start one process per core, and their sizes and seconds are per process. `PROCS=2` limits that when running several side by side.
+The first six take seconds, so run them after any change. The random tests start one process per core, and their sizes and seconds are per process. `PROCS=2` limits that when running several side by side.
 
 To try one sentence with the word lists the tests use (`LOGS`, `HOUSE`, `DOORS`, `GATES` in `tests/words.py`):
 
@@ -57,7 +58,7 @@ When in doubt, refuse, with a suggestion that itself works when pasted back.
 
 `words.py` reads the word list, which decides the vocabulary, the types and what each event needs, starts and ends. `document.py` runs the scenes or loads a log into a `History` (`model.py`), then reports gaps, contradictions and broken rules. Time is a line of points, and a "moment" is a gap between two neighbouring points, so states change only at events.
 
-`solve.py` gives the same formulas to Z3 over small worlds. `trap()` is behind `clash`: can the others act so that someone can no longer keep the rules? It must answer "unknown" rather than report a clash that only comes from running out of time or events.
+`solve.py` gives the same formulas to Z3 over small worlds. `trap()` is behind `clash`: can the others act so that someone can no longer keep the rules? It must answer "unknown" rather than report a clash that only comes from running out of time or events. `skips()` is behind optional scenes: a story with everything given except which scenes are played (`Paths`). `Document.paths()` runs what it finds through the evaluator, which writes the reports.
 
 A new kind of formula has to be handled in `resolve.py` (types, and `canon` if it has more than one way to be written), `model.py`, `solve.py` and `say.py`. The evaluator and the solver are kept independent on purpose, because `test_fuzz.py` compares them; don't share truth rules between them.
 

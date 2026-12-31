@@ -51,6 +51,7 @@ the letter: clue
 the kettle: animal
 EVENTS
 character opens door | noun opening
+  starts the character knows the opening
 character locks door | noun locking
   starts the door is locked
 character unlocks door | noun unlocking
@@ -74,6 +75,7 @@ character is awake
 character is in room
 key is in room
 character knows clue | past knew | participle known
+character knows opening
 character believes that
 FIXED
 character has key

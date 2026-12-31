@@ -3,9 +3,9 @@
 1. All trees the loose grammar allows, keeping only those that agree with the brackets in the text.
 2. Trees whose types don't fit are dropped. 3. Trees with the same formula are merged.
 One left: accepted. Several: refused, each shown with the fewest brackets that single it out."""
-import datetime, itertools, re
+import datetime, functools, itertools, re
 from .words import NUMBER, Refused, PREPOSITIONS, UNITS, an, exact, plural
-from .grammar import RULES as ALL, ONES
+from .grammar import RULES as ALL, LISTS, ONES
 from .meaning import settle, TRUE, Meaning, Drop, Unclear, scope_problem
 from .resolve import Resolver, canon, opens
 from .say import Say
@@ -19,6 +19,7 @@ CLOSED = ('Label', 'It', 'Its', 'Num', 'One', 'Many', 'Dec', 'Frac', 'Ord', 'Dat
 KNOWN = {w for _, r, _ in ALL for w in r if w.islower()} | {'it', 'its'} | set(NUMBERS) | set(ORD) | {w for ws in ONES.values() for w in ws}      # words that are in every document
 BEGINS = {}             # word, class or symbol -> the symbols that can begin with it
 for _l, _r, _f in ALL: BEGINS.setdefault(_r[0], {_r[0]}).add(_l)
+for _l, _r in LISTS.items(): INDEX[_l] = []; BEGINS.setdefault(_r, {_r}).add(_l)
 for _x in BEGINS:
     todo = list(BEGINS[_x])
     for _s in todo: more = BEGINS.get(_s, set()) - BEGINS[_x]; BEGINS[_x] |= more; todo += more
@@ -84,11 +85,21 @@ class Chart:
         if s in CLASSES:
             if j - i <= self.max: out += [(None, i, j, v) for v in self.word(s, i, j)]
         elif s == 'D' and j == i + 2 and self.w.unit and self.low[i] == self.w.unit and self.text[i + 1].isdigit(): out.append((None, i, j, ('unit', int(self.text[i + 1]))))
-        if s in INDEX:
+        if s in LISTS: out += self.many(s, i, j)
+        elif s in INDEX:
             for r in INDEX[s]:
                 right = ALL[r][1]
                 if len(right) <= j - i: out += [(r, i, j, c) for c in self.seq(right, 0, i, j)]
         elif s not in CLASSES and j == i + 1 and self.low[i] == s: out.append((None, i, j, None))
+        return out
+    def many(self, s, i, j):    # "A and B", "A, B and C", "A, B, and C"
+        out = []
+        for k in range(i + 1, j - 1):
+            if self.low[k] != 'and': continue
+            commas = [c for c in range(i, k) if self.low[c] == ',']; extra = commas[-1:] == [k - 1]        # a comma before 'and' takes three
+            if extra and len(commas) < 2: continue
+            cuts = [i - 1, *commas, *[k] * (not extra)]; ts = [self.sym(LISTS[s], a + 1, b) for a, b in zip(cuts, cuts[1:])] + [self.sym(LISTS[s], k + 1, j)]
+            out += [(s, i, j, c) for c in itertools.product(*ts)]
         return out
     def seq(self, right, n, i, j):
         if n == len(right) - 1: return [(t,) for t in self.sym(right[n], i, j)]
@@ -108,6 +119,7 @@ def cover(t):
     return {(t[1], t[2])}.union(*[cover(c) for c in t[3]])
 def build(t):
     if t[0] is None: return t[3]
+    if t[0] in LISTS: return ('list', *map(build, t[3]))
     right, f = ALL[t[0]][1:]
     return f(*[build(c) for s, c in zip(right, t[3]) if s in INDEX or s in CLASSES])
 
@@ -154,8 +166,9 @@ def hint(words, text, far):          # far: how many words could be read
     m = re.search(r'(?<!least )(?<!most )(?<!exactly )(?<!than )\b(\d+|%s) (\w+)' % '|'.join(NUMBERS), s)
     if m and (m[2] == 'times' or tuple([m[2]]) in pl): return "'%s %s' can mean exactly or at least. Say which" % (m[1], m[2])
     for i, w in enumerate(low):
-        if w in HINTS and i >= far: return told(w)
+        if w in HINTS and i >= far and (w != 'last' or low[i - 1] == 'the') and (w != 'each' or low[i - 1] != 'must'): return told(w)         # not "must last" or "must each"
     if re.search(r'\b(happen|happens|happened|arrive|arrives|arrived|come|comes|came) [.?]$', s): return "say when, such as '%s after ...'" % low[-2]
+    if re.search(r'\b(know|knows|knew|known) (that|who|which|what|whether|when|where) ', s): return "what someone knows is something that happened: 'knows who opened the door' or 'knows that Ana opened the door'. What is so can be believed: 'believes that the door is locked'"
     if re.search(r'^(if|when|while)\b[^,]*\.$', s): return "put a comma after the '%s ...' part" % low[0]
 def explain(words, text, start):
     """Why nothing could be read: a hint, or how far it got"""
@@ -173,10 +186,19 @@ def explain(words, text, start):
     if h: return h
     return "it isn't a sentence this language knows. It could be followed up to '%s'" % join(text[:far]) if far > 1 else "it isn't a sentence this language knows"
 
+TOO_LONG = 'this is too long to read in one piece. Write it as several shorter ones'; LONGEST = 400         # words. Reading takes far longer the longer a sentence is
+def not_too_long(f):            # Python gives up on trees that are very deep
+    def g(*a, **k):
+        try: return f(*a, **k)
+        except RecursionError: pass
+        raise Refused(TOO_LONG)
+    return functools.wraps(f)(g)
+@not_too_long
 def readings(words, text, start=None):
     """-> (readings, reasons for the readings that were dropped)"""
     toks, spans = split(text)
     if not toks: raise Refused('there is no sentence here')
+    if len(toks) > LONGEST: raise Refused(TOO_LONG)
     start = start or ('QUESTION' if toks[-1:] == ['?'] else 'CLAIM')
     ts = Chart(words, toks, spans).trees(start)
     if not ts: raise Refused('no reading fits those brackets' if spans and Chart(words, toks).trees(start) else explain(words, toks, start))

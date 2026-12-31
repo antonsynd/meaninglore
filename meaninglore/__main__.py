@@ -19,13 +19,19 @@ def refused(d):
     for no, s, why in d.problems: print('line %d is refused: %s\n  %s\n' % (no, s, why))
 def check(d, a):
     refused(d)
-    rs = d.reports(); last = None
-    for kind, line, source, fact, text in sorted(rs, key=lambda r: -1 if r[1] is None else r[1]):
-        if d.where(line) != last: last = d.where(line); print(last)
-        print('  %s: %s' % (kind, text))
-    if not rs and (d.scenes or d.history.events): print('no gaps, contradictions or broken rules')
+    def show_reports(rs, tab=''):
+        last = None
+        for kind, line, source, fact, text in sorted(rs, key=lambda r: -1 if r[1] is None else r[1]):
+            if d.where(line) != last: last = d.where(line); print(tab + last)
+            print('%s  %s: %s' % (tab, kind, text))
+    rs = d.reports(); show_reports(rs); ps = d.paths()
+    for skip, more in ps:
+        if skip is None: print('the solver gave up on %d of the checks with scenes skipped' % len(more)); continue
+        print('if %s skipped: ' % ('this is' if len(skip) == 1 else 'these are') + '; '.join(map(d.scenes_of, skip))); show_reports(more, '  ')
+    if not rs and not ps and (d.scenes or d.history.events): print('no gaps, contradictions or broken rules' + ', whichever scenes are skipped' * bool(d.optional))
+    if d.optional and d.questions: print('the answers are for the story with every scene in it:')
     for no, s, r in d.questions: print('%s %s' % (s, d.answer_text(r)))
-    return int(bool(rs or d.problems))
+    return int(bool(rs or ps or d.problems))
 def show(d, r): print('  = ' + ('' if not r.ask else {'yes': 'is it so that ', 'number': 'how many: ', 'when': 'at what times: ', 'list': 'list them: ', 'amount': 'how much: ', 'long': 'how long: ', 'share': ''}[r.ask[0]]) + d.say.of(r.formula).removeprefix('at some moment: ' if r.ask and r.ask[0] == 'long' else ''))
 def read_all(d, a):
     if a.sentence: r = read(d.words, a.sentence, n := []); show(d, r); [print('  another reading was ruled out: ' + x) for x in n]; return 0
