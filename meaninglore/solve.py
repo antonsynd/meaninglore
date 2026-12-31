@@ -26,7 +26,7 @@ def of_kinds(words, f):
 
 class World:
     def __init__(self, doc, formulas, size=1, controls=(), tag='w', ours=0):
-        # ours: how many extra events 'we' can use, so that a clash isn't just a lack of room
+        # ours: how many extra events of each kind 'we' can use, so that a clash isn't just a lack of room
         self.doc, self.w, self.tag, self.controls = doc, doc.words, tag, controls; w = self.w; self.effects = doc.effects
         self.vars = {'they': [], 'we': []}; self.wf = {'they': [], 'we': []}; self.bools = {}; self.obj = {}
         need = {}; facts = set()
@@ -35,7 +35,7 @@ class World:
             facts |= {x[1] for x in walk(f) if x[0] == 'holds'}
         # events that change a state in question, and whatever fills a role
         while True:
-            more = dict(need)
+            more = dict(need); known = len(facts)
             for k, fx in self.effects.items():
                 if any(f[1] in facts and what != 'needs' for what, f in fx): more.setdefault(k, 1)
             for k in list(more):
@@ -44,12 +44,11 @@ class World:
                         for ks in w.event_roles[sk].values():
                             for r in ks: more.setdefault(r, 1)
                         facts |= {f[1] for _, f in self.effects.get(sk, ()) if not f[0]}
-            if more == need: break
+            if more == need and len(facts) == known: break
             need = more
         self.sizes = {}
         for k in w.kinds:
             if k in ('event', 'lasting event', 'thing') or not any(w.is_a(k, n) and n not in ('thing', 'event', 'lasting event') or k == n for n in need): continue
-            if w.is_a(k, 'event') and any(k != s and w.is_a(s, k) for s in w.kinds): continue        # only its subkinds happen
             self.sizes[k] = max([size] + [c for n, c in need.items() if w.is_a(k, n)])
         self.things = [dict(id=n, kinds=ks, p=z3.BoolVal(True)) for n, ks in w.names.items()]; self.events = []
         for k, n in self.sizes.items():
@@ -66,7 +65,7 @@ class World:
             for i in range(n):          # 'we' are the ones that have to keep the rules. What both can do gets events of each
                 if us: self.events.append(event('%s %d' % (k, i + 1), 'we', us))
                 if them or not us: self.events.append(event('%s %d%s' % (k, i + 1, ' (other)' if us else ''), 'they', them))
-            if us: more += [event('%s %d' % (k, i + 1), 'we', us) for i in range(n, n + ours)]
+            if us: more += [event('%s %d' % (k, i + 1), 'we', us) for i in range(n, n + (ours if isinstance(ours, int) else max(ours.get(k, 0) - n, 0)))]
         self.events += more
         for e in self.events:
             e['cand'] = {r: (e['by'].get(r) or [o for o in self.things if w.fits(o['kinds'], ks)]) + [o for o in self.events if o is not e and w.fits(o['kinds'], ks) and not (r in e['by'] and e['side'] == 'we')] for r, ks in w.event_roles.get(e['kinds'][0], {}).items()}
@@ -207,6 +206,36 @@ def follows(doc, rules, claim, size=1, limit=20):
     """Is there a history that keeps the rules but not the claim? -> ('no', history) or ('yes', None), or ('unknown', None)"""
     w = World(doc, [*rules, claim], size); s = solver(limit); fs = [w.true(f) for f in rules]; c = w.true(claim); s.add(w.wf['they'] + w.wf['we'] + fs + [z3.Not(c)]); r = s.check()
     return ('no', w.history(s.model())) if r == z3.sat else ('yes' if r == z3.unsat else 'unknown', None)
+def wanted(world, fs, most=24):
+    """-> ({kind of event: how many of ours the rules can ask for in this world}, whether that is all of them)"""
+    w = world.w; ours_ = {e['kinds'][0] for e in world.events if e['side'] == 'we'}; got = dict.fromkeys(ours_, 0); others = world.things + [e for e in world.events if e['side'] == 'they']
+    who = {k: v.subject for k, v in w.verb_of.items()}; changes = lambda p: {k for k in ours_ if any(what != 'needs' and g[1] == p for what, g in world.effects.get(k, ()))}
+    while True:
+        new = dict.fromkeys(ours_, 0)
+        def ask(ks, n, before=()):      # and what has to happen first, but not round in circles
+            for k in ks:
+                if k in ours_ and k not in before:
+                    new[k] += n
+                    for what, g in world.effects.get(k, ()):
+                        if what == 'needs': ask(changes(g[1]), n, (*before, k))
+        def go(f, n, good):             # good: does it help to make f true (1), false (-1), or can it be either (0)?
+            if f[0] == 'holds': ask(changes(f[1]), n)
+            if f[0] == 'not': return go(f[1], n, -good)
+            if f[0] != 'q' or f[3] == 'moment':
+                for c in f:
+                    if sub(c): go(c, n, good)
+                return
+            kinds = [k for k in ours_ if w.is_a(k, f[3])]; number = f[1][1] if isinstance(f[1], tuple) else 1; way = 0 if isinstance(f[1], tuple) else good if f[1] == 'ex' else -good
+            if way >= 0: ask(kinds, n * number)
+            if way <= 0:
+                can = {o['id'] for e in world.events if e['side'] == 'we' for os in e['by'].values() for o in os}
+                mine = 0 if any(who[f[3]] == x[1] and x[3][1] not in can for x in walk(f[4]) if f[3] in who and x[0] == 'fills' and x[2] == ('v', f[2]) and x[3][0] == 'name') else sum(got[k] for k in kinds)        # "every opening by the thief" is never one of ours
+                n *= max(sum(w.fits(o['kinds'], (f[3],)) for o in others) + mine, 1)
+            go(f[4], n, way); go(f[5], n, good if not isinstance(f[1], tuple) else 0)
+        for f in fs: go(f, 1, 1)
+        if max(new.values(), default=0) > most: return {k: min(n, most) for k, n in new.items()}, False
+        if new == got: return got, True
+        got = new
 def ours(world, z):                 # z: a rule as the solver sees it. Can anything 'we' do change whether it's kept?
     mine = {str(v) for v in world.vars['we']}; todo = [z3.simplify(z)]; seen = set()
     while todo:
@@ -226,7 +255,11 @@ def trap(doc, rules, controls, size=1, limit=60):
             r, h, theirs = attempt(fs, room)
             if r != 'clash': return r, None
             out = way_out(fs, 2 * room + 4, theirs)
-            if out != z3.sat: return ('clash', h) if out == z3.unsat else ('unknown', None)
+            if out == z3.unsat:     # with room for everything the rules can ask for?
+                want, all_ = wanted(World(doc, fs, size, controls), fs)
+                if any(n > size + 2 * room + 4 for n in want.values()): out = way_out(fs, want, theirs)
+                if out == z3.unsat: return ('clash', h) if all_ else ('unknown', None)
+            if out != z3.sat: return 'unknown', None
             room = 2 * room + 2
             if room > 8: return 'unknown', None
     def way_out(fs, room, theirs):      # can we keep all rules after all, against this very history?

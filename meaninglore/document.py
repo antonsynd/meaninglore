@@ -142,9 +142,9 @@ class Document:
         """log: lines of JSON. {"event": noun, "t": ms, "end": ms, "id": ..., role: id, ...}, {"thing": id, "kind": ...} or {"fact": "has", "of": [a, b]}"""
         w = self.words; rows = []; things = {}; guessed = set(); events = []; fixed = set(); nouns = {v.noun or v.base: v.kind for v in w.verbs.values()}; ids = {n: 'a name in the word list' for n in w.names}
         for i, l in enumerate(log):
-            try: row = json.loads(l) if isinstance(l, str) and l.strip() else dict(l) if l and not isinstance(l, str) else None
+            if not l or isinstance(l, str) and not l.strip(): continue
+            try: row = json.loads(l) if isinstance(l, str) else dict(l)
             except (ValueError, TypeError): raise Problem('log line %d is not JSON' % (i + 1)) from None
-            if row is None: continue
             if not isinstance(row, dict) or not any(k in row for k in ('event', 'thing', 'fact')): raise Problem('log line %d: say "event", "thing" or "fact"' % (i + 1))
             rows.append((i, row))
         def wrong(i, why, *x): raise Problem('log line %d: %s' % (i + 1, why % x))
@@ -156,8 +156,8 @@ class Document:
             if id in ids: wrong(i, "the id '%s' is taken by %s", id, ids[id])
             ids[id] = 'log line %d' % (i + 1); return id
         def number(i, row, k):
-            if isinstance(row.get(k), bool) or not isinstance(row.get(k), (int, float)) or not math.isfinite(row[k]): wrong(i, '"%s" has to be a number of ms', k)
-            return row.pop(k)
+            if isinstance(row.get(k), bool) or not isinstance(row.get(k), (int, float)) or not math.isfinite(row[k]) or row[k] != int(row[k]): wrong(i, '"%s" has to be a whole number of ms', k)
+            return int(row.pop(k))
         def who(i, x, ks):              # the thing meant by x, which has to be one of ks. One that nothing else describes is what its role asks for
             x = named(i, x)
             if x not in ids:
@@ -165,7 +165,7 @@ class Document:
                 ids[x] = 'log line %d' % (i + 1); things[x] = ks; guessed.add(x)
             has = w.names.get(x) or things.get(x) or made[x]
             if not w.fits(has, ks):
-                if x not in guessed or len(ks) > 1: wrong(i, 'the word list wants %s there, and %s is %s', w.kinds_text(ks), x, w.kinds_text(has))
+                if x not in guessed or len(ks) > 1 or w.is_a(ks[0], 'event'): wrong(i, 'the word list wants %s there, and %s is %s', w.kinds_text(ks), x, w.kinds_text(has))
                 things[x] = (*has, *ks)
             return x
         for i, row in rows:
@@ -174,7 +174,7 @@ class Document:
                 if bad: wrong(i, "'%s' is not a kind of thing in the word list", bad[0])
                 things[add(i, row['thing'])] = ks
             if 'event' in row:
-                n = row.pop('event'); kind = nouns.get(n, n); t = number(i, row, 't')
+                n = str(row.pop('event')); kind = nouns.get(n, n); t = number(i, row, 't')
                 if kind not in w.kinds or not w.is_a(kind, 'event'): wrong(i, "'%s' is not an event in the word list", n)
                 end = number(i, row, 'end') if 'end' in row else t; roles = w.event_roles.get(kind, {}); one = {'by': 'of'} if 'by' not in roles else {}
                 if end < t: wrong(i, 'it ends before it starts')
@@ -190,13 +190,14 @@ class Document:
         for e in events: e.roles = {r: who(e.line, x, w.event_roles[e.kind][r]) for r, x in e.roles.items()}
         for i, row in rows:
             if 'fact' in row:
-                p = next((b for b, f in w.shape.items() if f and row['fact'] in (f['s'], b)), row['fact']); a = row.get('of'); a = a if isinstance(a, list) else [a]
+                row['fact'] = str(row['fact']); p = next((b for b, f in w.shape.items() if f and row['fact'] in (f['s'], b)), row['fact']); a = row.get('of'); a = a if isinstance(a, list) else [a]
                 if p not in w.fixed: wrong(i, "'%s' is not under FIXED in the word list%s", p, ". What can change is started by an event, or stands under START" if p in w.states else '')
                 sig = [s for s in w.fixed[p] if len(a) == (1 if s[1] is None else 2)]
                 if not sig or None in a: wrong(i, "'%s' is about %d things", p, 1 if w.fixed[p][0][1] is None else 2)
                 kinds = lambda x: w.names.get(x) or things.get(x) or made.get(x); a = [named(i, x) for x in a]
                 sig = [s for s in sig if all(not kinds(x) or x in guessed or w.fits(kinds(x), s[j]) for j, x in enumerate(a))] or sig         # what is known of one end settles the other
                 a = [who(i, x, tuple(dict.fromkeys(k for s in sig for k in s[j]))) for j, x in enumerate(a)]
+                if not any(all(w.fits(kinds(x), s[j]) for j, x in enumerate(a)) for s in sig): wrong(i, "the word list doesn't let %s '%s' %s", w.kinds_text(kinds(a[0])), p, w.kinds_text(kinds(a[-1])))
                 fixed.add((p, a[0], a[1] if len(a) > 1 else None))
         return self.run(events, things, fixed)
 

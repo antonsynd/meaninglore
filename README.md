@@ -54,7 +54,7 @@ In `meaninglore/`: `words.py` reads the word list, `grammar.py` holds the gramma
 ## Tests
 
 ```
-python3 tests/test_sentences.py   # what about 360 sentences mean, or why they are refused
+python3 tests/test_sentences.py   # what about 470 sentences mean, or why they are refused
 python3 tests/test_keys.py        # verdicts against the answer keys, on random logs and stories
 python3 tests/test_states.py      # states and time against checks written by hand
 python3 tests/test_solver.py      # clashes worked out by hand. About a minute

@@ -6,7 +6,7 @@ from .words import an
 def sub(f): return isinstance(f, tuple) and f and isinstance(f[0], str)
 class Resolver:
     def __init__(self, words, meaning, tokens): self.w, self.vars, self.names = words, meaning.vars, tokens; self.its = {}
-    def say(self, x): return x[1] if x[0] == 'name' else 'the ' + self.vars[x[1]].noun if x[0] == 'v' else str(x)
+    def say(self, x): return x[1] if x[0] == 'name' else self.vars[x[1]].label or 'the ' + self.vars[x[1]].noun if x[0] == 'v' else str(x)
     def person(self, kinds): return self.w.fits(kinds, ('person',))
 
     # env: ((variable, inside its own description), ...)

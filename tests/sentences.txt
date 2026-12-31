@@ -841,3 +841,137 @@ Every answer must come after a log of the same request.
     = for every answer: there is a log where the log is of the request of the answer, and the answer is after the log
 Every request must be answered by a server that has a token.
     REFUSED the word list doesn't let a server 'have' a token
+During every maintenance, when a request fails, the server must answer the request within 10 s after the failure.
+    REFUSED it isn't clear whether the time is about the 'When' or about the rule. Put it in the clause it belongs to: 'When ... during ..., ...', or '..., ... must ... during ...'
+When a request fails during a maintenance, the server must answer the request within 10 s after the failure.
+    = for every request: for every maintenance: for every failure where the failure is the request's, and the failure is during the maintenance: there is an answer where the answer is by the server, and the answer is of the request, and the answer is at most 10 s after the failure
+During every maintenance, while a request has a token, no client may retry it.
+    REFUSED 'While' needs something that lasts and can change. Say 'When ...' for something that happens
+When a request fails, the server must answer the request at least 10 s before a maintenance.
+    REFUSED 'at least ... before a ...' can mean one of them is that far away, or all of them are. Say 'No ... may ... within ... before any ...', or 'after a ...'
+When a request fails, the server must answer the request before the end of a maintenance.
+    REFUSED 'before a ...' can mean before the first one or before some one. Turn it round: 'must come after ...'
+When a request fails, exactly 1 retry of the request must happen after the failure.
+    REFUSED say by when, for example 'within 10 s after ...'
+When a request fails, more than 1 retry of the request must happen within 10 s after the failure.
+    = for every request: for every failure where the failure is the request's: there is more than 1 retry where the retry is of the request, and the retry is at most 10 s after the failure
+When a request fails, the request must be answered at most twice after the failure.
+    REFUSED it has 2 readings:
+        When a request fails, the request must [be answered at most twice] after the failure.
+        When a request fails, the request must be answered [at most twice after the failure].
+Every server that a client X's request has must answer X's request.
+    REFUSED it isn't a sentence this language knows. It could be followed up to 'Every server'
+Services must have an owner.
+    REFUSED 'Services' without a number can mean usually, or every one. Say 'every ...' or give a number
+The server must answer 2 times.
+    REFUSED '2 times' can mean exactly or at least. Say which
+The server must answer the request 2 times.
+    REFUSED '2 times' can mean exactly or at least. Say which
+The server may answer every request.
+    REFUSED 'may' alone allows something and rules nothing out, so there is nothing to check. Say 'Only ... may ...' or 'No ... may ...'
+The server may not answer any request.
+    REFUSED 'may not' can mean must not, or might not. Say 'must not'
+The server must not answer every request.
+    REFUSED 'not ... every request' can mean none, or not all. Say 'any request' for none
+The server must not log a request and answer it.
+    REFUSED the word list says you answer a request, not a server
+If a request has a token the server must answer the request.
+    REFUSED put a comma after the 'if ...' part
+The server must answer most requests.
+    REFUSED 'requests' without a number can mean usually, or every one. Say 'every ...' or give a number
+The server must log at most 3 requests.
+    = there are at most 3 requests where there is a log where the log is by the server, and the log is of the request
+Most requests must be answered.
+    REFUSED 'requests' without a number can mean usually, or every one. Say 'every ...' or give a number
+
+## DOORS
+Ana and the thief opened or locked the oak door.
+    REFUSED it isn't clear whether both have to do the same. Say 'each ...' if they may differ
+Ana and the thief each opened or locked the oak door.
+    = (either (there is an opening where the opening is by Ana, and the opening is of the oak door), or there is a locking where the locking is by Ana, and the locking is of the oak door), and either (there is another opening (opening 2) where the opening 2 is by the thief, and the opening 2 is of the oak door), or there is another locking (locking 2) where the locking 2 is by the thief, and the locking 2 is of the oak door
+Ana and the thief must open or lock the oak door.
+    REFUSED it isn't clear whether both have to do the same. Say 'must each ...' if they may differ
+Ana and the thief must each open the oak door or the side door.
+    = (either (there is an opening where the opening is by Ana, and the opening is of the oak door), or there is another opening (opening 2) where the opening 2 is by Ana, and the opening 2 is of the side door), and either (there is another opening (opening 3) where the opening 3 is by the thief, and the opening 3 is of the oak door), or there is another opening (opening 4) where the opening 4 is by the thief, and the opening 4 is of the side door
+Ana and the thief must enter the vault or the kitchen.
+    REFUSED it isn't clear whether both have to do the same. Say 'must each ...' if they may differ
+Ana opened or locked the oak door and the side door.
+    REFUSED it isn't clear whether 'or' is the same for both. Write one sentence for each
+Ana must open or lock the oak door.
+    = either (there is an opening where the opening is by Ana, and the opening is of the oak door), or there is a locking where the locking is by Ana, and the locking is of the oak door
+Every guard must open or lock the oak door.
+    = for every guard: either (there is an opening where the opening is by the guard, and the opening is of the oak door), or there is a locking where the locking is by the guard, and the locking is of the oak door
+Ana gave a key to the thief and the baker.
+    REFUSED it isn't clear whether it's the same key for both. For the same one, say 'There must be a key that ...'. Otherwise write one sentence for each
+There must be a key that Ana gave to the thief and the baker.
+    = there is a key where (there is a gift where the gift is by Ana, and the gift is of the key, and the gift is to the thief), and there is another gift (gift 2) where the gift 2 is by Ana, and the gift 2 is of the key, and the gift 2 is to the baker
+A guard opened the oak door and the side door.
+    = there is a guard where (there is an opening where the opening is by the guard, and the opening is of the oak door), and there is another opening (opening 2) where the opening 2 is by the guard, and the opening 2 is of the side door
+There must be Ana.
+    REFUSED 'there must be' goes with 'a ...' or a number, not with a name
+There must be a clue and a key.
+    = (there is a clue), and there is a key
+There must be Ana or the thief.
+    REFUSED 'there must be' goes with 'a ...' or a number, not with a name
+At every moment, Ana must be in the kitchen.
+    = at every moment: Ana is in the kitchen at that moment
+At every moment, Ana must be Ana.
+    REFUSED it isn't a sentence this language knows. It could be followed up to 'At every moment'
+Throughout every story night, Ana must be in the kitchen.
+    = for every story night: at every moment when it is in the story night: Ana is in the kitchen at that moment
+When Ana gives a key X to a character that saw the thief with a key Y, Ana must hide it in the vault within 10 s after the gift.
+    REFUSED it has 4 readings:
+        When Ana gives a key X to a character that [saw the thief with a key Y], Ana must hide X in the vault within 10 s after the gift.
+        When Ana gives a key X to a character that [saw the thief with a key Y], Ana must hide Y in the vault within 10 s after the gift.
+        When Ana gives a key X to a character [that saw the thief] with a key Y, Ana must hide X in the vault within 10 s after the gift.
+        When Ana gives a key X to a character [that saw the thief] with a key Y, Ana must hide Y in the vault within 10 s after the gift.
+When Ana sees the thief with a key, the thief must hide it in the vault within 10 s after the sighting.
+    = for every key: for every sighting where the sighting is by Ana, and the sighting is of the thief, and the sighting is with the key: there is a hiding where the hiding is by the thief, and the hiding is of the key, and the hiding is in the vault, and the hiding is at most 10 s after the sighting
+Ana must hide a key in the vault, within 10 s after an outage.
+    REFUSED it isn't a sentence this language knows. It could be followed up to 'Ana must hide a key in the vault'
+When an outage ends, Ana must open the oak door within 10 s after it.
+    REFUSED an outage lasts, so say 'the end of' or 'the start of' it
+When an outage ends, Ana must open the oak door within 10 s after the outage.
+    REFUSED an outage lasts, so say 'the end of' or 'the start of' it
+When an outage starts, Ana must open the oak door during the outage.
+    = for every outage: there is an opening where the opening is by Ana, and the opening is of the oak door, and the opening is during the outage
+Ana must be awake throughout the 10 s after every outage.
+    REFUSED 'after every ...' can mean after each one or after the last one
+Ana must be awake at some moment within 10 s after every outage.
+    REFUSED 'some': say 'a ...' or 'at least 1 ...'
+Every outage must be over.
+    REFUSED 'over' is not in the language or the word list
+Every outage must be followed by a poop.
+    REFUSED 'followed' is not in the language or the word list
+Every poop must happen between an outage and a siren call.
+    REFUSED an outage lasts, so say 'the end of' or 'the start of' it
+Every poop must happen between the start of an outage and its end.
+    REFUSED it isn't a sentence this language knows. It could be followed up to 'Every poop'
+Ana's opening must happen now.
+    REFUSED 'now' goes with something that lasts
+Ana did not open a door that the thief locked.
+    REFUSED after 'not', 'no' or 'never', say 'any door': 'a door' can mean none, or not one of them
+Ana did not open any door that the thief locked.
+    = there is no door where (there is a locking where the locking is by the thief, and the locking is of the door), and there is an opening where the opening is by Ana, and the opening is of the door
+Ana must not tell any clue to any character.
+    = there is no clue where there is a character where there is a telling where the telling is by Ana, and the telling is of the clue, and the telling is to the character
+No character may tell any clue to any character that is in the vault.
+    REFUSED say when: 'already' (just before), 'then' (just after), 'always', 'throughout ...' or 'at the end of ...'
+Only Ana or the thief may open the oak door.
+    = there is no opening where it is not so that (either the opening is by Ana, or the opening is by the thief), and the opening is of the oak door
+Only Ana may open or lock the oak door.
+    = it is not so that (either (there is an opening where the opening is not by Ana, and the opening is of the oak door), or there is a locking where the locking is not by Ana, and the locking is of the oak door)
+Only Ana may open and lock the oak door.
+    REFUSED 'not ... and ...' can mean neither, or not both together. Write one sentence for each, or say 'or' for neither
+Only a guard that has a key may open a door.
+    = there is no door where there is an opening where (there is no guard where (there is a key where the guard has the key), and the opening is by the guard), and the opening is of the door
+At least 1 guard must be awake at every moment.
+    REFUSED it isn't a sentence this language knows. It could be followed up to 'At least 1 guard must be awake'
+At every moment, at least 1 guard must be awake.
+    = at every moment: there is at least 1 guard where the guard is awake at that moment
+At every moment, at most 2 characters must be in the vault.
+    = at every moment: there are at most 2 characters where the character is in the vault at that moment
+There must be at most 2 characters that are in the vault now.
+    = there are at most 2 characters where the character is in the vault now
+No 2 characters may open the same door.
+    REFUSED '2 characters' can mean exactly or at least. Say which

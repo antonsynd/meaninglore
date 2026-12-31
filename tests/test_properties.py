@@ -76,7 +76,8 @@ def work(args):
         t = rng.choice(list(docs)); d = docs[t]; w = d.words; h = some(rng, d, 16)
         for kind, t2, ss, fs in groups:
             if t2 != t: continue
-            vs = [h.true(f) for f in fs]; seen[ss].update(vs)
+            vs = [h.true(f) for f in fs]
+            for s, v in zip(ss, vs): seen[ss[0], s].add(v)
             expect(kind, len(set(vs)) == 1 if kind == 'same' else vs == sorted(vs), *ss, vs)
         if t == LOGS:
             d.history = h; yes, no = d.ask('Which requests were answered?'), d.ask('Which requests were not answered?')

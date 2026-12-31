@@ -55,6 +55,16 @@ Started Dec 30, 2026. Each entry says what was decided, why, and how to undo it.
 34. **Optional scenes are parked** ([issue 6](https://github.com/antonsynd/meaninglore/issues/6)). The plan is one yes-or-no variable per optional scene, given to the solver, so that a rule is checked for every path at once. The solver has to learn scene numbers and dates first.
 35. **Mutation testing passes with up to 20% unnoticed.** Many of those mistakes only make things slower or change the wording of a hint. Lower `ALLOWED` in `tests/test_mutants.py` as the tests get better.
 
+## Added in the second round of reviews
+
+36. **The limit on time after "When" goes with each rule, not with the sentence.** "The server must log it within 10 s after the failure, and no client may retry it after the failure" needs a last moment for the first half only. "There must be a client that retries it" needs one too.
+37. **A time in front of a "When" is refused.** "During every maintenance, when a request fails, ..." can limit the failure or the rule.
+38. **"Or" next to "and" is refused** unless "each" says who chooses: "Ana and the thief opened or locked the door". So is "a" before two things: "gave a key to the thief and the baker" can be one key or two.
+39. **A name takes no description.** It already stands for one thing, so in "Ana saw the thief with the brass key" the key belongs to the seeing. Refusing this would also refuse "Ana opened the oak door with the brass key", which nobody misreads.
+40. **Log times are whole milliseconds, and events in the same one are at the same time,** whatever the order of the lines. The order only decides which change of a state comes last.
+41. **`clash` works out how many events the rules can ask for** and says "unknown" when that is more than it can try. Before, "every character must enter every room" looked impossible because the solver ran out of events.
+42. **A mistake counts as noticed only when a test fails,** or hangs or is killed twice in a row.
+
 ## Removed
 
 All of it can be brought back from commit `b015b1b`, for example with `git checkout b015b1b -- prototype`.

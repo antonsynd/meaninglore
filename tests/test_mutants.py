@@ -45,9 +45,11 @@ def judge(d, f, new):           # the test that notices, or None
     try:
         open(path, 'w', encoding='utf-8').write(new)
         for t in TESTS:
-            try: r = subprocess.run([sys.executable, 'tests/' + t[0], *t[1:]], cwd=d, capture_output=True, timeout=60, env={**os.environ, 'PROCS': '1', 'PYTHONDONTWRITEBYTECODE': '1'})
-            except subprocess.TimeoutExpired: return t[0]
-            if r.returncode: return t[0]
+            for again in (False, True):         # one that hangs or is killed gets a second chance: it may not be the mistake's fault
+                try: code = subprocess.run([sys.executable, 'tests/' + t[0], *t[1:]], cwd=d, capture_output=True, timeout=60, env={**os.environ, 'PROCS': '1', 'PYTHONDONTWRITEBYTECODE': '1'}).returncode
+                except subprocess.TimeoutExpired: code = -1
+                if code >= 0: break
+            if code: return t[0]
     finally: open(path, 'w', encoding='utf-8').write(SOURCE[f])
 if __name__ == '__main__':
     a = sys.argv[1:]; ms = [m for m in plan() if len(a) < 3 or m[0] == a[2]]; rng = random.Random(int(a[1]) if len(a) > 1 else 0); cpus = CPUS; start = time.time()

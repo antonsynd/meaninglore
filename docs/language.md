@@ -105,7 +105,7 @@ Who knows the riddle at the end of scene 6?
 - **What a fact in the word list, START or a scene can say:** "every" stands for each of them, and "any" goes with "ends" and "not". An event starts and ends facts, so it never "starts the door is not locked".
 - `person`, `place`, `thing`, `event` and `lasting event` are built in.
 
-Instead of scenes, a log can be checked: one JSON object per line. Times are in ms.
+Instead of scenes, a log can be checked: one JSON object per line. Times are in whole ms.
 
 ```
 {"event": "request", "id": "r1", "t": 0, "sender": "ann"}
@@ -153,6 +153,7 @@ In a condition, "a request" means every one, and so does "any request".
 - **The first one in the sentence is the widest.** Orders that readers often turn round are refused: "A guard opened every door".
 - "the request" needs exactly one request mentioned before it in the sentence. With two, use labels: "When a character gives a key to a character X, X must ...".
 - "it" and "its" can mean any thing mentioned before it that fits. If two fit, the sentence is refused and both are listed. It never means a person.
+- A name stands for one thing and takes no description, so in "saw the thief with the brass key" the key belongs to the seeing.
 - Names carry over from one sentence to the next. "it" and "the request" don't.
 - `everyone`, `someone`, `anyone`, `nobody` and `no one` are people.
 
@@ -198,6 +199,9 @@ Each comes with a suggestion.
 | not ... every, not ... a, not ... and | None, or not all |
 | Ana and the baker opened a door | The same door, or one each. Say "must each ..." |
 | When a dog poops 3 times | The third time, or each time |
+| Ana and the baker opened or locked a door | Both the same, or each their own choice. Say "must each ..." |
+| Ana gave a key to the thief and the baker | The same key, or one each |
+| During every maintenance, when a request fails, ... | The failure is during it, or what must follow |
 | 2 doors | Exactly, or at least |
 | they, he, she, them | One or many, or no way to tell which. Repeat the noun |
 | before a ..., after every ..., at least 10 s after a ... | The first, the last, some or each |

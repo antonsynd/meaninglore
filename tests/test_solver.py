@@ -20,12 +20,17 @@ CLASHES = [     # word list, rules, who, clash? (the numbers of the rules that c
     (LOGS, [B, A.replace('.', ', each answer outside every maintenance.')], 'the server', [1]),
     (HOUSE, [ENTER, LOCK, "Ana must not lock any door."], 'Ana', [0, 1, 2]), (HOUSE, [ENTER, LOCK], 'Ana', None),
     (HOUSE, ["When the thief enters the vault, Ana must enter the vault within 1 h after the entry.", "Ana must not enter the vault."], 'Ana', [0, 1]),
-    (HOUSE, ["Ana must know the letter at the end of every story night.", "No one may tell the letter to Ana."], 'the baker', [1]),
+    (HOUSE, ["Ana must know the letter at the end of every story night.", "No one may tell the letter to Ana."], 'the baker', [1]),         # the baker can't stop the others
     (DOORS, ["The thief must open the oak door."], 'Ana', None),         # that is up to the thief
     (DOORS, ["When the oak door is opened, the kettle must poop within 10 s after the opening.", "The kettle must not poop."], 'the kettle', [0, 1]),     # poops: the doer is the only one in the event
     (DOORS + 'START\nAna is awake\n', ["Ana must be awake now.", "Ana must not wake Ana."], 'Ana', None), (DOORS + 'START\nthe thief is awake\n', ["Ana must be awake now.", "Ana must not wake Ana."], 'Ana', [0, 1]),
     (DOORS, ["Ana must open every door.", "Every door must be opened exactly once."], 'Ana', [1]),        # others can open it twice
-    (GATES, ["When a lamp fails, Ana must unlock the side gate exactly 1 s after the failure."], 'Ana', None)]         # the lamp may be locked at that very moment: that is another thing      # the baker can't stop the others
+    (GATES, ["When a lamp fails, Ana must unlock the side gate exactly 1 s after the failure."], 'Ana', None),         # the lamp may be locked at that very moment: that is another thing
+    (HOUSE, ["Every character must enter every room."], 'character', None),        # six entries: more than the solver starts with
+    (LOGS.replace('sender (client)', 'sender (client)\nurgent request: request'), ["There must be no urgent request.", "The server must answer every request.", "The server must not answer any request."], 'the server', [1, 2]),
+    (LOGS.replace('request or deploy fails', 'request or client fails'), ["When a request fails, the server must answer the request within 10 s after the failure.", "The server must not answer any request."], 'the server', [0, 1]),
+    (HOUSE.replace('noun opening', 'noun opening\n  needs the character is awake', 1).replace('NAMES', 'NAMES\nthe oak door: door') + 'START\nAna is awake.\n', ["Every character must open every door."], 'character', None),        # Ana can wake the others
+    (LOGS.replace('noun retry', 'noun retry\n  needs every request is marked') + 'STATES\nrequest is marked\nserver is ready\nSTART\nThe server is ready.\n', ["Every request must be retried."], 'client', [0])]
 FOLLOWS = [     # word list, rules, claim, does it follow?
     (LOGS, [A], A.replace('200', '300'), 'yes'), (LOGS, [A], A.replace('200', '100'), 'no'), (LOGS, [A], "Every request must be answered.", 'yes'),
     (LOGS, ["There must be an admin that approves every deploy."], "Every deploy must be approved by an admin.", 'yes'), (LOGS, ["Every deploy must be approved by an admin."], "There must be an admin that approves every deploy.", 'no'),

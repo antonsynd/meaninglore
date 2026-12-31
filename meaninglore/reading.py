@@ -194,17 +194,20 @@ def named(words, tree):         # the names in a tree, with their places
     if tree[:1] == ('name',) and tree[1] in words.names: return {(tree[2], tree[1])}
     return {x for c in tree if isinstance(c, tuple) for x in named(words, c)}
 def label(words, rs, toks, spans):
-    covers = [(n, cover(t)) for n, r in enumerate(rs) for t in r.trees]
-    for n, r in enumerate(rs):
-        others = [c for m, c in covers if m != n]
+    """Gives every reading a text that says only this one: with the fewest brackets, with names in place of 'it', or with both"""
+    covers = [(r, cover(t)) for r in rs for t in r.trees]
+    def fewest(r, others):
+        others = [c for x, c in covers if x is not r and x in others]
         cands = [sorted((p for p in cover(t) if 1 < p[1] - p[0] < len(toks) - 1), key=lambda p: p[1] - p[0]) for t in r.trees]         # all in one tree, or they wouldn't fit together
-        fewest = next((ps for k in range(5) for cand in cands for ps in itertools.combinations(cand, k) if not any(map(set(ps).issubset, others))), None)
-        if fewest is not None: r.text = join(toks, [*spans, *[p for p in fewest if p not in spans]])
-        else:
-            out = list(toks)
+        ps = next((ps for k in range(5) for cand in cands for ps in itertools.combinations(cand, k) if not any(map(set(ps).issubset, others))), None)
+        return None if ps is None else [*spans, *[p for p in ps if p not in spans]]
+    for r in rs:
+        ps = fewest(r, rs); out = list(toks)
+        if ps is None:
+            ps = fewest(r, [x for x in rs if x.its == r.its])
             for p, x in r.its.items(): out[p] = x if out[p].lower() == 'it' else x + "'s"
-            r.text = join(out, spans)
-            if not r.its: r.plain = False; r.opens = ['no brackets say this. It means: ' + Say(words).of(r.formula)]
+        r.text = join(out, ps or spans)
+        if ps is None: r.plain = False; r.opens = ['no brackets say this. It means: ' + Say(words).of(r.formula)]
 def read(words, text, notes=None, start=None):
     """The one reading of a sentence, or Refused with the reason"""
     rs, dropped = readings(words, text, start)

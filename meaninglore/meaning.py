@@ -307,7 +307,9 @@ class Meaning:
             if s[2][0] in ('and', 'or'): raise Unclear("'only' with two actions: write one sentence for each")
             return NOT(self.vp(s[2], ('only', s[1]), c))
         if t == 'there':
-            n = s[1]; event = n[0] == 'np' and self.w.is_a(n[2][1], 'event')
+            n = s[1]
+            if n[0] == 'name' or n[0] in ('both', 'either') and any(x[0] == 'name' for x in n[1:]): raise Drop("'there must be' goes with 'a ...' or a number, not with a name")
+            event = n[0] == 'np' and self.w.is_a(n[2][1], 'event')
             if c.need and event and not in_time_for(c.need, [*c.front, *described(n[2][2])]): raise Unclear("say %s, for example '%s within 10 s after ...'" % (c.need, an(n[2][1])))
             return self.thing(s[1], lambda x: AND(*[self.time(p, x, c) for p in c.front], *[w(x) for w in c.whiles]), c.but(deep=not event))
         if t == 'therewhich': return self.thing(('np', 'a', s[1]), lambda x: self.sentence(s[2], self.fronted(c, ('during', ('period', x), 'during'))), c)
@@ -322,7 +324,7 @@ class Meaning:
         raise ValueError(s)
     def used(self, m, rest, c):
         f = rest(c.but(moment=m))
-        if not contains(f, m): raise Unclear('nothing in this sentence can change from one moment to the next, so leave the time out')
+        if not contains(f, m): raise Drop('nothing in this sentence can change from one moment to the next, so leave the time out')
         return f
     def fronted(self, c, p): return c.but(front=c.front + (p,))
     def main(self, s):          # the claims under the fronted phrases
@@ -331,6 +333,7 @@ class Meaning:
         t = f[0]; rest = lambda c: self.sentence(s, c)
         if t == 'tp':
             p = f[1]
+            if s[0] == 'front' and s[1][0] in ('when', 'edge'): raise Unclear("it isn't clear whether the time is about the 'When' or about the rule. Put it in the clause it belongs to: 'When ... during ..., ...', or '..., ... must ... during ...'")
             if p[0] == 'window' and p[1] == 0 and any(m[0] in ('mustnot', 'didnot', 'not', 'only') or m[1][:2] == ('np', 'no') for m in self.main(s)):
                 raise Unclear("'within ...' in front of 'must not' can sound like a deadline for stopping. Say 'during the ... after ...'")
             n, fill = hoist(p)
@@ -435,6 +438,8 @@ def negated(v):
     v = unwrap(v)[0]; return v[0] == 'not' or v[0] in ('and', 'or') and any(map(negated, v[1:]))
 def both_actions(v):         # 'and' between actions
     v = unwrap(v)[0]; return v[0] == 'and' or v[0] == 'shared' and v[1] == 'and' or v[0] == 'or' and any(map(both_actions, v[1:]))
+def alternatives(v):            # "open or lock", "the vault or the kitchen"
+    v, items = unwrap(v); return v[0] == 'or' or v[0] == 'shared' and v[1] == 'or' or any(isinstance(x, tuple) and x[:1] == ('either',) for x in [*v[1:], *[i[2] for i in items if i[0] == 'pp']])
 def must_be_done(n):            # does 'n must ...' ask for something to happen, or only rule something out?
     return n[0] != 'np' or n[1] not in ('no', 'any') and n[1][0] not in ('<', '<=') and len(n) == 3
 def in_time_for(need, ps): return any(need != 'by when' or limits(p) for p in ps)
@@ -478,12 +483,16 @@ def scope_problem(s):
             for r, m in qs[i + 1:]:
                 if q in ('a', 'count') and r == 'every': return "it isn't clear whether it's the same %s %s. For the same one, say 'There must be %s that ...'. Otherwise %s" % (n, 'all the time' if m == 'moment' else 'for every ' + m, an(n) if q == 'a' else 'at least ...', "start with 'At every moment, ...' or 'Throughout ..., ...'" if m == 'moment' else "put 'every %s' first" % m)
                 if q == 'count' and r == 'no' and s[0] in ('must', 'did'): return "it isn't clear whether that counts the %ss or rules out each %s. Say 'There must be ... that ...'" % (n, m)
+                if q == 'a' and r == 'both' and not (s[0] == 'did' and i < len(sq)): return "it isn't clear whether it's the same %s for both. For the same one, say 'There must be %s that ...'. Otherwise write one sentence for each" % (n, an(n))
                 if q == 'a' and r == 'count' and not (s[0] == 'did' and i < len(sq)): return "it isn't clear whether it's the same %s each time. Say 'There must be %s that ...', or give no number" % (n, an(n))
                 if q == 'no' and r == 'a' and i == 0 and s[0] in ('must', 'did'): return "after 'no ...', say 'any %s', not 'a %s'" % (m, m)
                 t_ = m in timed
                 if q in ('count', 'no') and r == 'a': return "it isn't clear whether that is one %s or several. For one, say %s. For several, say %s" % (m, *(("'There is %s during which ...'" % an(m), "', each ... during %s'" % an(m)) if t_ else ("'There must be %s that ...'" % an(m), "'must each ...'")))
                 if q == 'both' and r == 'a': return "it isn't clear whether it's the same %s for both. Say 'must each ...', or 'There must be %s that ...' for the same one" % (m, an(m))
                 if q in ('count', 'both') and r == 'count': return "it isn't clear whether the %s count together or each. Say 'must each ...', or 'There must be ... that ...'" % (n and n + 's' or 'two')
+    if s[0] in ('must', 'did') and alternatives(s[2]):
+        if s[1][0] == 'both' and not s[3]: return "it isn't clear whether both have to do the same. Say '%s' if they may differ" % ('must each ...' if s[0] == 'must' else 'each ...')
+        if any(q == 'both' for q, _ in quantifiers(s[2])): return "it isn't clear whether 'or' is the same for both. Write one sentence for each"
     v = s[1] if s[0] == 'not' else s[2] if s[0] in ('mustnot', 'didnot', 'only') or s[0] in ('must', 'did') and sq and sq[0][0] == 'no' else None      # what is ruled out
     if v and (both_actions(v) or any(q == 'both' for q, _ in quantifiers(v))): return "'not ... and ...' can mean neither, or not both together. Write one sentence for each, or say 'or' for neither"
     if len(s) == 3 and s[0] == 'tp' and both_times(s): return "it isn't clear whether both happen in the same one. Say 'There is a ... during which ...'"
