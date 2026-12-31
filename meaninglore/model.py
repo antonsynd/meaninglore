@@ -5,6 +5,8 @@ a "moment" is one of those gaps. Gap 0 is before everything; the last gap is "no
 import bisect
 
 INF = float('inf')
+def parts(f): return f[1:] if f[0] == 'and' else (f,)
+def mentions(f, v): return f == ('v', v) or isinstance(f, tuple) and any(mentions(c, v) for c in f)
 class Event:
     def __init__(self, id, kind, start, end=None, line=None, **roles): self.id, self.kind, self.start, self.end, self.roles, self.line = id, kind, start, end or start, roles, line
 
@@ -12,9 +14,12 @@ class History:
     def __init__(self, words, things=None, events=(), fixed=(), start=()):
         self.words = words; self.things = {**words.names, **(things or {})}
         self.events = sorted(events, key=lambda e: e.start); self.fixed = set(fixed); self.by_id = {e.id: e for e in self.events}
-        self.points = sorted({p for e in self.events for p in (e.start, e.end)}); self.domains = {}
+        self.points = sorted({p for e in self.events for p in (e.start, e.end)}); self.domains = {}; self.filled = {}
         self.spans = {}         # fact -> [[from, to], ...]: true after the point 'from' until the point 'to'
-        for f in start: self.spans[f] = [[(-INF, 0), (INF, 0)]]
+        for f in start: self.assume(f)
+    def assume(self, fact, fixed=False):        # it holds from the start
+        if fixed: self.fixed.add(fact)
+        else: self.spans[fact] = [[(-INF, 0), (INF, 0)]]
     def begin(self, fact, p):
         s = self.spans.setdefault(fact, [])
         if not s or s[-1][1] <= p: s.append([p, (INF, 0)])
@@ -26,6 +31,20 @@ class History:
             is_a = self.words.is_a
             self.domains[kind] = [e.id for e in self.events if is_a(e.kind, kind)] + [i for i, ks in self.things.items() if any(is_a(k, kind) for k in ks)]
         return self.domains[kind]
+    def among(self, kind, v, f, g):
+        """what v can be if f holds. Where f says which thing is in a role of v, only the events with that thing there, so a rule over a long log doesn't compare every event with every other"""
+        best = self.domain(kind)
+        for c in parts(f):
+            if c[0] == 'fills':
+                x = ('role', c[1], c[2])
+                for a, b in ((x, c[3]), (c[3], x)):
+                    if a[0] == 'role' and a[2] == ('v', v) and not mentions(b, v): best = min(best, self.with_role(kind, a[1]).get(self.term(b, g), ()), key=len)
+        return best
+    def with_role(self, kind, role):
+        if (kind, role) not in self.filled:
+            by = self.filled[kind, role] = {}
+            for x in self.domain(kind): by.setdefault(self.by_id[x].roles.get(role), []).append(x)
+        return self.filled[kind, role]
     # moments are numbers of gaps
     def before(self, p): return bisect.bisect_left(self.points, p)
     def after(self, p): return bisect.bisect_right(self.points, p)
@@ -45,7 +64,7 @@ class History:
     def span(self, t, g):           # (first point, last point)
         k = t[0]
         if k == 'edge': p = self.span(t[2], g)[0 if t[1] == 'start' else 1]; return p, p
-        if k in ('date', 'unit'): return (t[1], -INF), (t[1], INF)          # scene 6: everything numbered 6
+        if k in ('date', 'unit'): return (t[1], -INF), (t[-1], INF)         # scene 6: everything numbered 6. A date: the whole day
         e = self.by_id[self.term(t, g)]; return e.start, e.end
     def moment(self, t, g):
         k = t[0]
@@ -73,7 +92,7 @@ class History:
         if k == 'or': return any(self.true(c, g) for c in f[1:])
         if k == 'not': return not self.true(f[1], g)
         if k == 'q':
-            _, q, v, kind, r, b = f; dom = range(len(self.points) + 1) if kind == 'moment' else self.domain(kind)
+            _, q, v, kind, r, b = f; must = r if q == 'all' else ('and', *parts(r), *parts(b)); dom = range(len(self.points) + 1) if kind == 'moment' else self.among(kind, v, must, g)
             if q == 'all': return all(self.true(b, h) for h in ({**g, v: x} for x in dom) if self.true(r, h))
             hits = (1 for h in ({**g, v: x} for x in dom) if self.true(r, h) and self.true(b, h))
             if q == 'ex': return next(hits, 0) == 1

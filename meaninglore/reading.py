@@ -3,8 +3,8 @@
 1. All trees the loose grammar allows, keeping only those that agree with the brackets in the text.
 2. Trees whose types don't fit are dropped. 3. Trees with the same formula are merged.
 One left: accepted. Several: refused, each shown with the fewest brackets that single it out."""
-import itertools, re
-from .words import Refused, an
+import datetime, itertools, re
+from .words import Refused, UNITS, an, plural
 from .grammar import RULES as ALL, ONES
 from .meaning import TRUE, Meaning, Drop, Unclear, scope_problem
 from .resolve import Resolver, canon, opens
@@ -14,6 +14,13 @@ NUMBERS = dict(zip('one two three four five six seven eight nine ten eleven twel
 INDEX = {}
 for _i, (_l, _r, _f) in enumerate(ALL): INDEX.setdefault(_l, []).append(_i)
 CLASSES = {'Noun.sg', 'Noun.pl', 'Name', 'Role', 'Prep', 'Sprep', 'Adj', 'Unit', 'Label', 'It', 'Its', 'Num', 'One', 'Many', 'Date', 'Of', 'By', 'Which', 'One.every', 'One.a', 'One.any', 'One.no', 'Vt.bare'} | {a + b for a in ('Vt.', 'Vi.', 'Vs.', 'Vb.', 'Occur.') for b in ('base', 's', 'past', 'pp')}
+CLOSED = ('Label', 'It', 'Its', 'Num', 'One', 'Many', 'Date', 'One.every', 'One.a', 'One.any', 'One.no')       # classes that word() knows without the word list
+KNOWN = {w for _, r, _ in ALL for w in r if w.islower()} | {'it', 'its'} | set(NUMBERS) | {w for ws in ONES.values() for w in ws}      # words that are in every document
+BEGINS = {}             # word, class or symbol -> the symbols that can begin with it
+for _l, _r, _f in ALL: BEGINS.setdefault(_r[0], {_r[0]}).add(_l)
+for _x in BEGINS:
+    todo = list(BEGINS[_x])
+    for _s in todo: more = BEGINS.get(_s, set()) - BEGINS[_x]; BEGINS[_x] |= more; todo += more
 
 def split(text):
     """-> words, bracket spans"""
@@ -34,10 +41,19 @@ def join(words, spans=()):
         out += ('' if not i or w in ',.?' or w == "'s" else ' ') + '[' * sum(a == i for a, _ in spans) + w + ']' * sum(b == i + 1 for _, b in spans)
     out = re.sub(r'( ?)(\]+)([,.?])', r'\2\3', out); return re.sub(r'^\[*[a-z]', lambda m: m[0].upper(), out)
 
+def date(t):
+    """-> (first ms, last ms), in UTC unless it says otherwise. Without a time of day it is the whole day"""
+    d = datetime.datetime.fromisoformat(t); ms = int((d if d.tzinfo else d.replace(tzinfo=datetime.timezone.utc)).timestamp() * 1000); return ms, ms + (UNITS['day'] - 1 if len(t) == 10 else 0)
 class Chart:
     def __init__(self, words, text, spans=()):
         self.w, self.text, self.spans = words, text, spans; self.low = [t.lower() for t in text]; self.memo = {}
-        self.max = max(2, max((len(k) for f in words.forms.values() for k in f), default=1))
+        self.max = max(2, max((len(k) for f in words.forms.values() for k in f), default=1)); self.starts = [self.begin(i) for i in range(len(text))]
+    def begin(self, i):
+        """the symbols that can begin at word i, going by the first words alone. Most attempts fail here, before anything is parsed"""
+        ends = range(i + 1, min(i + self.max, len(self.text)) + 1); keys = [tuple(self.low[i:j]) for j in ends]
+        found = [self.low[i], *[c for c, t in self.w.forms.items() if not t.keys().isdisjoint(keys)], *[c for c in CLOSED if any(self.word(c, i, j) for j in ends[:2])]]
+        if self.low[i] == self.w.unit: found.append('D')
+        return set().union(*[BEGINS.get(x, (x,)) for x in found])
     def word(self, cls, i, j):
         """values of a word class for the words i..j"""
         t = self.text[i]; low = self.low[i]; one = j == i + 1
@@ -48,13 +64,14 @@ class Chart:
             return [n] if n is not None and (cls == 'Num' or (n == 1) == (cls == 'One')) else []
         if cls == 'Date':
             if not one or not re.fullmatch(r'\d{4}-.*', t): return []
-            import datetime
-            return [int(datetime.datetime.fromisoformat(t).replace(tzinfo=datetime.timezone.utc).timestamp() * 1000)]
+            try: return [] if self.w.unit else [date(t)]
+            except ValueError: return []
         if cls.startswith('One.'): return [i] if one and low in ONES[cls[4:]] or cls == 'One.no' and self.low[i:j] == ['no', 'one'] else []
         vs = self.w.forms.get(cls, {}).get(tuple(self.low[i:j]), ())
         return [(v, i) for v in vs] if cls in ('Noun.sg', 'Noun.pl', 'Name') else list(vs)
     def sym(self, s, i, j):
         """trees for symbol s over the words i..j: (rule, i, j, children); a word is (None, i, j, value)"""
+        if s not in self.starts[i]: return []
         key = (s, i, j)
         if key in self.memo: return self.memo[key]
         self.memo[key] = out = []
@@ -71,11 +88,11 @@ class Chart:
     def seq(self, right, n, i, j):
         if n == len(right) - 1: return [(t,) for t in self.sym(right[n], i, j)]
         rest = len(right) - n - 1; s = right[n]; out = []
+        if s not in self.starts[i]: return out
         if s not in INDEX and s not in CLASSES:             # a plain word: cheap to reject
             return [((None, i, i + 1, None), *c) for c in self.seq(right, n + 1, i + 1, j)] if self.low[i] == s else []
-        nxt = right[n + 1]; plain = nxt not in INDEX and nxt not in CLASSES
         for k in range(i + 1, j - rest + 1):
-            if plain and self.low[k] != nxt: continue
+            if right[n + 1] not in self.starts[k]: continue
             left = self.sym(s, i, k)
             if left: out += [(t, *c) for c in self.seq(right, n + 1, k, j) for t in left]
         return out
@@ -104,8 +121,13 @@ HINTS = {'should': "'should' lets the reader ignore it. Say 'must'", 'shall': "s
 def told(w): return HINTS[w] if HINTS[w].startswith(("'%s'" % w, 'a ')) else "'%s': %s" % (w, HINTS[w])
 def hint(words, text):
     """An unknown word, or a wording that is refused on purpose"""
-    low = [t.lower() for t in text]; known = {w for f in words.forms.values() for k in f for w in k} | {w for _, r, _ in ALL for w in r if w.islower()} | {words.unit, 'it', 'its'} | set(NUMBERS) | {x for v in ONES.values() for x in v}
+    low = [t.lower() for t in text]; known = {w for f in words.forms.values() for k in f for w in k} | KNOWN | {words.unit}
     for i, w in enumerate(low):
+        if re.fullmatch(r'\d{4}-.*', w):
+            if words.unit: return "a story counts in %ss, so it has no dates" % words.unit
+            try: date(text[i])
+            except ValueError: return "'%s' is not a date: write 2026-01-31, or 2026-01-31T14:00" % text[i]
+        if words.unit and (w,) not in words.forms['Unit'] and any(w in (u, plural(u)) for u in UNITS): return "this story counts in %ss, so give the time in %ss" % (words.unit, words.unit)
         if w in known or w.isdigit() or re.fullmatch(r"[a-z]|[,.?]|'s|\d{4}-.*", w): continue
         return HINTS.get(w) and told(w) or "'%s' is not in the language or the word list" % text[i]
     s = ' '.join(low)
@@ -135,7 +157,7 @@ def explain(words, text, start):
                 if t.lower() == 'any': return "'any %s' goes with 'not', 'no', 'only' or a description. Here say 'every %s' or '%s'" % (noun, noun, an(noun))
     h = hint(words, text)
     if h: return h
-    c = Chart(words, text); far = max((j for sy in INDEX for j in range(1, len(text) + 1) if c.sym(sy, 0, j)), default=0)
+    c = Chart(words, text); far = next((j for j in range(len(text), 0, -1) if any(c.sym(sy, 0, j) for sy in INDEX)), 0)
     return "it isn't a sentence this language knows. It could be followed up to '%s'" % join(text[:far]) if far > 1 else "it isn't a sentence this language knows"
 
 def readings(words, text, start=None):
@@ -143,7 +165,7 @@ def readings(words, text, start=None):
     toks, spans = split(text); start = start or ('QUESTION' if toks[-1:] == ['?'] else 'CLAIM')
     ts = Chart(words, toks, spans).trees(start)
     if not ts: raise Refused('no reading fits those brackets' if spans and Chart(words, toks).trees(start) else explain(words, toks, start))
-    found = {}; drops = []; unclear = []; seen = {}
+    found = {}; drops = []; seen = {}
     for t in ts:
         try:
             tree = build(t); key = repr(tree)
@@ -154,15 +176,13 @@ def readings(words, text, start=None):
                 f = m.sentence(tree) if start == 'CLAIM' else m.question(tree)
                 if start != 'CLAIM': ask = f[:2]; f = f[2]
                 if ask and ask[1]: f = ('q', 'ex', ask[1], m.vars[ask[1]].noun, TRUE, f)      # the thing asked for can be referred to
-                names = [(i, n) for i in range(len(toks)) for j in range(i + 1, min(len(toks), i + 1 + 4)) for n in words.forms.get('Name', {}).get(tuple(x.lower() for x in toks[i:j]), ())]
+                names = [(i, n) for i in range(len(toks)) for j in range(i + 1, min(len(toks), i + 1 + max(map(len, words.forms.get('Name', ())), default=0))) for n in words.forms.get('Name', {}).get(tuple(x.lower() for x in toks[i:j]), ())]
                 good, no = Resolver(words, m, names).results(f); drops += [e for e in no if e.from_words]
                 if p: raise Unclear(p)
                 seen[key] = [(g, its, ask, repr((ask and ask[0], canon(g)))) for g, its in good]
         except Drop as e: drops.append(e); continue
-        except Unclear as e: unclear.append(e); seen[key] = []; continue
         for g, its, ask, k in seen[key]: found.setdefault(k, Reading(g, its, ask)).trees.append(t)
     rs = list(found.values())
-    if unclear: raise unclear[0]
     if not rs:
         best = max(drops, key=lambda e: (e.from_words, not e.vague, len(e.why)))
         raise Refused(best.why)
@@ -170,10 +190,11 @@ def readings(words, text, start=None):
     else: rs[0].text = join(toks, spans)
     return rs, list(dict.fromkeys(e.why for e in drops if e.from_words))
 def label(words, rs, toks, spans):
-    cover_ = [(n, cover(t)) for n, r in enumerate(rs) for t in r.trees]
+    covers = [(n, cover(t)) for n, r in enumerate(rs) for t in r.trees]
     for n, r in enumerate(rs):
+        others = [c for m, c in covers if m != n]
         cand = sorted({p for t in r.trees for p in cover(t) if p[1] - p[0] > 1 and p[1] - p[0] < len(toks) - 1}, key=lambda p: p[1] - p[0])
-        fewest = next((ps for k in range(4) for ps in itertools.combinations(cand, k) if all(m == n for m, c in cover_ if set(ps) <= c)), None)
+        fewest = next((ps for k in range(4) for ps in itertools.combinations(cand, k) if not any(map(set(ps).issubset, others))), None)
         if fewest is not None: r.text = join(toks, [*spans, *[p for p in fewest if p not in spans]])
         else:
             out = list(toks)

@@ -4,7 +4,7 @@ Formulas: ('and', ...) ('or', ...) ('not', f) ('true',) ('q', kind-of-quantifier
   ('fills', role, event, x) ('fixed', pred, x, y) ('holds', pred, x, y, moment) ('inside', moment, period) ('=', x, y)
   ('during'|'overlap'|'after'|'before', x, y) ('window', x, y, lo, hi, 'after'|'before') ('apart', x, y, d)
   ('open', reason): something the sentence leaves out. A reader still sees the reading, so it counts, but it can't be accepted.
-Terms: ('v', variable) ('name', n) ('role', r, event) ('edge', 'start'|'end', x) ('unit', n) ('date', ms) ('that', pred, x, y, yes)
+Terms: ('v', variable) ('name', n) ('role', r, event) ('edge', 'start'|'end', x) ('unit', n) ('date', first ms, last ms) ('that', pred, x, y, yes)
 Moments: ('prior', event) ('post', event) ('at', edge) ('now',) or a variable of kind 'moment'."""
 import itertools
 from .words import Refused, an

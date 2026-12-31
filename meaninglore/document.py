@@ -3,7 +3,7 @@
     sections   KINDS NAMES EVENTS STATES FIXED   START   RULES   SCENES (or STEPS, DAYS)   QUESTIONS
 A log can stand in for the scenes: one JSON object per line, {"event": "answer", "t": 120, "by": "server", "of": "r1", "id": "a1"}."""
 import json, re
-from .words import Words, Problem, Refused
+from .words import Words, Problem, Refused, an
 from .reading import Chart, build, read, split, explain
 from .model import History, Event, INF
 from .meaning import Drop
@@ -26,8 +26,8 @@ class Document:
         for k in LINES:
             if k in parts:
                 if w.unit: raise Problem('use only one of SCENES, STEPS and DAYS')
-                w.unit = k[:-1].lower(); w.forms['Unit'][(w.unit,)] = w.forms['Unit'][(w.unit + 's',)] = [1]
-        self.effects = {v.kind: [(k, self.at(no, lambda: self.fact(t, v))) for k, t, no in v.effects] for v in w.verbs.values()}
+                w.unit = k[:-1].lower(); w.forms['Unit'] = {(w.unit,): [1], (w.unit + 's',): [1], **({('week',): [7], ('weeks',): [7]} if k == 'DAYS' else {})}      # seconds mean nothing here
+        self.effects = {v.kind: [(k, self.at(no, lambda: self.fact(t, v, k))) for k, t, no in v.effects] for v in w.verbs.values()}
         self.rules = []; self.questions = []; self.problems = []; self.notes = []
         for no, s in self.sentences(parts.get('RULES', [])):
             try: notes = []; self.rules.append((no, s, read(w, s, notes, 'CLAIM').formula)); self.notes += [(no, s, n) for n in notes]
@@ -35,17 +35,15 @@ class Document:
         for no, s in self.sentences(parts.get('QUESTIONS', [])):
             try: r = read(w, s, None, 'QUESTION'); self.questions.append((no, s, r))
             except Refused as e: self.problems.append((no, s, str(e)))
-        self.fixed = set(); self.begin = []
-        for no, line in parts.get('START', []):
-            f = self.at(no, lambda: self.fact(re.sub(r'(?i)^\s*at the start, ', '', line)))
-            if not f[4]: raise Problem("line %d: a fact doesn't hold until something starts it, so leave this out" % no)
-            for g in self.ground(f): (self.fixed.add(g[1:]) if g[0] else self.begin.append(g[1:]))
+        self.start = [self.at(no, lambda: self.fact(re.sub(r'(?i)^\s*at the start, ', '', line), None, 'start')) for no, line in parts['START']] if 'START' in parts else None
+        self.fixed = set(); self.begin = []         # more facts to start from, already spelled out
         self.scenes = []; last = -INF
         for no, line in [x for k in LINES for x in parts.get(k, [])]:
             m = re.match(r'\s*(\d+)[.:]?\s+(.*)', line)
             if not m: raise Problem("line %d: start with a number: '4  the baker opens the door'" % no)
             if int(m[1]) < last: raise Problem('line %d: %s %s comes after %s %s' % (no, w.unit, last, w.unit, m[1]))
             last = int(m[1]); self.scenes.append((no, last, m[2], self.at(no, lambda: self.line(m[2]))))
+        if log is not None and self.scenes: raise Problem('this file has its own %ss, so it takes no log' % w.unit)
         self.history = self.load(log) if log is not None else self.play()
     def at(self, no, f):
         try: return f()
@@ -83,9 +81,20 @@ class Document:
             raise Drop("'the %s' could be %d things in this event. Name the roles: 'teller (character)'" % (d[1], len(rs)) if rs else "this event has no %s" % d[1])
         raise Drop("say who or what by name")
     def kinds(self, x, verb): return self.words.kinds_of(x[1]) if x[0] == 'name' else verb.roles[x[1]] if x[0] == 'role' else ('claim',) if x[0] == 'that' else (x[1],)
-    def fact(self, text, verb=None):
-        def make(o): return self.settle(o, verb)
+    def fact(self, text, verb=None, use='needs'):
+        def make(o): return self.plain(self.settle(o, verb), use)
         return self.one(self.parse(text, 'FACT'), make)
+    def plain(self, f, use):
+        """A fact with 'every', 'any' or 'no' in it as one fact for each of them, or a reason why it can't be. use: start, starts, ends or needs"""
+        fixed, p, x, y, yes = f; ds = [d[0] for d in (x, y) if d and d[0] in ('every', 'any', 'no')]
+        if fixed and use in ('starts', 'ends'): raise Refused("the word list says '%s' never changes, so nothing starts or ends it. Move it to STATES if it can change" % p)
+        if 'no' in ds:
+            if ds != ['no'] or not yes: raise Refused("say it with 'not' and 'any', and only one of each")
+            yes = False; x, y = [('any', d[1]) if d and d[0] == 'no' else d for d in (x, y)]
+        elif not yes and 'every' in ds: raise Refused("'not' with 'every' can mean none, or not all. Say 'any' for none")
+        elif yes and 'any' in ds and use != 'ends': raise Refused("'any' here can mean some or every. Say 'every', or give a name")
+        if not yes and use != 'needs': raise Refused("a fact doesn't hold until something starts it, so leave this out" if use == 'start' else "say what the event %s without 'not' or 'no'" % ('ends' if use == 'starts' else 'starts'))
+        return fixed, p, x, y, yes
     def settle(self, o, verb):
         d, p, y, yes = o; w = self.words; x = self.who(d, verb); fixed = p in w.fixed
         if y: y = ('that', y[2], *self.settle(y[1:], verb)[2:]) if y[0] == 'that' else self.who(y, verb)
@@ -93,18 +102,17 @@ class Document:
         if not w.takes((w.fixed if fixed else w.states)[p], kx, ky, w.fits):
             raise Drop("the word list doesn't let %s be '%s'%s" % (w.kinds_text(kx), p, ' with ' + w.kinds_text(ky) if y else ''))
         return (fixed, p, x, y, yes)
-    def ground(self, f, ev=None, h=None):   # one fact for every choice of 'every ...' and 'any ...'. h: a log can add things to the word list's
+    def ground(self, f, ev, h):     # one fact for everything that 'every ...' or 'any ...' stands for
         def each(x):
             if x is None: return [None]
             if x[0] == 'name': return [x[1]]
             if x[0] == 'role': return [ev.roles[x[1]]]
             if x[0] == 'that': return [('that', x[1], a, b, x[-1]) for a in each(x[2]) for b in each(x[3])]
-            if h: return h.domain(x[1])
-            return [n for n, ks in self.words.names.items() if self.words.fits(ks, (x[1],))]
+            return h.domain(x[1])
         return [(f[0], f[1], a, b) for a in each(f[2]) for b in each(f[3])]
     def line(self, text):
         def make(o):
-            if o[0] == 'fact': return ('fact', self.settle(o[1], None))
+            if o[0] == 'fact': return ('fact', self.plain(self.settle(o[1], None), 'needs'))
             _, s, b, obj, pps = o; v = self.words.verbs[b]; roles = {v.subject: self.who(s)[1]}
             if obj: roles['of'] = self.who(obj)[1]
             for p, d in pps:
@@ -121,8 +129,10 @@ class Document:
         w = self.words; events = [Event('%s %d' % (w.verbs[l[1]].kind, i), w.verbs[l[1]].kind, (t, i), None, i, **l[2]) for i, (_, t, _, l) in enumerate(self.scenes) if l[0] == 'event']
         return self.run(events)
     def run(self, events, things=None, fixed=()):
-        h = History(self.words, things, events, self.fixed | set(fixed), self.begin)
-        for e in h.events:
+        h = History(self.words, things, events, self.fixed | set(fixed), self.begin); h.given = set()       # given: what START says
+        for f in self.start or ():
+            for g in self.ground(f, None, h): h.given.add(g[1:]); h.assume(g[1:], g[0])
+        for e in sorted(h.events, key=lambda e: e.end):         # what an event starts or ends counts from its end
             for want in ('ends', 'starts'):         # an ending comes before a start
                 for k, f in self.effects.get(e.kind, ()):
                     if k == want:
@@ -130,29 +140,56 @@ class Document:
         return h
     def load(self, log):
         """log: lines of JSON. {"event": noun, "t": ms, "end": ms, "id": ..., role: id, ...}, {"thing": id, "kind": ...} or {"fact": "has", "of": [a, b]}"""
-        w = self.words; events = []; things = {}; fixed = set(); nouns = {v.noun or v.base: v.kind for v in w.verbs.values()}
-        for i, row in enumerate(json.loads(l) if isinstance(l, str) else dict(l) for l in log if not isinstance(l, str) or l.strip()):
-            if 'thing' in row: things[row['thing']] = tuple(row['kind'].split(', ')); continue
+        w = self.words; rows = []; things = {}; guessed = set(); events = []; fixed = set(); nouns = {v.noun or v.base: v.kind for v in w.verbs.values()}; ids = {n: 'a name in the word list' for n in w.names}
+        for i, l in enumerate(log):
+            try: row = json.loads(l) if isinstance(l, str) and l.strip() else dict(l) if l and not isinstance(l, str) else None
+            except (ValueError, TypeError): raise Problem('log line %d is not JSON' % (i + 1)) from None
+            if row is None: continue
+            if not isinstance(row, dict) or not any(k in row for k in ('event', 'thing', 'fact')): raise Problem('log line %d: say "event", "thing" or "fact"' % (i + 1))
+            rows.append((i, row))
+        def wrong(i, why, *x): raise Problem('log line %d: %s' % (i + 1, why % x))
+        def add(i, id):
+            if id in ids: wrong(i, "the id '%s' is taken by %s", id, ids[id])
+            ids[id] = 'log line %d' % (i + 1); return id
+        def number(i, row, k):
+            if isinstance(row.get(k), bool) or not isinstance(row.get(k), (int, float)): wrong(i, '"%s" has to be a number of ms', k)
+            return row.pop(k)
+        def who(i, x, ks):              # the thing meant by x, which has to be one of ks. One that nothing else describes is what its role asks for
+            x = str(x); x = 'the ' + x if x not in ids and 'the ' + x in w.names else x
+            if x not in ids:
+                if len(ks) > 1 or w.is_a(ks[0], 'event'): wrong(i, "nothing in the log has the id '%s'", x)
+                ids[x] = 'log line %d' % (i + 1); things[x] = ks; guessed.add(x)
+            has = w.names.get(x) or things.get(x) or next((e.kind,) for e in events if e.id == x)
+            if not w.fits(has, ks):
+                if x not in guessed or len(ks) > 1: wrong(i, 'the word list wants %s there, and %s is %s', w.kinds_text(ks), x, w.kinds_text(has))
+                things[x] = (*has, *ks)
+            return x
+        for i, row in rows:
+            if 'thing' in row:
+                ks = tuple(k.strip() for k in str(row.get('kind', '')).split(',')); bad = [k for k in ks if k not in w.kinds or w.is_a(k, 'event')]
+                if bad: wrong(i, "'%s' is not a kind of thing in the word list", bad[0])
+                things[add(i, str(row['thing']))] = ks
+            if 'event' in row:
+                n = row.pop('event'); kind = nouns.get(n, n); t = number(i, row, 't')
+                if kind not in w.kinds or not w.is_a(kind, 'event'): wrong(i, "'%s' is not an event in the word list", n)
+                end = number(i, row, 'end') if 'end' in row else t; roles = w.event_roles.get(kind, {}); one = {'by': 'of'} if 'by' not in roles else {}
+                if end < t: wrong(i, 'it ends before it starts')
+                if end != t and not w.is_a(kind, 'lasting event'): wrong(i, "the word list doesn't say that %s lasts, so it has no end", an(n))
+                id = add(i, str(row.pop('id', '%s %d' % (n, i + 1)))); got = {one.get(r, r): x for r, x in row.items()}
+                for r in got:
+                    if r not in roles: wrong(i, "the word list doesn't give '%s' a '%s'", n, r)
+                for r, ks in roles.items():
+                    if got.get(r) is None: wrong(i, "the word list wants '%s' too: %s", r, w.kinds_text(ks))
+                events.append(Event(id, kind, (t, i), (end, i), i, **got))
+        for e in events: e.roles = {r: who(e.line, x, w.event_roles[e.kind][r]) for r, x in e.roles.items()}
+        for i, row in rows:
             if 'fact' in row:
-                p = next((b for b, f in w.shape.items() if f and row['fact'] in (f['s'], b)), row['fact']); a = row['of']; fixed.add((p, a[0], a[1] if len(a) > 1 else None)); continue
-            n = row.pop('event'); kind = nouns.get(n, n)
-            if kind not in w.kinds or not w.is_a(kind, 'event'): raise Problem("log line %d: '%s' is not an event in the word list" % (i + 1, n))
-            t = row.pop('t'); end = row.pop('end', None); id = str(row.pop('id', '%s %d' % (n, i))); roles = w.event_roles.get(kind, {})
-            one = {'by': 'of'} if 'by' not in roles else {}; got = {one.get(r, r): x for r, x in row.items()}
-            for r in got:
-                if r not in roles: raise Problem("log line %d: the word list doesn't give '%s' a '%s'" % (i + 1, n, r))
-            events.append(Event(id, kind, (t, 0), (t if end is None else end, 0), i, **got))
-        ids = {e.id for e in events} | set(things) | set(w.names)
-        for e in events:
-            for r, x in e.roles.items():
-                if x in ids: continue
-                ks = w.event_roles[e.kind][r]
-                if 'the ' + x in w.names: e.roles[r] = 'the ' + x; continue
-                if len(ks) > 1 or w.is_a(ks[0], 'event'): raise Problem("log line %d: nothing in the log has the id '%s'" % (e.line + 1, x))
-                things[x] = ks; ids.add(x)
-        for p, a, b in fixed:           # things that only facts mention
-            for x, i in ((a, 0), (b, 1)):
-                if x and x not in ids and len(w.fixed.get(p, ())) == 1: things[x] = w.fixed[p][0][i]
+                p = next((b for b, f in w.shape.items() if f and row['fact'] in (f['s'], b)), row['fact']); a = row.get('of'); a = a if isinstance(a, list) else [a]
+                if p not in w.fixed: wrong(i, "'%s' is not under FIXED in the word list%s", p, ". What can change is started by an event, or stands under START" if p in w.states else '')
+                sig = [s for s in w.fixed[p] if len(a) == (1 if s[1] is None else 2)]
+                if not sig or None in a: wrong(i, "'%s' is about %d things", p, 1 if w.fixed[p][0][1] is None else 2)
+                a = [who(i, x, tuple(k for s in sig for k in s[j])) for j, x in enumerate(a)]
+                fixed.add((p, a[0], a[1] if len(a) > 1 else None))
         return self.run(events, things, fixed)
 
     # ---- reports

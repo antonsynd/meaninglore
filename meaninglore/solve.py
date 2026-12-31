@@ -4,7 +4,8 @@
   follows   Does one rule already follow from the others?
 A "no" only covers worlds up to the size that was tried. A "yes" comes with an example history, which can be checked without the solver.
 Assumed of every world: a thing in a role exists; what an event is about isn't later than the event; two events that start and end
-the same state don't fall on the same moment; what lasts has some length. Scene numbers and dates aren't supported here."""
+the same state don't fall on the same moment; what lasts has some length. If the document has a START, the states begin as it says,
+and otherwise in whatever way the others choose. Scene numbers and dates aren't supported here."""
 import itertools, z3
 from .words import Problem
 from .model import Event
@@ -60,14 +61,14 @@ class World:
         more = []
         for k, n in self.sizes.items():
             if not w.is_a(k, 'event'): continue
-            by = [o for o in self.things if w.fits(o['kinds'], w.event_roles.get(k, {}).get('by', ()))]; us = [o for o in by if mine(o)]; them = [o for o in by if not mine(o)]
+            does = w.verb_of[k].subject if k in w.verb_of else 'by'; by = [o for o in self.things if w.fits(o['kinds'], w.event_roles.get(k, {}).get(does, ()))]; us = [o for o in by if mine(o)]; them = [o for o in by if not mine(o)]
             for i in range(n):          # 'we' are the ones that have to keep the rules. What both can do gets events of each
-                if us: self.events.append(dict(id='%s %d' % (k, i + 1), kinds=(k,), side='we', by=us))
-                if them or not us: self.events.append(dict(id='%s %d%s' % (k, i + 1, ' (other)' if us else ''), kinds=(k,), side='they', by=them))
-            if us: more += [dict(id='%s %d' % (k, i + 1), kinds=(k,), side='we', by=us) for i in range(n, n + ours)]
+                if us: self.events.append(dict(id='%s %d' % (k, i + 1), kinds=(k,), side='we', does=does, by=us))
+                if them or not us: self.events.append(dict(id='%s %d%s' % (k, i + 1, ' (other)' if us else ''), kinds=(k,), side='they', does=does if by else None, by=them))
+            if us: more += [dict(id='%s %d' % (k, i + 1), kinds=(k,), side='we', does=does, by=us) for i in range(n, n + ours)]
         self.events += more
         for e in self.events:
-            e['cand'] = {r: e['by'] if r == 'by' else [o for o in self.things + self.events if o is not e and w.fits(o['kinds'], ks)] for r, ks in w.event_roles.get(e['kinds'][0], {}).items()}
+            e['cand'] = {r: e['by'] if r == e['does'] else [o for o in self.things + self.events if o is not e and w.fits(o['kinds'], ks)] for r, ks in w.event_roles.get(e['kinds'][0], {}).items()}
         for e in self.events:
             s = e['side']; k = e['kinds'][0]; e['p'] = self.new(s, z3.Bool, e['id']); e['t'] = e['end'] = self.new(s, z3.Int, e['id'] + ' t'); self.wf[s].append(e['t'] >= 0)
             if w.is_a(k, 'lasting event'): e['end'] = self.new(s, z3.Int, e['id'] + ' end'); self.wf[s].append(e['end'] > e['t'])
@@ -94,6 +95,13 @@ class World:
     def bool(self, *key):           # a fact nothing decides: the others choose it
         if key not in self.bools: self.bools[key] = self.new('they', z3.Bool, repr(key))
         return self.bools[key]
+    def in_order(self):             # call it once every formula is built
+        """Events of ours that nothing the others choose can name are interchangeable: only one order of them has to be tried"""
+        said = ' '.join(repr(k) for k in self.bools); named = {o['id'] for e in self.events if e['side'] == 'they' for os in e['cand'].values() for o in os}
+        free = [e for e in self.events if e['side'] == 'we' and e['id'] not in named and repr(e['id']) not in said]; out = []
+        for k in {e['kinds'] for e in free}:
+            es = [e for e in free if e['kinds'] == k]; out += [z3.And(z3.Implies(b['p'], a['p']), a['t'] <= b['t']) for a, b in zip(es, es[1:])]
+        return out
     # ---- facts
     def key(self, x): return x['id'] if isinstance(x, dict) else None if x is None else ('that', x[1], self.key(x[2]), self.key(x[3]), x[4])
     def same(self, x, y): return self.key(x) == self.key(y)
@@ -104,7 +112,10 @@ class World:
         if a[0] == 'that': return [(('that', a[1], x, y, a[-1]), z3.And(gx, gy)) for x, gx in self.choices(a[2], e) for y, gy in self.choices(a[3], e)]
         return [(o, o['p']) for o in self.things if self.w.fits(o['kinds'], (a[1],))]
     def fixed(self, p, x, y):
-        k = (p, self.key(x), self.key(y)); return z3.BoolVal(True) if k in self.doc.fixed else self.bool('fixed', *k)
+        k = (p, self.key(x), self.key(y)); return z3.BoolVal(True) if k in self.doc.fixed or self.given(p, x, y) else self.bool('fixed', *k)
+    def given(self, p, x, y):       # does START say so?
+        def is_(a, x): return x is None if a is None else a[1] == self.key(x) if a[0] == 'name' else isinstance(x, tuple) and x[1] == a[1] and x[4] == a[4] and is_(a[2], x[2]) and is_(a[3], x[3]) if a[0] == 'that' else isinstance(x, dict) and self.w.fits(x['kinds'], (a[1],))
+        return any(f[1] == p and is_(f[2], x) and is_(f[3], y) for f in self.doc.start or ())
     def hits(self, what, p, x, y):  # events that start or end this very fact
         for e, f in self.src.get((what, p), ()):
             g = [z3.And(gx, gy) for a, gx in self.choices(f[2], e) if self.same(a, x) for b, gy in self.choices(f[3], e) if self.same(b, y)]
@@ -112,7 +123,8 @@ class World:
     def holds(self, p, x, y, m):
         ends = list(self.hits('ends', p, x, y))
         def lasts(t, e0): return z3.And([z3.Not(z3.And(g, self.past(e['end'], m), e['end'] > t)) for e, g in ends if e is not e0])
-        return z3.Or(z3.And(self.bool('first', p, self.key(x), self.key(y)), lasts(z3.IntVal(-1), None)), *[z3.And(g, self.past(e['end'], m), lasts(e['end'], e)) for e, g in self.hits('starts', p, x, y)])
+        first = self.bool('first', p, self.key(x), self.key(y)) if self.doc.start is None else z3.BoolVal(self.given(p, x, y))
+        return z3.Or(z3.And(first, lasts(z3.IntVal(-1), None)), *[z3.And(g, self.past(e['end'], m), lasts(e['end'], e)) for e, g in self.hits('starts', p, x, y)])
     # ---- moments: (point, 0 just before or 1 just after), or 'now'
     def past(self, t, m): return z3.BoolVal(True) if m == 'now' else t < m[0] if m[1] == 0 else t <= m[0]
     def moment(self, t, g):
@@ -184,9 +196,9 @@ class World:
 def tell(doc, h):
     """A history in a few lines"""
     say = Say(doc.words); out = []
-    for f in sorted(h.fixed - doc.fixed, key=repr): out.append(say.fact(f[0], doc.words_of(f[1]), doc.words_of(f[2])))
+    for f in sorted(h.fixed - doc.fixed - h.given, key=repr): out.append(say.fact(f[0], doc.words_of(f[1]), doc.words_of(f[2])))
     for f, spans in h.spans.items():
-        if spans and spans[0][0][0] < 0: out.append('at the start, ' + say.fact(f[0], doc.words_of(f[1]), doc.words_of(f[2])))
+        if spans and spans[0][0][0] < 0 and f not in h.given: out.append('at the start, ' + say.fact(f[0], doc.words_of(f[1]), doc.words_of(f[2])))
     for e in h.events: out.append('%d ms%s  %s%s' % (e.start[0], ' to %d ms' % e.end[0] if e.end != e.start else '', e.id, ''.join(' %s %s' % (r, x) for r, x in e.roles.items())))
     return out
 def solver(limit): s = z3.Solver(); s.set('timeout', int(limit * 1000)); return s
@@ -206,17 +218,18 @@ def trap(doc, rules, controls, size=1, limit=60):
         while True:
             r, h, theirs = attempt(fs, room)
             if r != 'clash': return r, None
-            if not way_out(fs, 2 * room + 4, theirs): return r, h
+            out = way_out(fs, 2 * room + 4, theirs)
+            if out != z3.sat: return ('clash', h) if out == z3.unsat else ('unknown', None)
             room = 2 * room + 2
             if room > 8: return 'unknown', None
     def split(w, fs):
         mine = [f for f in fs if ours(w, f)]; return mine, [f for f in fs if f not in mine]
     def way_out(fs, room, theirs):      # can we keep all rules after all, against this very history?
         w = World(doc, fs, size, controls, ours=room); s = solver(limit); values = dict(theirs); s.add(w.wf['they'] + w.wf['we'] + [w.true(f) for f in fs])
-        s.add([v == values[str(v)] for v in w.vars['they'] if str(v) in values]); return s.check() == z3.sat
+        s.add(w.in_order() + [v == values[str(v)] for v in w.vars['they'] if str(v) in values]); return s.check()
     def attempt(fs, room):
         w = World(doc, fs, size, controls, ours=room); s = solver(limit); mine, theirs = split(w, fs)
-        a = [w.true(f) for f in theirs]; good = z3.And(w.wf['we'] + [w.true(f) for f in mine]); s.add(w.wf['they'] + a)
+        a = [w.true(f) for f in theirs]; good = [w.true(f) for f in mine]; good = z3.And(w.wf['we'] + good + w.in_order()); s.add(w.wf['they'] + a)
         s.add(z3.ForAll(w.vars['we'], z3.Not(good)) if w.vars['we'] else z3.Not(good)); r = s.check()
         if r != z3.sat: return 'none' if r == z3.unsat else 'unknown', None, None
         m = s.model(); h = w.history(m); h.events = [e for e in h.events if next(x for x in w.events if x['id'] == e.id)['side'] == 'they']; return 'clash', h, [(str(v), m.eval(v, model_completion=True)) for v in w.vars['they']]

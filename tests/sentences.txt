@@ -73,23 +73,23 @@ No answer by the server may happen during any maintenance.
 For every maintenance X, during X, the server must not answer any request.
     = for every maintenance: there is no request where there is an answer where the answer is by the server, and the answer is of the request, and the answer is during the maintenance
 The server must not answer any request that arrives during any maintenance.
-    = there is no request where there is a maintenance where the request is during the maintenance, and there is an answer where the answer is by the server, and the answer is of the request
+    = there is no request where (there is a maintenance where the request is during the maintenance), and there is an answer where the answer is by the server, and the answer is of the request
 The server must not answer any [request during any maintenance].
-    = there is no request where there is a maintenance where the request is during the maintenance, and there is an answer where the answer is by the server, and the answer is of the request
+    = there is no request where (there is a maintenance where the request is during the maintenance), and there is an answer where the answer is by the server, and the answer is of the request
 No request during any maintenance may be answered by the server.
-    = there is no request where there is a maintenance where the request is during the maintenance, and there is an answer where the answer is of the request, and the answer is by the server
+    = there is no request where (there is a maintenance where the request is during the maintenance), and there is an answer where the answer is of the request, and the answer is by the server
 The server must log every request exactly 1 time in total, within 200 ms after the request.
-    = for every request: there is exactly 1 log where the log is by the server, and the log is of the request, and there is no log 2 where the log 2 is by the server, and the log 2 is of the request, and the log 2 is not at most 200 ms after the request
+    = for every request: (there is exactly 1 log where the log is by the server, and the log is of the request), and there is no log 2 where the log 2 is by the server, and the log 2 is of the request, and the log 2 is not at most 200 ms after the request
 The server must [log every request exactly once] within 200 ms after the request.
-    = for every request: there is exactly 1 log where the log is by the server, and the log is of the request, and there is no log 2 where the log 2 is by the server, and the log 2 is of the request, and the log 2 is not at most 200 ms after the request
+    = for every request: (there is exactly 1 log where the log is by the server, and the log is of the request), and there is no log 2 where the log 2 is by the server, and the log 2 is of the request, and the log 2 is not at most 200 ms after the request
 The server must log every request exactly 2 times in total, each log during a maintenance.
-    = for every request: there are exactly 2 logs where the log is by the server, and the log is of the request, and there is no log 2 where the log 2 is by the server, and the log 2 is of the request, and there is no maintenance where the log 2 is during the maintenance
+    = for every request: (there are exactly 2 logs where the log is by the server, and the log is of the request), and there is no log 2 where the log 2 is by the server, and the log 2 is of the request, and there is no maintenance where the log 2 is during the maintenance
 There is a maintenance during which the server must answer at least 2 requests.
     = there is a maintenance where there are at least 2 requests where there is an answer where the answer is by the server, and the answer is of the request, and the answer is during the maintenance
 There is a maintenance X such that the server must answer at least 2 requests that arrive during X.
     = there is a maintenance where there are at least 2 requests where the request is during the maintenance, and there is an answer where the answer is by the server, and the answer is of the request
 The server must answer at least 2 requests that arrive during any maintenance.
-    = there are at least 2 requests where there is a maintenance where the request is during the maintenance, and there is an answer where the answer is by the server, and the answer is of the request
+    = there are at least 2 requests where (there is a maintenance where the request is during the maintenance), and there is an answer where the answer is by the server, and the answer is of the request
 The server must [answer every request] outside every maintenance.
     = for every request: there is an answer where the answer is by the server, and the answer is of the request, and there is no maintenance where the answer is during the maintenance
 When a request fails, within 10 s after the failure, the server must log it.
@@ -97,7 +97,7 @@ When a request fails, within 10 s after the failure, the server must log it.
 The server must log [every request that has a token] during a maintenance.
     = for every request where there is a token where the request has the token: there is a log where the log is by the server, and the log is of the request, and there is a maintenance where the log is during the maintenance
 No request that arrives within 10 s after a failure may be logged by the server.
-    = there is no request where there is a failure where the request is at most 10 s after the failure, and there is a log where the log is of the request, and the log is by the server
+    = there is no request where (there is a failure where the request is at most 10 s after the failure), and there is a log where the log is of the request, and the log is by the server
 Every log must come after an answer of the same request.
     = for every log: there is an answer where the answer is of the request of the log, and the log is after the answer
 Every log must come after an answer by the same server.
@@ -113,15 +113,15 @@ When a request fails, the server must log [every request that arrives during a m
 Only the server may answer a request.
     = there is no request where there is an answer where the answer is not by the server, and the answer is of the request
 Every request that fails must be [answered or logged] within 10 s after it.
-    = for every request where there is a failure where the failure is the request's: either there is an answer where the answer is of the request, and the answer is at most 10 s after the request, or there is a log where the log is of the request, and the log is at most 10 s after the request
+    = for every request where there is a failure where the failure is the request's: either (there is an answer where the answer is of the request, and the answer is at most 10 s after the request), or there is a log where the log is of the request, and the log is at most 10 s after the request
 The server must answer or log every request within 200 ms after the request.
-    = for every request: either there is an answer where the answer is by the server, and the answer is of the request, and the answer is at most 200 ms after the request, or there is a log where the log is by the server, and the log is of the request, and the log is at most 200 ms after the request
+    = for every request: either (there is an answer where the answer is by the server, and the answer is of the request, and the answer is at most 200 ms after the request), or there is a log where the log is by the server, and the log is of the request, and the log is at most 200 ms after the request
 If a request has no token, the server must not log it.
     = for every request: either there is a token where the request has the token, or there is no log where the log is by the server, and the log is of the request
 The server must not log any request without a token.
-    = there is no request where there is no token where the request has the token, and there is a log where the log is by the server, and the log is of the request
+    = there is no request where (there is no token where the request has the token), and there is a log where the log is by the server, and the log is of the request
 When a request fails, the server must log it within 10 s after the failure, and its sender must retry it within 12 s after the failure.
-    = for every request: for every failure where the failure is the request's: there is a log where the log is by the server, and the log is of the request, and the log is at most 10 s after the failure, and there is a retry where the retry is by the sender of the request, and the retry is of the request, and the retry is at most 12 s after the failure
+    = for every request: for every failure where the failure is the request's: (there is a log where the log is by the server, and the log is of the request, and the log is at most 10 s after the failure), and there is a retry where the retry is by the sender of the request, and the retry is of the request, and the retry is at most 12 s after the failure
 The server must not log any request more than once.
     = there is no request where there is more than 1 log where the log is by the server, and the log is of the request
 Every retry must come after its request.
@@ -179,7 +179,7 @@ While the thief is in the vault, Ana must be awake.
 While the thief is in the vault, Ana must not enter the kitchen.
     = there is no entry where the entry is by Ana, and the entry is of the kitchen, and the thief is in the vault just before the entry
 Only a guard may open a door.
-    = there is no door where there is an opening where there is no guard where the opening is by the guard, and the opening is of the door
+    = there is no door where there is an opening where (there is no guard where the opening is by the guard), and the opening is of the door
 Only Ana or the baker may enter the vault.
     = there is no entry where it is not so that (either the entry is by Ana, or the entry is by the baker), and the entry is of the vault
 No character may enter the vault during any story night.
@@ -217,7 +217,7 @@ The baker and the thief must open 2 doors.
 The baker and the thief must open at least 2 doors.
     REFUSED it isn't clear whether the two count together or each. Say 'must each ...', or 'There must be ... that ...'
 The baker and the thief must each open at least 2 doors.
-    = there are at least 2 doors where there is an opening where the opening is by the baker, and the opening is of the door, and there are at least 2 doors 2 where there is another opening (opening 2) where the opening 2 is by the thief, and the opening 2 is of the door 2
+    = (there are at least 2 doors where there is an opening where the opening is by the baker, and the opening is of the door), and there are at least 2 doors 2 where there is another opening (opening 2) where the opening 2 is by the thief, and the opening 2 is of the door 2
 Every guard must open or lock every door during a story night.
     REFUSED it isn't clear whether both happen in the same one. Say 'There is a ... during which ...'
 Every key must fit exactly 1 door.
@@ -361,7 +361,7 @@ Everyone must have a key.
 Everyone that has a key must open a door.
     = for every person where there is a key where the person has the key: there is a door where there is an opening where the opening is by the person, and the opening is of the door
 Only someone that has a key may open a door.
-    = there is no door where there is an opening where there is no person where there is a key where the person has the key, and the opening is by the person, and the opening is of the door
+    = there is no door where there is an opening where (there is no person where (there is a key where the person has the key), and the opening is by the person), and the opening is of the door
 Ana must not tell the letter to anyone.
     = there is no person where there is a telling where the telling is by Ana, and the telling is of the letter, and the telling is to the person
 Someone must open every door.
@@ -393,7 +393,7 @@ Ana must not see any animal that poops during any story night.
         Ana must not see any animal that [poops during any story night].
         Ana must not see any animal [that poops] during any story night.
 Ana must not see any [animal that poops during a story night].
-    = there is no animal where there is a poop where the poop is the animal's, and there is a story night where the poop is during the story night, and there is a sighting where the sighting is by Ana, and the sighting is of the animal
+    = there is no animal where (there is a poop where the poop is the animal's, and there is a story night where the poop is during the story night), and there is a sighting where the sighting is by Ana, and the sighting is of the animal
 Ana must open every door that the thief locks during any story night.
     REFUSED it has 2 readings:
         Ana must open every door that the thief [locks during any story night].

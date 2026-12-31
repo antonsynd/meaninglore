@@ -1,4 +1,5 @@
 """Say a formula back in plain words, with the scope and the time spelled out, so an author can check what a sentence means."""
+import datetime
 from .words import an, plural
 
 class Say:
@@ -13,7 +14,7 @@ class Say:
         if k == 'role': return 'the %s of %s' % (self.role(t), self.t(t[2]))
         if k == 'edge': return 'the %s of %s' % (t[1], self.t(t[2]))
         if k == 'unit': return '%s %d' % (self.w.unit or 'scene', t[1])
-        if k == 'date': import datetime; return datetime.datetime.fromtimestamp(t[1] / 1000, datetime.timezone.utc).isoformat()[:19]
+        if k == 'date': return datetime.datetime.fromtimestamp(t[1] / 1000, datetime.timezone.utc).isoformat()[:19 if t[1] == t[2] else 10]
         if k == 'that': return 'that ' + self.fact(t[1], self.t(t[2]), t[3] and self.t(t[3]), t[4])
         return str(t)
     def role(self, t):
@@ -22,9 +23,10 @@ class Say:
             if kind and m.get(kind) == t[1]: return n
         return ' or '.join(self.w.event_roles.get(kind, {}).get(t[1], (t[1],)))
     def d(self, ms):
+        if self.w.unit: return '%d %s%s' % (ms, self.w.unit, '' if ms == 1 else 's')
         for u, n in (('day', 86400000), ('h', 3600000), ('min', 60000), ('s', 1000)):
             if ms and ms % n == 0: return '%d %s%s' % (ms // n, u, 's' if u == 'day' and ms != n else '')
-        return '%d ms' % ms if not self.w.unit else '%d %s%s' % (ms, self.w.unit, '' if ms == 1 else 's')
+        return '%d ms' % ms
     def fact(self, p, x, y, yes=True):
         s = self.w.shape.get(p)
         if s is None: return '%s %s %s%s' % (x, 'is' if yes else 'is not', p, ' ' + y if y else '')
@@ -35,11 +37,15 @@ class Say:
     def per(self, p):
         return self.t(p[1]) if p[0] == 'period' else 'the %s after %s' % (self.d(p[1]), self.t(p[2])) if p[0] == 'next' else 'the time from %s until %s' % (self.t(p[1]), self.t(p[2]))
     def event(self, kind): return kind[:-6] + ' action' if kind.endswith('-event') else kind
+    def join(self, word, fs):       # whatever could run on into the next part goes in parentheses
+        fs = [g for f in fs for g in (f[1:] if f[0] == 'and' and word == ', and ' else (f,))]; out = [self.f(f) for f in fs]
+        return word.join(['(%s)' % x if self.runs_on(f) else x for f, x in zip(fs[:-1], out)] + out[-1:])
+    def runs_on(self, f): return f[0] in ('q', 'and', 'or') or f[0] == 'not' and f[1][0] == 'q'
     def f(self, f, yes=True):
         k = f[0]; no = '' if yes else 'not '
         if k == 'true': return 'nothing more' if yes else 'never'
-        if k == 'and' and yes: return ', and '.join(self.f(c) for c in f[1:])
-        if k == 'or' and yes: return 'either ' + ', or '.join(self.f(c) for c in f[1:])
+        if k == 'and' and yes: return self.join(', and ', f[1:])
+        if k == 'or' and yes: return 'either ' + self.join(', or ', f[1:])
         if k == 'not': return self.f(f[1], not yes)
         if k in ('and', 'or'): return 'it is not so that (%s)' % self.f(f)
         if k == 'q':
@@ -48,9 +54,8 @@ class Say:
                 self.names[v] = 'moment'; w = '' if r == ('true',) else ' when ' + self.f(r)
                 return {'all': 'at every moment%s: ', 'ex': 'at some moment%s: '}[q] % w + self.f(b) if yes else {'all': 'not at every moment%s: ', 'ex': 'at no moment%s: '}[q] % w + self.f(b)
             n = self.new(v, kind); two = n.split(' ')[-1].isdigit() and n != kind; one = 'another ' + kind + ' (%s)' % n if two else an(kind)
-            r1 = [] if r == ('true',) else [self.f(r)]
-            if q == 'all': return ('for every %s%s: ' if yes else 'not for every %s%s: ') % (n, ' where ' + r1[0] if r1 else '') + self.f(b)
-            parts = r1 + ([] if b == ('true',) else [self.f(b)]); w = ' where ' + ', and '.join(parts) if parts else ''
+            if q == 'all': return ('for every %s%s: ' if yes else 'not for every %s%s: ') % (n, '' if r == ('true',) else ' where ' + self.f(r)) + self.f(b)
+            both = [x for x in (r, b) if x != ('true',)]; w = ' where ' + self.join(', and ', both) if both else ''
             if q == 'ex': return ('there is ' + one if yes else 'there is no ' + n) + w
             op, m = q; return ('there %s %s %d %s%s' if yes else 'it is not so that there %s %s %d %s%s') % ('is' if m == 1 else 'are', {'=': 'exactly', '<=': 'at most', '>=': 'at least', '>': 'more than', '<': 'fewer than'}[op], m, n if m == 1 else plural(kind) + n[len(kind):], w)
         a = lambda i: self.t(f[i]); be = 'is ' if yes else 'is not '

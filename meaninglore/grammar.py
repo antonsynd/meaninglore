@@ -71,10 +71,10 @@ rule('PLACE', 'the start of', lambda: 'start'); rule('PLACE', 'the end of', lamb
 for t in TENSE:
     for p in POL:
         P = '%s.%s' % (p, t); NP = 'NP.sg.' + P; TP = 'TP.' + P
-        rule('POINT.' + P, NP, lambda n: ('pt', n)); rule('POINT.' + P, 'PLACE ' + NP, lambda e, n: ('edge', e, n)); rule('POINT.' + P, 'Date', lambda d: ('date', d))
+        rule('POINT.' + P, NP, lambda n: ('pt', n)); rule('POINT.' + P, 'PLACE ' + NP, lambda e, n: ('edge', e, n)); rule('POINT.' + P, 'Date', lambda d: ('date', *d))
         rule('POINT.' + P, 'the Noun.sg ' + TP, lambda n, x: ('pt', ('described', n, x)))
         rule('PERIOD.' + P, NP, lambda n: ('period', n)); rule('PERIOD.' + P, 'the DUR after POINT.' + P, lambda d, x: ('next', d, x))
-        rule('PERIOD.' + P, 'Date', lambda d: ('period', ('date', d)))
+        rule('PERIOD.' + P, 'Date', lambda d: ('period', ('date', *d)))
         for w in ('during', 'in', 'on'): rule(TP, w + ' PERIOD.' + P, lambda x, w=w: ('during', x, w))
         rule(TP, 'outside ' + NP, lambda n: ('outside', n))
         for way in ('after', 'before'):

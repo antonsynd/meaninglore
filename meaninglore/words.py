@@ -98,6 +98,9 @@ class Words:
         for p in ps:
             if p not in self.kinds: raise Problem("'%s' has to be listed before '%s'" % (p, noun))
         self.kinds[noun] = ps; self.add_noun(noun, many)
+        for p in ps:                # its parents' roles are its own too
+            for r, ks in self.event_roles.get(p, {}).items():
+                if self.event_roles.setdefault(noun, {}).setdefault(r, ks) != ks: raise Problem("'%s' gets two different roles '%s' from its parents" % (noun, r))
         if self.is_a(noun, 'event') and self.is_a(noun, 'thing'): raise Problem("'%s' can't be both an event and a thing" % noun)
         for r in roles:
             m = re.fullmatch(r'([\w ]+?) \(([\w ]+)\)', r)
@@ -139,7 +142,8 @@ class Words:
     def take_arg(self, ws):
         """kinds at the front of ws, maybe with a role name -> (role name or None, kinds, rest)"""
         m = re.match(r'([\w ]+?) \(([\w ]+)\)(?: |$)(.*)', ' '.join(ws))
-        if m and not any(w in PREPOSITIONS for w in m[1].split()): return m[1], self.kind_list(m[2]), m[3].split()
+        plain = m and next((n for n in range(len(m[1].split()) - 1, 0, -1) if ' '.join(ws[:n]).lower() in self.kinds), 0)       # "character opens target (door)": the role name belongs to the door
+        if m and not any(w in PREPOSITIONS for w in m[1].split()) and not (plain and any(w.endswith('s') for w in m[1].split()[plain:])): return m[1], self.kind_list(m[2]), m[3].split()
         for n in range(len(ws), 0, -1):
             t = ' '.join(ws[:n]).lower()
             if all(p.strip() in self.kinds for p in t.split(' or ')): return None, self.kind_list(t), ws[n:]
@@ -162,7 +166,9 @@ class Words:
         if obj: roles['of'] = obj; names['of'] = oname
         while ws:
             if ws[0] not in PREPOSITIONS: raise Problem("expected a preposition at '%s'" % ' '.join(ws))
-            p = ws[0]; n, ks, ws = self.take_arg(ws[1:]); roles[p] = ks; names[p] = n; self.form('Prep', p, p)
+            p = ws[0]; n, ks, ws = self.take_arg(ws[1:])
+            if p in roles: raise Problem("'%s' is there twice: give each part its own preposition" % p)
+            roles[p] = ks; names[p] = n; self.form('Prep', p, p)
         noun = o.get('noun'); kind, many = self.with_plural(noun) if noun else (b + '-event', None)
         if kind in self.kinds: raise Problem("'%s' is already a kind" % kind)
         self.kinds[kind] = ('lasting event' if o.get('lasting') else 'event',)

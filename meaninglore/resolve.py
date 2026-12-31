@@ -61,6 +61,7 @@ class Resolver:
         if k == 'that': return ('claim',)
         return ()
     def instant(self, t):       # something to measure from
+        if t[0] == 'date' and t[1] != t[2]: raise Unclear('a date is a whole day. Give the time too: 2026-01-31T14:00')
         if t[0] in ('date', 'unit') or t[0] == 'edge' and t[2][0] == 'unit': return
         ks = self.kind(t[2] if t[0] == 'edge' else t); an = self.w.kinds_text(ks)
         if not self.w.fits(ks, ('event',)): raise Drop('%s has no time' % an, vague=True)
@@ -84,7 +85,7 @@ class Resolver:
             if f[1][0] == 'edge': self.instant(f[1])
             elif not w.fits(self.kind(f[1]), ('event',)): raise Drop('%s has no time' % w.kinds_text(self.kind(f[1])), vague=True)
             if f[1] == f[2]: raise Drop("a time can't be measured from itself")
-            if k in ('window', 'after', 'before'): self.instant(f[2])
+            if k == 'window' or k in ('after', 'before') and f[2][0] != 'date': self.instant(f[2])
         if k in ('during', 'overlap') and f[2][0] != 'date' or k == 'inside' and f[2][0] == 'period' and f[2][1][0] != 'date':
             y = f[2] if k != 'inside' else f[2][1]
             if not w.fits(self.kind(y), ('lasting event',)): raise Drop("nothing can happen during %s: it has no start and end" % w.kinds_text(self.kind(y)))

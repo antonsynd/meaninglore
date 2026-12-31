@@ -25,7 +25,7 @@ line 26 is refused: The server must log every request that has a token during a 
 log line 3
   broken: rule 4 is broken for r2: The server must log [every request that has a token during a maintenance].
 log line 5
-  broken: rule 2 is broken for maintenance 3, r2, answer 4: During every maintenance, the server must not answer any request.
+  broken: rule 2 is broken for maintenance 4, r2, answer 5: During every maintenance, the server must not answer any request.
 log line 7
   broken: rule 1 is broken for r3: The server must answer every request within 200 ms after the request.
 Which requests were not answered? none
@@ -85,7 +85,7 @@ When a request fails, its sender must retry the request at least once within 10 
   = for every request: for every failure where the failure is the request's: there is at least 1 retry where the retry is by the sender of the request, and the retry is of the request, and the retry is at most 10 s after the failure
   another reading was ruled out: the word list doesn't say that a failure has one sender
 The server must log [every request that has a token during a maintenance].
-  = for every request where there is a token where the request has the token, and there is a maintenance where the request is during the maintenance: there is a log where the log is by the server, and the log is of the request
+  = for every request where (there is a token where the request has the token), and there is a maintenance where the request is during the maintenance: there is a log where the log is by the server, and the log is of the request
   another reading was ruled out: the word list says 'have' never changes, so it takes no time
 Which requests were not answered?
   = list them: there is a request where there is no answer where the answer is of the request
