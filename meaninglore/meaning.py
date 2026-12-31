@@ -393,16 +393,20 @@ class Meaning:
         if not any(b not in (None, 'claim') and self.w.fits((verb.kind,), b) for _, b in self.w.states[p]): raise Drop("the word list doesn't say who can %s what happened. Add a line such as 'character %s %s' under STATES" % (p, self.w.shape[p]['s'], verb.noun or 'event'), True)
         def did(who, k): e = self.var(verb.kind, hidden=True); return self.q('ex', e, TRUE, AND(who(lambda y: self.vp(v, y, Ctx(event=('v', e), so=True))), k(('v', e))))
         over = lambda e: ('over', e, m); knows = lambda e: AND(over(e), ('holds', p, x, e, m))         # an effect can say that someone knows every opening, and nobody knows one that is still to come
-        if holding(n, 'either'): return ('open', "what someone knows is one thing that happened, without 'or': it could be knowing which of them, or only that it was one of them")
-        if any(q == 'nth' for q, _ in about): return ('open', "'the first ...' and 'the last ...' can't be part of what someone knows. Say which one by name, or leave it out")
-        if n[0] == 'knownthat':
-            if any(q not in ('a', 'any') for q, _ in about): return ('open', "what someone knows takes 'a ...' or a name. Write one sentence for each thing")
-            return self.thing(n[1], lambda y: did(lambda k: k(y), knows), Ctx(so=True))
-        if any(not k for _, k in about): return ('open', "'%s who ...' is about one thing that happened. Write one sentence for each" % p)
-        if about: return ('open', "'%s who ... %s' can be about one %s or about each. Give a name, or say 'For every %s X, ...'" % (p, an(about[0][1]), about[0][1], about[0][1]))
-        if n[2] == 'neg': raise Unclear("'not %s who ...' can mean none of them, or not all of them. Say '... %s that anyone ...' for none" % (p, p))
+        does = verb.roles[verb.subject][0]; noun = verb.noun or ''; q, k = about[0] if about else (None, None); k = does if k == 'person' else k; why = None
+        if n[-1] == 'neg': raise Unclear("'not %s who ...' can mean none of them, or not all of them. For none of them, say 'For every %s X, ... never %s that X ...'%s" % (p, does, p, " or '... never %s any %s ...'" % (p, noun) if noun else ''))
+        if holding(n, 'either'): why = "what someone knows is one thing that happened, without 'or': it could be knowing which of them, or only that it was one of them"
+        elif any(q == 'nth' for q, _ in about): why = "'the first ...' and 'the last ...' can't be part of what someone knows. Say which one by name, or leave it out"
+        elif n[0] == 'knownthat' and any(q not in ('a', 'any') for q, _ in about): why = "what someone knows takes names, without 'every' or a number. Write one sentence for each"
+        elif any(not k for _, k in about): why = "'%s who ...' is about one thing that happened. Write one sentence for each" % p
+        elif about and n[0] == 'knownwho': why = "'%s who ... %s' can be about one %s or about each. Give a name, or say 'For every %s X, ...'" % (p, an(k), k, k)
+        elif about:         # knowing that someone opened it needn't be knowing who, and the word list only has knowing the opening, with who and what
+            say = ["'... %s %s ...'" % (p, 'any ' + noun if q == 'any' else an(noun))] * bool(noun) + ["'For every %s X, ...'" % k if q == 'any' else 'give a name']
+            why = "'%s that ... %s ...' can mean knowing which %s, or only that there was one. Say %s" % (p, 'any ' + k if q == 'any' else an(k), k, ' or '.join(say))
+        elif cores[0][0] == 'passive' and cores[0][2] is None: why = "that can mean knowing who did it, or only that it happened. Say 'by ...' with a name%s" % (", or '... %s %s ...', with 'any' after 'not' or 'never'" % (p, an(noun)) if noun else '')
         one, each = self.var('person', hidden=True), self.var('person', hidden=True)
-        return AND(self.q('ex', one, TRUE, did(lambda k: k(('v', one)), over)), self.q('all', each, did(lambda k: k(('v', each)), over), did(lambda k: k(('v', each)), knows)))
+        f = self.thing(n[1], lambda y: did(lambda k: k(y), knows), Ctx(so=True)) if n[0] == 'knownthat' else AND(self.q('ex', one, TRUE, did(lambda k: k(('v', one)), over)), self.q('all', each, did(lambda k: k(('v', each)), over), did(lambda k: k(('v', each)), knows)))
+        return AND(f, ('open', why)) if why else f
     def while_(self, cl, p):        # "every door must be locked before the thief enters"
         raise Unclear("that can mean all the time, or only at that moment. Say 'When ..., ... must %s ...'" % ('already' if 'before' in p else 'then'))
     # ================= time
@@ -703,13 +707,13 @@ def scope_problem(s):
         does = lambda p: p[1][1] if len(s) > 3 and in_time(s[3]) else p[1]        # a time at the end can belong to one or both, which brackets show
         return next(filter(None, (scope_problem(('must', s[1], does(p), False) if p[0] == 'must' else ('mustnot', one, does(p), *p[2:])) for p in s[2])), None)
     if s[0] == 'agg': return pooled(s[3]) or scope_problem(('np', 'every', s[3]))
-    if s[0] == 'np' and s[1] == 'no' and holding(s[2], 'knownwho'): return "'no ... that knows who ...' can mean that nobody knows any of them, or that nobody knows them all. Say '... that knows that anyone ...' for none of them"
+    if s[0] == 'np' and s[1] == 'no' and holding(s[2], 'knownwho'): return "'no ... that knows who ...' can mean that nobody knows any of them, or that nobody knows them all. For none of them, name what happened: '... that knows any opening of the door'"
     if s[0] == 'np' and s[1][0] == 'share' and (r := pooled(s[2])): return r
     qs = None; sq = []
     if s[0] in ('must', 'did', 'mustnot', 'didnot', 'relobj', 'when', 'if', 'while', 'ask', 'cond', 'asklong'):
         subj, v = s[1], s[2]; each = s[0] in ('must', 'did') and s[3]
         sq = in_thing(subj); qs = sq + quantifiers(v)
-        if any(q == 'no' for q, _ in sq) and holding(v, 'knownwho'): return "'nobody knows who ...' can mean that nobody knows any of them, or that nobody knows them all. Say 'There must be no ... that ... knows that anyone ...' for none of them"
+        if any(q == 'no' for q, _ in sq) and holding(v, 'knownwho'): return "'nobody knows who ...' can mean that nobody knows any of them, or that nobody knows them all. For none of them, name what happened: '... knows any opening of the door'"
         if s[0] == 'must' and sq and sq[0][0] == 'a': return "'%s must' can mean every one, or some one. Say 'every ...', or 'There must be ... that ...'" % an(sq[0][1])
         if s[0] in ('mustnot', 'didnot') and sq and sq[0][0] in ('every', 'count', 'a', 'no'): return "'%s ... not' can mean none, or not all. Say 'No ... may ...', or name one thing" % sq[0][0]
         if (s[0] == 'mustnot' or sq and sq[0][0] == 'no') and any(q == 'every' for q, _ in qs[len(sq):]): return "'not ... always' and 'not ... throughout' can mean never, or not all the time. Say 'at any moment during ...' or 'must never'"

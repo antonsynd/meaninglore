@@ -208,7 +208,9 @@ In a condition, "a request" means every one, and so does "any request".
 | For every door, the baker must never know that the thief opened the door. | The baker knows of no opening of it by the thief |
 | Ana must know the first opening at the end of every story night. | Ana knows that one opening |
 
-"Must never know who ..." is refused: it can mean knowing none of them, or not all. For none, say "must never know that anyone opened the door". What someone knows is one thing that happened, without "not", "or", "every" or "twice". Nobody knows it unless an event makes it so, not even the one who did it. An earlier opening by the same person counts too. For the one that has just happened, say "must then know the opening". "Remember" and "recall" work in the same way as "know". What is so can only be believed: "believes that the door is locked".
+"Must never know who ..." is refused: it can mean knowing none of them, or not all. For none, say "For every door, for every character X, Ana must never know that X opened the door", or "must never know any opening of the door".
+
+"... knows that someone opened the door" and "... knows that the door was opened" are refused too: that can be without knowing who. So is "knows that Ana opened a door", without knowing which. What someone knows is one thing that happened, with names, and without "not", "or", "every" or "twice". Nobody knows it unless an event makes it so, not even the one who did it. An earlier opening by the same person counts too. For the one that has just happened, say "must then know the opening". "Remember" and "recall" work in the same way as "know". What is so can only be believed: "believes that the door is locked".
 
 ## Who and how many
 
@@ -317,6 +319,7 @@ Each comes with a suggestion.
 - Who did something first of all, and an order for things that don't happen, such as "the first door".
 - "How long" about several things at once.
 - Beliefs with "no", "not every" or a number, and knowing what is so or what someone else knows.
+- Knowing that something happened without knowing who did it.
 - Scenes of which exactly one is played, and "why".
 - Very long sentences: a rule or a question has at most 400 words. A list in a scene or under START can have any length.
 - Scene numbers and dates in `clash`.

@@ -246,7 +246,7 @@ def label(words, rs, toks, spans):
 def read(words, text, notes=None, start=None):
     """The one reading of a sentence, or Refused with the reason"""
     rs, dropped = readings(words, text, start)
-    if len(rs) > 1: raise Many(rs)
+    if len(rs) > 1 and not (all(r.opens for r in rs) and len({r.opens[0] for r in rs}) == 1): raise Many(rs)      # brackets don't help when all of them have the same thing wrong
     if rs[0].opens: raise Refused(rs[0].opens[0])
     if notes is not None: notes += dropped
     return rs[0]

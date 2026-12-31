@@ -142,7 +142,7 @@ class Typed:
         if x < .7: return s + ' ' + self.vp(k, 'past', False, d)
         return s + ' must ' + self.vp(k, 'base', False, d)
     def knows(self):                # what someone knows of what happened, with a door to talk about
-        who = self.pick('Ana', 'the thief', 'every guard', 'at least 2 characters', 'a guard'); by = self.pick('who', 'who', 'that Ana', 'that the baker', 'that a guard', 'that anyone', 'that Ana or the thief'); no = self.chance(.3) and by != 'who' and 'Ana or' not in by
+        who = self.pick('Ana', 'the thief', 'every guard', 'at least 2 characters', 'a guard'); by = self.pick('who', 'who', 'that Ana', 'that the baker', 'that the thief', 'that a guard', 'that Ana or the thief'); no = self.chance(.3) and by != 'who' and 'Ana or' not in by
         what = ' %sknow %s opened the door%s'; tail = self.pick('', '', '', ' after ' + self.pick('the first gift', 'the last departure') if by == 'who' else '')
         return self.pick('When a character %s a door, ' % self.pick('opens', 'locks', 'unlocks') + (who + ' must' + ' not' * no if who != 'a guard' else 'there must be a guard that') + what.replace('know', 'know' if who != 'a guard' else 'knows') % (self.pick('already ', 'then '), by, tail),
             'for every door, ' + (who if who != 'a guard' else 'Ana') + (' must never' if no else ' must always') + what % ('', by, tail),
