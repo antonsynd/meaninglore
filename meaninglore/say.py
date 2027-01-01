@@ -112,7 +112,7 @@ class Say:
         if k == 'apart': return '%s and %s are %sat least %s apart' % (a(1), a(2), no, self.d(f[3]))
         if k == 'cmp':
             op = OPS[f[1]]; when = self.both(f[2], f[3]); first = a(2)
-            if f[3][0] == 'plus' and f[3][2][0] == 'num': d = f[3][2]; b = '%s %s %s than %s' % (OPS[f[1].replace('<', '>')], self.w.quantity(abs(d[1]), d[2]), 'more' if d[1] > 0 else 'less', self.t(f[3][1]))
+            if f[3][0] == 'plus' and f[3][2][0] == 'num' and (f[1] == '=' or (f[3][2][1] > 0) == (f[1][0] == '>')): d = f[3][2]; b = '%s %s %s than %s' % (OPS[f[1].replace('<', '>')], self.w.quantity(abs(d[1]), d[2]), 'more' if d[1] > 0 else 'less', self.t(f[3][1]))
             else: b = '%s %s' % (op, a(3))
             if f[2][:2] == ('amount', 'lasts'): return '%s %s %s' % (self.t(f[2][2]), 'lasts' if yes else 'does not last', b)
             return '%s %s%s%s' % (first, be, b, when)

@@ -2873,7 +2873,7 @@ The height of Ana must be more than twice the height of the thief plus 5 cm.
 The height of Ana must be more than [twice the height of the thief] plus 5 cm.
     = the height of Ana is more than 5 cm more than 2 times the height of the thief
 The height of Ana must be more than the height of the thief minus 5 cm.
-    = the height of Ana is more than 5 cm less than the height of the thief
+    = the height of Ana is more than the height of the thief minus 5 cm
 The height of Ana must be more than the height of the thief plus the height of the baker.
     = the height of Ana is more than the height of the thief plus the height of the baker
 The height of Ana minus the height of the thief must be more than 5 cm.
@@ -3781,3 +3781,24 @@ When Ana opens a door that is not the oak door, the thief must lock it within 2 
         When Ana opens a door that is not the oak door, the thief must lock the oak door within 2 s after the opening.
 Ana must open the oak door, or the thief must lock it.
     = either (there is an opening of the oak door by Ana), or there is a locking of the oak door by the thief
+## HOUSE
+The height of Ana must be at most the height of the thief plus 5 cm.
+    = the height of Ana is at most the height of the thief plus 5 cm
+The height of Ana must be at most the height of the thief minus 5 cm.
+    = the height of Ana is at least 5 cm less than the height of the thief
+The height of Ana must be at least the height of the thief plus 5 cm.
+    = the height of Ana is at least 5 cm more than the height of the thief
+The height of Ana must be at least the height of the thief minus 5 cm.
+    = the height of Ana is at least the height of the thief minus 5 cm
+The height of Ana must be less than the height of the thief plus 5 cm.
+    = the height of Ana is less than the height of the thief plus 5 cm
+The height of Ana must be less than the height of the thief minus 5 cm.
+    = the height of Ana is more than 5 cm less than the height of the thief
+The height of Ana must be more than the height of the thief plus 5 cm.
+    = the height of Ana is more than 5 cm more than the height of the thief
+The height of Ana must be exactly the height of the thief minus 5 cm.
+    = the height of Ana is exactly 5 cm less than the height of the thief
+Ana must not be at least 5 cm shorter than the thief.
+    = the height of Ana is not at least 5 cm less than the height of the thief
+The height of Ana must not be at most the height of the thief plus 5 cm.
+    = the height of Ana is not at most the height of the thief plus 5 cm
