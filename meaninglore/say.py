@@ -1,12 +1,12 @@
 """Say a formula back in plain words, with the scope and the time spelled out, so an author can check what a sentence means."""
 import datetime
-from .meaning import AND, TRUE, base, moments
-from .words import an, number, plural
+from .meaning import AND, CLOCKS, TRUE, leaves, moments, values
+from .words import WEEK, an, number, plural
 OPS = {'=': 'exactly', '<=': 'at most', '>=': 'at least', '>': 'more than', '<': 'less than'}
 
 class Say:
     def __init__(self, words): self.w = words
-    def of(self, f): self.names = {}; self.used = {}; self.bound = {}; return self.f(f)
+    def of(self, f): self.names = {}; self.used = {}; self.bound = {}; self.own = False; return self.f(f)
     def new(self, v, kind):
         n = self.used[kind] = self.used.get(kind, any(x.lower() == 'the ' + kind for x in self.w.names)) + 1; self.names[v] = '%s%s' % (kind, '' if n == 1 else ' %d' % n); return self.names[v]        # with a name such as 'the gate', the first other gate is 'gate 2'
     def t(self, t):
@@ -16,12 +16,18 @@ class Say:
         if k == 'role': return 'the %s of %s' % (self.role(t), self.t(t[2]))
         if k == 'edge': return 'the %s of %s' % (t[1], self.t(t[2]))
         if k == 'unit': return '%s %d' % (self.w.unit or 'scene', t[1])
-        if k == 'date': return datetime.datetime.fromtimestamp(t[1] / 1000, datetime.timezone.utc).isoformat()[:19 if t[1] == t[2] else 10]
+        if k == 'hours': return 'between %s and %s' % tuple('%d:%02d' % divmod(n // 60000, 60) + ':%02d' % (n // 1000 % 60) * (n % 60000 > 0) for n in t[1:])
+        if k == 'days': return 'on a weekday' if t[1] < t[2] else 'on a ' + WEEK[t[1]]
+        if k == 'date': d = datetime.datetime.fromtimestamp(t[1] / 1000, self.w.zone or datetime.timezone.utc); return d.isoformat()[:10 if t[1] != t[2] else None if d.replace(fold=not d.fold).utcoffset() != d.utcoffset() else 19]         # with +01:00 when that time comes twice
         if k == 'that': return 'that ' + self.fact(t[1], self.t(t[2]), t[3] and self.t(t[3]), t[4])
         if k == 'agg':
-            self.new(t[3], t[4]); self.bound[t[3]] = t[4]; return 'the %s %s of all %s' % (t[2], t[1], self.noun(plural(t[4]), t[3], t[5], ' for which '))
+            if t[4] == 'moment': self.names[t[3]] = 'moment'; per, so = ([c for c in t[5][1:] if (c[:2] == ('inside', ('v', t[3]))) == w] for w in (True, False)); return 'the %s time in %s when %s' % ('total' if t[2] == 'total' else 'longest unbroken', self.per(per[0][2]), self.f(AND(*so)).replace(' at that moment', ''))
+            if t[2] == 'count': self.new(t[3], t[4]); self.bound[t[3]] = t[4]; n = self.names[t[3]]; return 'the number of ' + self.noun(plural(t[4]) + n[len(t[4]):], t[3], t[5], ' for which ')
+            self.new(t[3], t[4]); self.bound[t[3]] = t[4]; own = self.own; s = self.noun(plural(t[4]), t[3], t[5], ' for which '); self.own = own; return 'the %s %s of all %s' % (t[2], t[1], s) + self.time_of(t) * own         # what is compared in there says its own times
         if k == 'num': return self.w.quantity(t[1], t[2])
-        if k == 'amount': return 'the %s of %s' % ('length' if t[1] == 'lasts' else t[1], self.t(t[2]))
+        if k == 'amount': return 'the %s of %s' % ('length' if t[1] == 'lasts' else t[1], self.t(t[2])) + self.time_of(t) * self.own
+        if k == 'plus': d = t[2]; less = d[0] in ('num', 'times') and d[1 if d[0] == 'num' else 2] < 0; d = d if not less else ('num', -d[1], d[2]) if d[0] == 'num' else d[1] if d[2] == -1 else ('times', d[1], -d[2]); return '%s %s %s' % (self.t(t[1]), 'minus' if less else 'plus', '(%s)' % self.t(d) if less and d[0] == 'plus' else self.t(d))
+        if k == 'times': return '%s times %s' % (number(t[2]), '(%s)' % self.t(t[1]) if t[1][0] == 'plus' else self.t(t[1]))
         return str(t)
     def role(self, t):
         kind = self.bound.get(t[2][1]) if t[2][0] == 'v' else None
@@ -35,6 +41,8 @@ class Say:
         s = self.w.shape.get(p)
         if s is None: return '%s %s %s%s' % (x, 'is' if yes else 'is not', p, ' ' + y if y else '')
         return '%s %s%s' % (x, s['s'] if yes else 'does not ' + s['base'], ' ' + y if y else '')
+    def both(self, *ts):            # (the moment that all of these amounts are at, or nothing if each says its own)
+        xs = [x for x in (self.time_of(y) for t in ts for y in leaves(t)) if x]; self.own = len({*xs}) > 1; return '' if self.own or not xs else (', both' if len(xs) == 2 else ', all' if xs[2:] else '') + xs[0]
     def time_of(self, t): return ''.join(' ' + self.moment(m) for m in moments(t))         # for an amount that can change
     def moment(self, m):
         k = m[0]
@@ -60,6 +68,7 @@ class Say:
         k = f[0]
         if k == 'over': m = f[2]; return ('before ' if m[0] == 'prior' or m[0] == 'at' and m[1][1] == 'end' and m[1][2][0] != 'unit' else 'up to ') + self.t(m[1]) if m[0] in ('prior', 'post', 'at') else {'v': 'up to that moment', 'now': 'up to now'}.get(m[0], 'by then')
         y = self.t(f[2])
+        if f[2][0] in CLOCKS: return y
         if k != 'window': return '%s %s' % (k, y)
         lo, hi, way = f[3:]
         if lo == 0 and hi is None: return '%s %s or at the same time' % (way, y)
@@ -77,7 +86,7 @@ class Say:
                 self.names[v] = 'moment'; w = '' if r == ('true',) else ' when ' + self.f(r)
                 return {'all': 'at every moment%s: ', 'ex': 'at some moment%s: '}[q] % w + self.f(b) if yes else {'all': 'not at every moment%s: ', 'ex': 'at no moment%s: '}[q] % w + self.f(b)
             n = self.new(v, kind); two = n.split(' ')[-1].isdigit() and n != kind; one = an(kind) + (' (%s)' % n if two else '')
-            if b[0] == 'value': q = 'all'         # what is asked is the amount of each one that fits
+            if b[0] == 'value' or q == 'ex' and b[0] == 'q' and values(b): q = 'all'         # what is asked is the amount of each one that fits
             if q == 'all': return ('for every ' if yes else 'not for every ') + self.noun(n, v, r) + ': ' + self.f(b)
             if q == 'ex': return self.noun('there is ' + one if yes else 'there is no ' + n, v, AND(r, b))
             if q[0] == 'share': s = 'for %s of all %s: ' % ('what part' if q[2] is None else '%s %s%%' % (OPS[q[1]], number(q[2] * 100)), self.noun(plural(kind), v, r, ' for which ')) + self.f(b)
@@ -96,17 +105,17 @@ class Say:
             return '%s %s%s %s' % (self.t(f[2]), be, r, a(3))
         if k == 'isa': return a(1) + ' ' + be + an(f[2])
         if k in ('fixed', 'holds'): return self.fact(f[1], a(2), f[3] and a(3), yes) + ('' if k == 'fixed' else ' ' + self.moment(f[4]))
-        if k == 'inside': return 'it is %sin %s' % (no, self.per(f[2]))
+        if k == 'inside': return 'it is %s%s%s' % (no, '' if f[2][0] == 'period' and f[2][1][0] in CLOCKS else 'in ', self.per(f[2]))
         if k == 'overlap' and self.lasts(f[1]): return '%s %s %s' % (a(1), 'overlaps' if yes else 'does not overlap', a(2))
         if k == 'overlap': return '%s %sduring %s' % (a(1), be, a(2))
         if k in ('during', 'after', 'before', 'window', 'over'): return a(1) + ' ' + be + self.when(f)
         if k == 'apart': return '%s and %s are %sat least %s apart' % (a(1), a(2), no, self.d(f[3]))
         if k == 'cmp':
-            op = OPS[f[1]]; when = [x for x in map(self.time_of, (f[2], base(f[3]))) if x]; when = ', both' * (len(when) > 1) + when[0] if when else ''
-            if f[3][0] == 'plus': d = f[3][2]; b = '%s %s %s than %s' % (OPS[f[1].replace('<', '>')], self.w.quantity(abs(d[1]), d[2]), 'more' if d[1] > 0 else 'less', self.t(f[3][1]))
+            op = OPS[f[1]]; when = self.both(f[2], f[3]); first = a(2)
+            if f[3][0] == 'plus' and f[3][2][0] == 'num': d = f[3][2]; b = '%s %s %s than %s' % (OPS[f[1].replace('<', '>')], self.w.quantity(abs(d[1]), d[2]), 'more' if d[1] > 0 else 'less', self.t(f[3][1]))
             else: b = '%s %s' % (op, a(3))
             if f[2][:2] == ('amount', 'lasts'): return '%s %s %s' % (self.t(f[2][2]), 'lasts' if yes else 'does not last', b)
-            return '%s %s%s%s' % (a(2), be, b, when)
-        if k == 'value': return a(1) + self.time_of(f[1])
+            return '%s %s%s%s' % (first, be, b, when)
+        if k == 'value': when = self.both(f[1]); return a(1) + when
         if k == 'open': return '(open: %s)' % f[1]
         raise ValueError(f)

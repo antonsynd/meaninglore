@@ -9,7 +9,7 @@
     FIXED     request has token        key is red
     AMOUNTS   request has size in MB | more larger | less smaller        deploy has cost in euros | verb costs
 """
-import re
+import datetime, re, zoneinfo
 from fractions import Fraction
 
 class Problem(Exception):
@@ -21,6 +21,7 @@ BUILTIN = {'thing': (), 'person': ('thing',), 'place': ('thing',), 'event': (), 
 PREPOSITIONS = ('to', 'from', 'with', 'in', 'at', 'on', 'into', 'onto', 'about', 'for', 'against')
 UNITS = {'ms': 1, 'millisecond': 1, 's': 1000, 'second': 1000, 'min': 60000, 'minute': 60000, 'h': 3600000, 'hour': 3600000,
          'day': 86400000, 'week': 604800000}
+WEEK = 'Monday Tuesday Wednesday Thursday Friday Saturday Sunday'.split()
 RESERVED = {'start', 'starts', 'end', 'ends', 'moment', 'moments', 'time', 'times', 'period', 'total', 'same', 'every', 'any', 'no', 'one'}
 NUMBER = r'-?\d+(?:\.\d+)?'
 def exact(x): x = Fraction(x); return int(x) if x.denominator == 1 else x          # 0.1 is a tenth, not the nearest binary fraction
@@ -55,7 +56,7 @@ class Verb:
 CHANGES = {'raises': 'by', 'lowers': 'by', 'sets': 'to'}        # what an event can do to an amount
 class Amount:
     """dim: what it is measured in, so that only like is compared with like. scale: how many of the smallest unit one of its own unit is."""
-    def __init__(self, name, kinds, dim, scale, unit, negative): self.name, self.kinds, self.dim, self.scale, self.unit, self.negative = name, kinds, dim, scale, unit, negative; self.words = []; self.verb = None; self.changes = False
+    def __init__(self, name, kinds, dim, scale, unit, negative): self.name, self.kinds, self.dim, self.scale, self.unit, self.negative = name, kinds, dim, scale, unit, negative; self.words = []; self.most = []; self.verb = None; self.changes = False
     def too_low(self, n): return n < 0 and not self.negative and "'%s' is never below 0. If it can be, add '| can be negative' to its line in the word list" % self.name
 
 class Words:
@@ -68,11 +69,11 @@ class Words:
         for c, x in self.verb_forms('lasts', {}).items(): self.form('Last.' + c, x, 'lasts')
         for c, ws in (('Of', ('of',)), ('By', ('by',)), ('Which', ('which', 'what'))):
             for x in ws: self.form(c, x, ws[0])
-        self.form('Prep', 'with', 'with'); section = None; verb = None
+        self.form('Prep', 'with', 'with'); section = None; verb = None; self.zone = None
         for no, raw in enumerate(text.split('\n'), 1):
             line = raw.split('#')[0].strip()
             if not line: continue
-            if re.fullmatch('[A-Z]+', line): section = line; continue
+            if re.fullmatch('[A-Z]+', line) and not (section == 'ZONE' and not self.zone): section = line; continue
             try:
                 m = re.match(r'(needs|starts|ends|raises|lowers|sets)\s+(.*)', line)
                 if m and section == 'EVENTS':
@@ -83,12 +84,14 @@ class Words:
                 elif section == 'EVENTS': verb = self.add_event(line)
                 elif section in ('STATES', 'FIXED'): self.add_fact(line, section == 'FIXED')
                 elif section == 'AMOUNTS': self.add_amount(line)
+                elif section == 'ZONE': self.add_zone(line)
                 else: raise Problem('the word list has no section %s' % section)
             except Problem as e: raise Problem('line %d: %s' % (no, e)) from None
         for n in ('person', 'thing'):
             if (n,) not in self.forms.get('Noun.sg', {}): self.add_noun(n)
         self.form('Noun.pl', 'people', 'person')
         for a in self.amounts.values(): self.one_sense(a)
+        for a in self.amounts.values(): self.add_most(a)
         for v in self.verbs.values():
             for what, line, no in v.effects:
                 if what in CHANGES:
@@ -157,6 +160,11 @@ class Words:
     def always(self, noun, role, k): return all(self.is_a(x, k) for n, rs in self.event_roles.items() if self.is_a(n, noun) for x in rs.get(role, ()))          # is whoever has this role in such an event a k? Also in the events that are a kind of it
     def takes(self, sigs, kx, ky, ok):          # does a fact about kx (and ky) match a line of the word list? ok: fits or might
         return any(ok(kx, a) and (b is None if ky is None else ky == ('claim',) if b == 'claim' else b is not None and ok(ky, b)) for a, b in sigs)
+    def add_zone(self, line):       # where the clocks are
+        if self.zone: raise Problem('one time zone is enough')
+        m = re.fullmatch(r'([+-])(\d\d):(\d\d)', line)
+        try: self.zone = datetime.timezone.utc if line == 'UTC' else datetime.timezone((1 if m[1] == '+' else -1) * datetime.timedelta(hours=int(m[2]), minutes=int(m[3]))) if m else zoneinfo.ZoneInfo(line)
+        except (ValueError, OSError, zoneinfo.ZoneInfoNotFoundError): raise Problem("'%s' is not a time zone: write one such as Europe/Berlin, UTC or +02:00" % line) from None
     def kind_list(self, text):
         ks = tuple(re.sub('^(the|an?) ', '', k.strip().lower()) for k in text.split(' or '))
         for k in ks:
@@ -269,6 +277,11 @@ class Words:
         if not m: raise Problem("write a unit as one word: 'in MB', or with an irregular singular as 'in feet (foot)'")
         w = m[1]; long = w.isalpha() and w.islower() and len(w) > 3
         return (w, m[2]) if m[2] else (w, w[:-1]) if long and w.endswith('s') and not w.endswith('ss') else (plural(w), w) if long else (w, w)
+    def add_most(self, a):          # "taller" gives "the tallest". A word that is already in use keeps its meaning
+        odd = {'better': 'best', 'worse': 'worst', 'farther': 'farthest', 'further': 'furthest'}; taken = {w for c, f in self.forms.items() for k in f for w in k} | RESERVED
+        for w, (_, op) in [(' '.join(k), x) for k, xs in self.forms.get('More', {}).items() for x in xs if x[0] == a.name]:
+            first, *rest = w.split(); most = {'more': 'most', 'less': 'least'}.get(first) if rest else odd.get(w) or w.endswith('er') and w[:-2] + 'est'
+            if most and not (not rest and most in taken): best = ' '.join([most, *rest]); self.form('Most', best, (a.name, op)); a.most.append((op, best))
     def one_sense(self, a):         # an amount shares its words with nothing else
         taken = {' '.join(k) for c in ('Noun.sg', 'Noun.pl', 'Role', 'Adj', 'Name') for k in self.forms.get(c, {})} | RESERVED | {'t', 'id', 'event', 'thing', 'kind', 'fact', 'is', 'of', 'by', 'who', 'that', 'last', 'lasts', *PREPOSITIONS}
         for w in (a.name, *a.words, *(self.units.get(a.dim) or ())):
@@ -281,7 +294,8 @@ class Words:
                 if x and Fraction(x) % UNITS[u] == 0: return '%d %s%s' % (x // UNITS[u], u, 's' if u == 'day' and x != UNITS[u] else '')
             return number(x) + ' ms'
         return number(x) + (' ' * (dim != '%') + self.units[dim][x != 1] if dim else '')
-    def size(self, name, n): return self.quantity(n, 'time' if name == 'lasts' else self.amounts[name].dim)
+    def dim(self, name): return 'time' if name == 'lasts' else name and self.amounts[name].dim         # what an amount is measured in. A number of things has no name and no unit
+    def size(self, name, n): return self.quantity(n, self.dim(name))
     def measured_in(self, a): return 'in ' + a.unit if a.unit else 'as a plain number'
 
     # ---- saying things

@@ -63,7 +63,15 @@ SAME = [(LOGS, *g) for g in [
  ('The average purse of all characters must never be more than 4 euros.', 'The average purse of all characters must always be at most 4 euros.'),
  ('At every moment, no room may be cosier than 3 °C.', 'Every room must always have a warmth of at most 3 °C.'),
  ('The thief must never know of any opening.', 'At every moment, the thief must not know of any opening.', 'For every opening, the thief must never know of the opening.', 'For every door, the thief must never know that anyone opened the door.'),
- ('For every character X, X must never know of any opening.', 'At every moment, no character may know of any opening.')]]
+ ('For every character X, X must never know of any opening.', 'At every moment, no character may know of any opening.'),
+ # how many, how long, what has happened by then, what is known to be so
+ ('Ana must open more doors than the thief.', 'The thief must open fewer doors than Ana.', 'Ana must open at least 1 more door than the thief.', 'The number of doors that Ana opens must be more than the number of doors that the thief opens.'),
+ ('During every story night, Ana must be awake for at least 50 ms in total.', 'Ana must be awake for at least 50 ms in total during every story night.'),
+ ('No character may be in the vault for more than 50 ms without a break during any story night.', 'For every character X, X must not be in the vault for more than 50 ms without a break during any story night.'),
+ ('There must always be a guard in the vault.', 'There must always be at least 1 guard in the vault.', 'The number of guards in the vault must always be at least 1.'),
+ ('The purse of Ana must always be at least twice the purse of the thief.', 'The purse of the thief must always be at most half the purse of Ana.'),
+ ('Ana must always know that the baker is awake.', 'At every moment, Ana must know that the baker is awake.'),
+ ('When Ana enters the vault, Ana must already have opened every door.', 'When Ana enters the vault, every door must already have been opened by Ana.')]]
 FOLLOWS = [(LOGS, *g) for g in [
  ('The server must answer every request within 200 ms after the request.', 'The server must answer every request within 10 s after the request.', 'The server must answer every request.', 'Every request must be answered.'),
  ('The server must log every request exactly 2 times.', 'The server must log every request at least twice.', 'The server must log every request.'),
@@ -82,6 +90,9 @@ FOLLOWS = [(LOGS, *g) for g in [
  ('At the end of every story night, for every door, Ana must know who opened the door.', 'At the end of every story night, for every door, Ana must know that someone opened the door.'),
  ('The purse of Ana must always be at least 5 euros.', 'The purse of Ana must always be at least 2 euros.', 'The purse of Ana must be at least 2 euros at the end of every story night.', 'The purse of Ana must be more than 1 euro at the end of every story night.'),
  ('Ana must be at least 2 euros richer than the thief at the end of every story night.', 'Ana must be at least 1 euro richer than the thief at the end of every story night.', 'Ana must be richer than the thief at the end of every story night.'),
+ ('Ana must open more doors than the thief.', 'Ana must open a door.'), ('Ana must open more doors than every guard.', 'Every guard that is not Ana must open fewer doors than Ana.'),
+ ('Ana must be awake for at least 50 ms without a break during every story night.', 'Ana must be awake for at least 50 ms in total during every story night.', 'Ana must be awake for at least 2 ms in total during every story night.', 'Ana must be awake at some moment during every story night.'),
+ ('Ana must always know that the baker is awake.', 'Ana must know that the baker is awake at the end of every story night.', 'The baker must be awake at the end of every story night.'), ('When Ana opens a door, Ana must already know that Ana knows that Ana is awake.', 'When Ana opens a door, Ana must already know that Ana is awake.', 'When Ana opens a door, Ana must already be awake.'),
  ('Every character must always be richer than 2 euros.', 'The average purse of all characters must always be more than 2 euros.', 'The average purse of all characters must always be at least 1 euro.')]]
 def spell_out(groups):
     for text, *ss in groups:
@@ -157,7 +168,7 @@ def work(args):
             for _ in range(4):
                 h = some(rng, d); v = h.true(f)
                 full = changed(h); full.among = lambda kind, *_: full.domain(kind); expect('evaluator short cut', full.true(f) == v, s)
-                expect('moved in time', changed(h, time=lambda t: t + 86400000).true(f) == v, s); expect('other ids', changed(h, id=lambda x: x + ' b').true(f) == v, s)
+                expect('moved in time', changed(h, time=lambda t: t + 7 * 86400000).true(f) == v, s); expect('other ids', changed(h, id=lambda x: x + ' b').true(f) == v, s)
                 if len({p[0] for p in h.points}) == len(h.points): expect('from a log', as_log(rng, d, h).true(f) == v, s)
                 d.history = h; d.rules = [(1, s, f)]; rs = [r for r in d.reports() if r[2] == 1]; expect('reports', bool(rs) != v, s, rs)
     return n, bad, seen

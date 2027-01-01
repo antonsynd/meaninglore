@@ -1,6 +1,6 @@
 """After the meaning rules: what 'the N', labels, 'it' and 'the same N' refer to, and whether everything has the right type."""
 import itertools
-from .meaning import base, moments, Drop, Unclear
+from .meaning import base, leaves, CLOCKS, PENDING, COUNT, NUMBERS, Drop, Unclear
 from .words import an
 
 def sub(f): return isinstance(f, tuple) and f and isinstance(f[0], str)
@@ -26,11 +26,12 @@ class Resolver:
         if k == 'it':
             c = [('v', v) for v, own in env if not own and not self.vars[v].hidden and self.vars[v].pos < f[1] and not self.person((self.vars[v].noun,))]
             c += [('name', n) for i, n in self.names if i < f[1] and not self.person(self.w.kinds_of(n))]
+            far = [('v', v.id) for v in self.vars.values() if v.split and v.pos < f[1] and not self.person((v.noun,)) and v.pos not in {self.vars[x].pos for x, _ in env}] if c else []         # "Ana must open a door or lock the oak door, and ... it": see results
             self.its.setdefault(f[1], [])
-            for x in c:
+            for x in c + far:
                 if x not in self.its[f[1]]: self.its[f[1]].append(x)
             if not c: raise Drop(self.out_of_reach(f[1]) or "'it' has nothing to refer to. For a person, repeat 'the ...'")
-            return pick[f[1]] if pick and f[1] in pick and pick[f[1]] in c else f if not pick else self.lost(f)
+            return pick[f[1]] if pick and f[1] in pick and pick[f[1]] in c + far else f if not pick else self.lost(f)
         if k == 'agg': return (*f[:5], self.run(f[5], env + ((f[3], True),), pick), *map(go, f[6:]))
         if k == 'name': return ('name', f[1])
         if k == 'of': return self.of(f[1], go(f[2]))
@@ -63,7 +64,7 @@ class Resolver:
         if k == 'role': return next((self.w.event_roles[n].get(t[1], ()) for n in self.kind(t[2]) if n in self.w.event_roles), ())
         if k == 'unit': return ('lasting event',)
         if k == 'that': return ('claim',)
-        if k in ('amount', 'agg', 'plus'): return ('amount',)
+        if k in NUMBERS: return ('amount',)
         return ()
     def instant(self, t):       # something to measure from
         if t[0] == 'date' and t[1] != t[2]: raise Unclear('a date is a whole day. Give the time too: 2026-01-31T14:00')
@@ -81,9 +82,11 @@ class Resolver:
             x = self.kind(f[3])
             if x and not w.might(x, ks): self.misfit(ev[0], f[1], ks, x)
         if k == 'isa' and not (w.might(self.kind(f[1]), (f[2],))): raise Drop('%s is never %s' % (w.kinds_text(self.kind(f[1])), an(f[2])), True)
-        if k == 'cmp': self.like(f[2], base(f[3]))
-        if k == 'plus' and self.dim(f[1]) != f[2][2]: self.like(f[1], f[2])
-        if k in ('amount', 'agg') and f[1] != 'lasts' and w.amounts[f[1]].changes and not moments(f): raise Unclear("the %s can change, so say when" % f[1])
+        if k == 'cmp':
+            self.like(f[2], f[3])
+            if f[2] == base(f[3]): raise Drop('nothing can be compared with itself')
+        if k == 'plus' and self.dim(f[1]) != self.dim(f[2]): self.like(f[1], f[2])
+        if f[-1] == PENDING: raise Unclear("the %s can change, so say when" % f[1])
         if k == 'value': self.dim(f[1])
         if k == 'is' and f[1][0] != 'role' != f[2][0]:
             if f[1] == f[2]: raise Drop("that is always so, so it says nothing")
@@ -95,13 +98,15 @@ class Resolver:
             kx, ky = self.kind(x), self.kind(y) if y else None
             if not w.takes(sigs, kx, ky, w.might):
                 raise Drop("the word list doesn't let %s %s%s" % (w.kinds_text(kx), "be '%s'" % p if ky is None or p in ('in', 'at', 'on') else "'%s'" % p, ' ' + (w.kinds_text(ky) if ky != ('claim',) else 'that') if ky else ''), True)
-        if k in ('prior', 'post') and sub(f[1]) and f[1][0] == 'edge': self.instant(f[1])
+        if k in ('prior', 'post') and sub(f[1]):
+            if f[1][0] == 'edge': self.instant(f[1])
+            elif not w.fits(self.kind(f[1]), ('event',)): raise Drop('%s has no time' % w.kinds_text(self.kind(f[1])))
         if k in ('during', 'overlap', 'window', 'after', 'before', 'apart'):
             if f[1][0] in ('edge', 'date'): self.instant(f[1])
             elif not w.fits(self.kind(f[1]), ('event',)): raise Drop('%s has no time' % w.kinds_text(self.kind(f[1])), vague=True)
             if f[1] == f[2]: raise Drop("a time can't be measured from itself")
             if k == 'window' or k in ('after', 'before') and f[2][0] != 'date': self.instant(f[2])
-        if k in ('during', 'overlap') and f[2][0] != 'date' or k == 'inside' and f[2][0] == 'period' and f[2][1][0] != 'date':
+        if k in ('during', 'overlap') and f[2][0] not in ('date', *CLOCKS) or k == 'inside' and f[2][0] == 'period' and f[2][1][0] not in ('date', *CLOCKS):
             y = f[2] if k != 'inside' else f[2][1]
             if not w.fits(self.kind(y), ('lasting event',)): raise Drop("nothing can happen during %s: it has no start and end" % w.kinds_text(self.kind(y)))
         if k == 'inside' and f[2][0] != 'period':
@@ -112,7 +117,9 @@ class Resolver:
             if sub(c): self.check(c)
     def dim(self, t):               # what an amount is measured in
         if t[0] == 'num': return t[2]
-        if t[0] == 'plus': return self.dim(t[1])
+        if t[0] in ('plus', 'times'): return self.dim(t[1])
+        if t[:3] == COUNT: return None
+        if t[0] == 'agg' and t[4] == 'moment': return 'time'
         name, ks = t[1], (t[4],) if t[0] == 'agg' else self.kind(t[2])
         if name == 'lasts':
             if not self.w.fits(ks, ('lasting event',)): raise Drop("%s doesn't last. In the word list, 'lasting event' does" % self.w.kinds_text(ks), True)
@@ -121,12 +128,13 @@ class Resolver:
         if not (all(self.w.fits((k,), a.kinds) for k in ks) if t[0] == 'amount' and t[2][0] == 'role' else self.w.fits(ks, a.kinds)): raise Drop("the word list doesn't give %s a %s: %s has one" % (self.w.kinds_text(ks), name, self.w.kinds_text(a.kinds)), True)
         return a.dim
     def like(self, x, y):           # only like is compared with like
-        a, b = self.dim(x), self.dim(y); w = self.w; n, o = (x, y) if x[0] == 'num' else (y, x); name = o[1]
+        a, b = self.dim(x), self.dim(y); w = self.w; n, o = (x, y) if x[0] == 'num' else (y, x); name = (leaves(o) or [(None, 'lasts')])[0][1]
+        if a != b and any(not leaves(t) and t[0] != 'num' or not leaves(o) for t in (x, y)): raise Drop("say what each number is measured in", True)         # "2 cm larger than 3"
         if n[0] == 'num' and name != 'lasts':
+            if a != b and not name: raise Drop("a number of things has no unit", True)
             if a != b: raise Drop("the word list gives '%s' %s, so say %s" % (name, w.measured_in(w.amounts[name]), "'... %s'" % w.amounts[name].unit if w.amounts[name].unit else 'only the number'), True)
-            if low := w.amounts[name].too_low(n[1]): raise Drop(low, True)
-        elif a != b: raise Drop("a %s and a %s aren't measured in the same unit, so they can't be compared" % (x[1], y[1]), True)
-        if x == y: raise Drop('nothing can be compared with itself')
+            if o[0] in ('amount', 'agg') and name and (low := w.amounts[name].too_low(n[1])): raise Drop(low, True)
+        elif a != b: raise Drop("a %s and a %s aren't measured in the same unit, so they can't be compared or added" % (leaves(x)[0][1], leaves(y)[0][1]), True)
     def misfit(self, ev, role, ks, x):
         v = self.w.verb_of.get(ev); a = self.w.kinds_text(x)
         if v and role == v.subject: raise Drop("%s can't %s: the word list says %s does" % (a, v.base, self.w.kinds_text(ks)), True)
@@ -145,15 +153,24 @@ class Resolver:
         """-> [(formula, {position of 'it': what it means})], and the readings of 'it' that were ruled out"""
         g = self.run(f)
         if not self.its: self.check(g); return [(g, {})], []
-        out, no = [], []; ps = sorted(self.its)
+        out, no, far = [], [], None; ps = sorted(self.its)
         for xs in itertools.product(*[self.its[p] for p in ps]):
             pick = dict(zip(ps, xs))
-            try: g = self.run(f, (), pick); self.check(g); self.coargs(g, xs); out.append((g, {p: self.say(x) for p, x in pick.items()}))
+            try: g = self.run(f, (), pick); self.check(g); self.coargs(g, xs); v = next((x for x in xs if loose(g, x)), None); far = far or v; v or out.append((g, {p: self.say(x) for p, x in pick.items()}))
             except Drop as e: no.append(e)
-        if not out: raise no[0]
+        if far and out: raise Unclear("'it' could be the %s too, but only in one part of the sentence. Name what you mean, or write one sentence for each" % self.vars[far[1]].noun)
+        if not out: raise no[0] if no else Drop(self.out_of_reach(ps[0]))
         return out, no
 
+def loose(f, x, bound=()): return f == x and x[1] not in bound if x[0] == 'v' and f[:1] == ('v',) else any(loose(c, x, (*bound, f[2 if f[0] == 'q' else 3]) if f[0] in ('q', 'agg') else bound) for c in f if sub(c))          # a variable outside its quantifier
 def opens(f): return ([f[1]] if f[0] == 'open' and len(f) > 1 else []) + [r for c in f if sub(c) for r in opens(c)]
+def linear(t, name):            # {amount: how many times}: "5 cm more than her height" and "her height plus 5 cm" are the same. A number counts under its unit
+    out = {}
+    def go(t, k):
+        if t[0] == 'plus': go(t[1], k); go(t[2], k)
+        elif t[0] == 'times': go(t[1], k * t[2])
+        else: x, n = (('num', t[2]), t[1]) if t[0] == 'num' else (name(t), 1); out[x] = out.get(x, 0) + k * n
+    go(t, 1); return {x: n for x, n in out.items() if n}
 def canon(f, env=None, d=0):
     """The same formula gives the same tuple: variables numbered, 'and' and 'or' sorted"""
     env = env or {}; k = f[0]
@@ -164,9 +181,9 @@ def canon(f, env=None, d=0):
     if k == 'agg': return (*f[:3], d, f[4], canon(f[5], {**env, f[3]: d}, d + 1), *[canon(m, env, d) for m in f[6:]])
     if k == 'v': return ('v', env.get(f[1], f[1]))
     if k == 'cmp':                  # larger than Y is the same as Y smaller than
-        op, x, y = f[1], canon(f[2], env, d), canon(f[3], env, d); x, y, n = (x, y[1], y[2]) if y[0] == 'plus' else (x, y, None)
-        if op[0] == '>' or op == '=' and repr(x) > repr(y): op, x, y, n = op.replace('>', '<'), y, x, n and (n[0], -n[1], n[2])
-        return ('cmp', op, x, ('plus', y, n) if n else y)
+        op = f[1]; got = linear(('plus', f[2], ('times', f[3], -1)), lambda t: canon(t, env, d)); way = -1 if op[0] == '>' or op == '=' and next((n for _, n in sorted(got.items(), key=repr)), 0) < 0 else 1
+        return ('cmp', op.replace('>', '<'), *sorted(((t, n * way) for t, n in got.items()), key=repr))
+    if k in ('plus', 'times'): return ('sum', *sorted(linear(f, lambda t: canon(t, env, d)).items(), key=repr))
     if k == 'is': return ('is', *sorted((canon(c, env, d) for c in f[1:]), key=repr))
     if k in ('and', 'or'):
         cs = {x for c in f[1:] for y in [canon(c, env, d)] for x in (y[1:] if y[0] == k else (y,)) if k == 'or' or x != ('true',)}; return (k, *sorted(cs, key=repr)) if len(cs) != 1 else cs.pop()

@@ -47,7 +47,7 @@ def judge(d, f, new):           # the test that notices, or None
         for t in TESTS:
             for again in (False, True):         # one that hangs or is killed gets a second chance: it may not be the mistake's fault
                 p = subprocess.Popen([sys.executable, 'tests/' + t[0], *t[1:]], cwd=d, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, env={**os.environ, 'PROCS': '1', 'PYTHONDONTWRITEBYTECODE': '1'})
-                try: code = p.wait(60)
+                try: code = p.wait(120)
                 except subprocess.TimeoutExpired: code = -1
                 if code < 0:            # with the processes it started, or they go on forever
                     try: os.killpg(p.pid, signal.SIGKILL)

@@ -658,7 +658,7 @@ While a guard is awake, no character may open any door or lock any door.
 If Ana has a key, the thief must be awake now.
     = for every key: either Ana does not have the key, or the thief is awake now
 If Ana opens a door, the thief must be awake now.
-    REFUSED say 'When ...' for something that happens
+    REFUSED say 'When ...' for something that happens, or 'If ... has ...' for what has happened by then
 If Ana is awake, the thief must be awake now.
     REFUSED say 'While ...' for something that can change
 Ana must be a guard.
@@ -1023,7 +1023,7 @@ The thief must never be in any room that Ana is in at the end of a story night.
         The thief must never be in any room that Ana is [in at the end of a story night].
         The thief must never be in any room [that Ana is in] at the end of a story night.   (say when: 'already' (just before), 'then' (just after), 'always', 'throughout ...' or 'at the end of ...')
 The thief must not enter any room that Ana is already in.
-    REFUSED 'already' needs a 'When ...' to say at which moment
+    = there is no room where there is an entry of the room by the thief where Ana is in the room just before the entry
 When the thief enters a room, the thief must leave every room that Ana is then in within 5 s after the entry.
     = for every room: for every entry of the room by the thief: for every room 2 where Ana is in the room 2 just after the entry: there is a departure of the room 2 by the thief at most 5 s after the entry
 Who opened a door that the thief is not in?
@@ -1071,11 +1071,11 @@ The vault must be colder than the kitchen.
 The vault must be colder than 5 °C.
     = the temperature of the vault is less than 5 °C
 The height of Ana must be more than the price of every door.
-    REFUSED a height and a price aren't measured in the same unit, so they can't be compared
+    REFUSED a height and a price aren't measured in the same unit, so they can't be compared or added
 Ana must be the same height as the thief.
-    REFUSED 'as': compare the amounts themselves: 'the ... of ... must be the ... of ...'
+    REFUSED 'as': compare the amounts themselves: 'the ... of ... must be the ... of ...'. For how many, say 'the number of ... must be the number of ...'
 Ana must be as tall as the thief.
-    REFUSED 'as': compare the amounts themselves: 'the ... of ... must be the ... of ...'
+    REFUSED 'as': compare the amounts themselves: 'the ... of ... must be the ... of ...'. For how many, say 'the number of ... must be the number of ...'
 The height of Ana must be the height of the thief.
     = the height of Ana is exactly the height of the thief
 Ana's height must be exactly 170 cm.
@@ -1243,7 +1243,7 @@ The size of a request must be at most 5 MB.
 The size of every request must be at most the size of a request.
     = for every request: there is a request (request 2) where the size of the request is at most the size of the request 2
 The delay of every answer must be at most the size of the answer.
-    REFUSED a delay and a size aren't measured in the same unit, so they can't be compared
+    REFUSED a delay and a size aren't measured in the same unit, so they can't be compared or added
 Which requests have a size of more than 5 MB?
     = list: there is a request where the size of the request is more than 5 MB
 Which requests are larger than 5 MB?
@@ -1479,9 +1479,9 @@ When a guard enters a room, the guard must lock a door within 2 min after the en
 When a guard enters a room, the guard must lock a door within 2 min after the entry unless the guard is already awake.
     REFUSED an entry lasts, so say 'the end of' or 'the start of' it
 Ana must not open the oak door unless the thief entered the vault.
-    REFUSED 'unless': put it at the end of one rule, with something that is so: '..., unless the door is locked'
+    REFUSED 'unless ... entered' can mean ever, or by then. For by then, say 'unless ... has entered'
 Ana must not open the oak door unless the thief enters the vault.
-    REFUSED after 'unless', say something that is so. For something that happens, write a rule with 'When ...'
+    REFUSED after 'unless', say something that is so, or that 'has' happened by then: 'unless Ana has opened the door'
 Ana must not open the oak door unless Ana has a key.
     = it is not so that ((there is no key where Ana has the key), and there is an opening of the oak door by Ana)
 Ana must not open any door unless Ana has a key that fits the door.
@@ -1543,7 +1543,7 @@ Does Ana believe that every door is locked now?
 Ana must always believe that every guard is in a room.
     = at every moment: for every guard: there is a room where Ana believes that the guard is in the room at that moment
 Ana must always believe that Ana or the thief is awake.
-    REFUSED what someone believes takes 'every ...', 'a ...' or a name. Write one sentence for each thing
+    REFUSED what someone believes or knows takes 'every ...', 'a ...' or a name. Write one sentence for each thing
 Ana must always believe that the thief believes that every door is locked.
     = at every moment: for every door: Ana believes that the thief believes that the door is locked at that moment
 No guard may open any door unless the door is locked and the guard is awake.
@@ -1579,7 +1579,7 @@ During every story night, no guard may open any door unless the guard is awake.
 There must be a guard in the vault unless Ana has a key.
     REFUSED say when: 'already' (just before), 'then' (just after), 'always', 'throughout ...' or 'at the end of ...'
 Did Ana open the oak door unless the thief was awake?
-    REFUSED 'unless': put it at the end of one rule, with something that is so: '..., unless the door is locked'
+    REFUSED 'unless': put it at the end of one rule, with something that is so: '..., unless the door is locked', or that has happened: '..., unless Ana has opened the door'
 
 ## LOGS
 Every request must be answered unless the request is larger than the average size of all answers.
@@ -1753,7 +1753,7 @@ There must be a guard that opens the side door after the first locking.
 Ana must open a door before the thief opens the side door.
     REFUSED it isn't clear whether it's the same door each time. Put the 'before ...' or 'after ...' part in front
 There must be a door that Ana opens before the thief opens the side door.
-    REFUSED it isn't a sentence this language knows. It could be followed up to 'There must be a door that Ana opens before the thief'
+    REFUSED a time goes with something that happens, or with 'now' and 'at the end of ...'
 Before the thief opens the side door, Ana must open a door.
     = for every opening of the side door by the thief: there is a door where there is an opening (opening 2) of the door by Ana before the opening
 Ana must open the oak door at least twice before the thief opens the side door.
@@ -1945,15 +1945,15 @@ Ana must always know who opened every door.
 Ana must always know who opened any door.
     REFUSED 'know who ... a door' can be about one door or about each. Give a name, or say 'For every door X, ...'
 For every door, Ana must always know who opened the door twice.
-    REFUSED what someone knows is something that happened: 'knows who opened the door' or 'knows that Ana opened the door'. What is so can be believed: 'believes that the door is locked'
+    REFUSED someone knows one thing that happened, such as 'who opened the door' or 'that Ana opened the door', or one that is so, such as 'that the door is locked'
 For every door, Ana must always know who opened the door after the first gift.
     REFUSED 'the first ...' and 'the last ...' can't be part of what someone knows. Say which one by name, or leave it out
 For every door, Ana must always know that the thief opened the door before the last gift.
     REFUSED 'the first ...' and 'the last ...' can't be part of what someone knows. Say which one by name, or leave it out
 For every door, Ana must always know who did not open the door.
-    REFUSED what someone knows is something that happened: 'knows who opened the door' or 'knows that Ana opened the door'. What is so can be believed: 'believes that the door is locked'
+    REFUSED someone knows one thing that happened, such as 'who opened the door' or 'that Ana opened the door', or one that is so, such as 'that the door is locked'
 For every door, Ana must always know that the thief did not open the door.
-    REFUSED what someone knows is something that happened: 'knows who opened the door' or 'knows that Ana opened the door'. What is so can be believed: 'believes that the door is locked'
+    REFUSED someone knows one thing that happened, such as 'who opened the door' or 'that Ana opened the door', or one that is so, such as 'that the door is locked'
 For every door, Ana must always know that every guard opened the door.
     REFUSED what someone knows takes names, without 'every' or a number. Write one sentence for each
 For every door, Ana must always know that Ana and the thief opened the door.
@@ -1967,9 +1967,9 @@ Ana must always know who opened the letter.
 Ana must always know who locked a door.
     REFUSED the word list doesn't say who can know what happened. Add a line such as 'character knows locking' under STATES
 Ana must always know who is awake.
-    REFUSED what someone knows is something that happened: 'knows who opened the door' or 'knows that Ana opened the door'. What is so can be believed: 'believes that the door is locked'
+    REFUSED someone knows one thing that happened, such as 'who opened the door' or 'that Ana opened the door', or one that is so, such as 'that the door is locked'
 Ana must always know that the thief is awake.
-    REFUSED what someone knows is something that happened: 'knows who opened the door' or 'knows that Ana opened the door'. What is so can be believed: 'believes that the door is locked'
+    = at every moment: Ana knows that the thief is awake at that moment
 Ana must always know who entered the vault.
     REFUSED the word list doesn't say who can know what happened. Add a line such as 'character knows entry' under STATES
 Ana must always know that the thief entered the vault.
@@ -2261,7 +2261,7 @@ Only at most 1 guard may open the oak door unless the thief is awake.
 Every guard must open or lock the oak door during the first story night.
     = for every guard: either (for every story night where there is no story night 2 where the start of the story night 2 is before the start of the story night: there is an opening of the oak door by the guard during the story night), or for every story night 3 where there is no story night 4 where the start of the story night 4 is before the start of the story night 3: there is a locking of the oak door by the guard during the story night 3
 How long was the oak door locked during a story night?
-    REFUSED 'how long' asks about the whole time, so leave the other time out
+    REFUSED ask 'how long' about one thing and one time
 While Ana is awake, Ana must not open any door and must not enter the kitchen.
     = (there is no door where there is an opening of the door by Ana where Ana is awake just before the opening), and there is no entry of the kitchen by Ana where Ana is awake just before the entry
 ## LOGS
@@ -2511,7 +2511,7 @@ Ana must believe that the thief believes that the baker is awake now.
 Ana must believe that the thief does not believe that the baker is awake now.
     = Ana believes that the thief does not believe that the baker is awake now
 Every clue that Ana already knows must be known by the thief now.
-    REFUSED 'already' needs a 'When ...' to say at which moment
+    = for every clue where Ana knows the clue now: the thief knows the clue now
 Every clue that Ana then knows must be known by the thief now.
     REFUSED 'then' needs a 'When ...' to say at which moment
 Every character that Ana saw for the first time during a story night must be awake now.
@@ -2595,3 +2595,1189 @@ Every 2 unlockings by the same person must be at least 2 s apart.
     = for every unlocking: for every unlocking 2 where the unlocking is not the unlocking 2, and the unlocking is by the character of the unlocking 2: the unlocking and the unlocking 2 are at least 2 s apart
 Every 2 unlockings by the same robot must be at least 2 s apart.
     REFUSED an unlocking is not by a robot
+## HOUSE
+Ana must lock every door, or the thief must leave the vault.
+    = either (for every door: there is a locking of the door by Ana), or there is a departure of the vault by the thief
+Ana must lock every door or the thief must leave the vault.
+    = either (for every door: there is a locking of the door by Ana), or there is a departure of the vault by the thief
+When a siren call starts, Ana must lock every door within 5 min after the start of the siren call, or the baker must wake the thief within 5 min after the start of the siren call.
+    = for every siren call: either (for every door: there is a locking of the door by Ana at most 5 min after the start of the siren call), or there is a waking of the thief by the baker at most 5 min after the start of the siren call
+When a siren call starts, Ana must lock every door within 5 min after the start of the siren call, or the baker must wake the thief.
+    REFUSED it has 2 readings:
+        [When a siren call starts, Ana must lock every door within 5 min after the start of the siren call], or the baker must wake the thief.
+        When a siren call starts, [Ana must lock every door within 5 min after the start of the siren call, or the baker must wake the thief].   (say by when to wake, for example 'within 10 s after ...')
+At every moment, every door must be locked, or the thief must be in the vault.
+    REFUSED it has 2 readings:
+        [At every moment, every door must be locked], or the thief must be in the vault.   (say when: 'already' (just before), 'then' (just after), 'always', 'throughout ...' or 'at the end of ...')
+        At every moment, [every door must be locked, or the thief must be in the vault].
+At every moment, [every door must be locked, or the thief must be in the vault].
+    = at every moment: either (for every door: the door is locked at that moment), or the thief is in the vault at that moment
+No guard may open any door, or Ana must lock the door.
+    REFUSED 'door' can't be reached from here: it belongs to another part of the sentence. Name it, or start with 'For every door X, ...' or 'There is a door X such that ...'
+For every door, Ana must lock the door, or the thief must not open the door.
+    = for every door: either (there is a locking of the door by Ana), or there is no opening of the door by the thief
+Ana opened a door and the baker entered the vault, or the thief entered the vault.
+    REFUSED it has 2 readings:
+        Ana opened a door and [the baker entered the vault, or the thief entered the vault].
+        [Ana opened a door and the baker entered the vault], or the thief entered the vault.
+Ana must lock every door, or the thief must leave the vault, unless the baker is awake now.
+    = either (for every door: there is a locking of the door by Ana), or either the baker is awake now, or there is a departure of the vault by the thief
+Either Ana must lock every door, or the thief must leave the vault.
+    REFUSED 'either' can mean exactly one. Leave it out: 'or' means at least one of them
+While Ana is awake, [Ana must not enter the vault, or the thief must not enter the vault].
+    = either (there is no entry of the vault by Ana where Ana is awake just before the entry), or there is no entry 2 of the vault by the thief where Ana is awake just before the entry 2
+If a key is red, Ana must have the key, or the thief must have the key.
+    = for every key: either the key is not red, or either Ana has the key, or the thief has the key
+## HOUSE
+If Ana has entered the vault, the thief must be in the vault now.
+    = either (there is no entry of the vault by Ana up to now), or the thief is in the vault now
+If Ana has entered the vault, the thief must be in the vault at the end of the first story night.
+    REFUSED it isn't clear whether 'has' counts up to that time. Put the time in front: 'At the end of ..., if ... has ..., ...'
+If Ana has entered the vault, the thief must not enter the vault.
+    = there is no entry of the vault by the thief where there is an entry (entry 2) of the vault by Ana before the entry
+If Ana has entered the vault, the thief must not be in the vault.
+    = at every moment when there is an entry of the vault by Ana up to that moment: the thief is not in the vault at that moment
+If Ana has entered the vault, the thief must lock every door.
+    REFUSED 'If ... has ...' goes with 'must not' or with something that lasts. For something to be done, say 'When ...' and by when
+If Ana has not entered the vault, no character may open any door.
+    = there is no character where there is a door where there is an opening of the door by the character where there is no entry of the vault by Ana before the opening
+If a guard has opened a door, the guard must not open the door.
+    = for every guard: for every door: there is no opening of the door by the guard where there is an opening (opening 2) of the door by the guard before the opening
+If Ana entered the vault, the thief must be in the vault now.
+    REFUSED 'if ... entered' can mean ever, or by then. For by then, say 'if ... has entered'
+When the thief opens a door, if Ana has entered the vault, the thief must lock the door within 5 s after the opening.
+    = for every door: for every opening of the door by the thief: either (there is no entry of the vault by Ana before the opening), or there is a locking of the door by the thief at most 5 s after the opening
+Ana must not enter the vault unless the baker has entered the kitchen.
+    = there is no entry of the vault by Ana where there is no entry 2 of the kitchen by the baker before the entry
+Ana must not enter the vault unless the baker entered the kitchen.
+    REFUSED 'unless ... entered' can mean ever, or by then. For by then, say 'unless ... has entered'
+Ana must always be awake unless the baker has entered the kitchen.
+    = at every moment: either (there is an entry of the kitchen by the baker up to that moment), or Ana is awake at that moment
+No character may open any door that the thief has opened.
+    = there is no character where there is a door where there is an opening of the door by the character where there is an opening (opening 2) of the door by the thief before the opening
+No character may open any door that the thief has already opened.
+    = there is no character where there is a door where there is an opening of the door by the character where there is an opening (opening 2) of the door by the thief before the opening
+No character may open any door that the thief already opened.
+    = there is no character where there is a door where there is an opening of the door by the character where there is an opening (opening 2) of the door by the thief before the opening
+No character may open any door that the thief has not opened.
+    = there is no character where there is a door where there is an opening of the door by the character where there is no opening 2 of the door by the thief before the opening
+No character may open any door that is already locked.
+    = there is no character where there is a door where there is an opening of the door by the character where the door is locked just before the opening
+No guard that has entered the vault may open any door.
+    = there is no guard where there is a door where there is an opening of the door by the guard where there is an entry of the vault by the guard before the opening
+No guard that has entered the vault may open or lock any door.
+    = there is no guard where there is a door where either (there is an opening of the door by the guard where there is an entry of the vault by the guard before the opening), or there is a locking of the door by the guard where there is an entry (entry 2) of the vault by the guard before the locking
+No guard that has entered the vault may be awake.
+    REFUSED say when: 'already' (just before), 'then' (just after), 'always', 'throughout ...' or 'at the end of ...'
+No guard that has entered the vault may be awake now.
+    = there is no guard where the guard is awake now, and there is an entry of the vault by the guard up to now
+Only a guard that has entered the vault may open a door.
+    = there is no door where there is an opening of the door where there is no guard where (there is an entry of the vault by the guard before the opening), and the opening is by the guard
+Every door that the thief has opened must be locked now.
+    = for every door where there is an opening of the door by the thief up to now: the door is locked now
+Every door that the thief has opened must be locked by Ana.
+    REFUSED it isn't clear by when that has happened. Start with 'At the end of ..., ...' or 'When ..., ...', and with 'When' say 'has already ...'. For at any time, leave out 'has': '... that Ana opened'
+Ana must open a door that the thief has opened.
+    = there is a door where there is an opening of the door by Ana where there is an opening (opening 2) of the door by the thief before the opening
+When the thief opens a door that Ana has opened, Ana must lock the door within 5 s after the opening.
+    = for every door: for every opening of the door by the thief where there is an opening (opening 2) of the door by Ana before the opening: there is a locking of the door by Ana at most 5 s after the opening
+When the thief enters the vault, Ana must already have locked every door.
+    = for every entry of the vault by the thief: for every door: there is a locking of the door by Ana before the entry
+When the thief enters the vault, Ana must have locked every door.
+    REFUSED say when: 'already' (just before), 'then' (just after), 'always', 'throughout ...' or 'at the end of ...'
+When the thief enters the vault, no character may open any door that the thief has opened.
+    REFUSED say when: 'already' (just before), 'then' (just after), 'always', 'throughout ...' or 'at the end of ...'
+Ana must have opened every door at the end of every story night.
+    = for every door: for every story night: there is an opening of the door by Ana before the end of the story night
+Ana must not have opened any door at the end of the first story night.
+    = there is no door where there is a story night where (there is no story night 2 where the start of the story night 2 is before the start of the story night), and there is an opening of the door by Ana before the end of the story night
+Ana must have opened the vault.
+    REFUSED the word list says you open a door, not a room
+At the end of every story night, Ana must have entered the vault at least 2 times.
+    = for every story night: there are at least 2 entries of the vault by Ana before the end of the story night
+At the end of every story night, every door that has been opened by Ana must be locked.
+    = for every story night: for every door where there is an opening of the door by Ana before the end of the story night: the door is locked at the end of the story night
+Ana has entered the vault.
+    = there is an entry of the vault by Ana up to now
+Ana has not entered the vault.
+    = there is no entry of the vault by Ana up to now
+Has Ana entered the vault?
+    = yes: there is an entry of the vault by Ana up to now
+Had Ana entered the vault at the end of the first story night?
+    = yes: there is a story night where (there is no story night 2 where the start of the story night 2 is before the start of the story night), and there is an entry of the vault by Ana before the end of the story night
+Which doors has Ana opened?
+    = list: there is a door where there is an opening of the door by Ana up to now
+How many doors has Ana opened?
+    = number: there is a door where there is an opening of the door by Ana up to now
+Which doors have been opened?
+    = list: there is a door where there is an opening of the door up to now
+Which guards have not entered the vault?
+    = list: there is a guard where there is no entry of the vault by the guard up to now
+Which doors that Ana has opened are locked now?
+    = list: there is a door where (there is an opening of the door by Ana up to now), and the door is locked now
+Ana opened a door that the thief had opened.
+    = there is a door where there is an opening of the door by Ana where there is an opening (opening 2) of the door by the thief before the opening
+Ana opened every door that the thief had opened.
+    REFUSED it isn't clear by when that has happened. Start with 'At the end of ..., ...' or 'When ..., ...', and with 'When' say 'has already ...'. For at any time, leave out 'has': '... that Ana opened'
+The thief must not open more than 2 doors that Ana has opened.
+    = it is not so that (for more than 2 doors: there is an opening of the door by the thief where there is an opening (opening 2) of the door by Ana before the opening)
+The thief must not open any door that Ana has opened at least 2 times.
+    REFUSED it has 2 readings:
+        The thief must not open any door that Ana has [opened at least 2 times].
+        The thief must not open any door that Ana [has opened] at least 2 times.   (it isn't clear by when that has happened. Start with 'At the end of ..., ...' or 'When ..., ...', and with 'When' say 'has already ...'. For at any time, leave out 'has': '... that Ana opened')
+No guard that has entered the vault may sing.
+    REFUSED 'sing' is not in the language or the word list
+While Ana has entered the vault, the thief must not enter the vault.
+    REFUSED say 'If ... has ...' for what has happened by then
+Ana must never have entered the vault.
+    = at no moment: there is an entry of the vault by Ana up to that moment
+If Ana has entered the vault during the first story night, the thief must not enter the vault.
+    REFUSED 'the first ...' and 'the last ...' can't go in a 'When', 'If' or 'While' clause. Put them in the rule, as in '... within 5 s after the first story night'
+Ana must not give any key that has been hidden in the kitchen to the thief.
+    REFUSED it has 2 readings:
+        Ana must not give any key that has [been hidden in the kitchen] to the thief.
+        Ana must not give any key that [has been hidden] in the kitchen to the thief.   (say when: 'already' (just before), 'then' (just after), 'always', 'throughout ...' or 'at the end of ...')
+There must be a guard that has entered the vault.
+    REFUSED it isn't clear by when that has happened. Start with 'At the end of ..., ...' or 'When ..., ...', and with 'When' say 'has already ...'. For at any time, leave out 'has': '... that Ana opened'
+Ana must not open any door that has been opened by a guard that has entered the vault.
+    REFUSED it isn't clear by when that has happened. Start with 'At the end of ..., ...' or 'When ..., ...', and with 'When' say 'has already ...'. For at any time, leave out 'has': '... that Ana opened'
+At the end of the first story night, if Ana has entered the vault, the thief must be in the vault.
+    = for every story night where there is no story night 2 where the start of the story night 2 is before the start of the story night: either (there is no entry of the vault by Ana before the end of the story night), or the thief is in the vault at the end of the story night
+If Ana has entered the vault, the thief must always be in the vault.
+    REFUSED it isn't clear whether 'has' counts up to that time. Put the time in front: 'At the end of ..., if ... has ..., ...'
+If Ana has entered the vault, the thief must never be in the vault.
+    = at every moment when there is an entry of the vault by Ana up to that moment: the thief is not in the vault at that moment
+If Ana has entered the vault and is awake, the thief must be in the vault.
+    REFUSED say 'While ...' for something that can change, and write a rule of its own for what has happened
+Every door that the thief has opened must be locked at the end of every story night.
+    REFUSED it isn't clear by when that has happened. Start with 'At the end of ..., ...' or 'When ..., ...', and with 'When' say 'has already ...'. For at any time, leave out 'has': '... that Ana opened'
+No guard may open any door unless the guard has entered the vault or has locked the door.
+    = there is no guard where there is a door where there is an opening of the door by the guard where it is not so that (either (there is an entry of the vault by the guard before the opening), or there is a locking of the door by the guard before the opening)
+Every guard that has entered the vault must be in the vault now.
+    = for every guard where there is an entry of the vault by the guard up to now: the guard is in the vault now
+Which guards that have entered the vault have opened a door?
+    = list: there is a guard where (there is an entry of the vault by the guard up to now), and there is a door where there is an opening of the door by the guard up to now
+Has every guard entered the vault?
+    = yes: for every guard: there is an entry of the vault by the guard up to now
+No guard that has entered the vault may open any door at least 2 times.
+    REFUSED it isn't clear by when that has happened. Start with 'At the end of ..., ...' or 'When ..., ...', and with 'When' say 'has already ...'. For at any time, leave out 'has': '... that Ana opened'
+At least 2 guards that have entered the vault must each open a door.
+    = for at least 2 guards: there is a door where there is an opening of the door by the guard where there is an entry of the vault by the guard before the opening
+At least 2 guards that have entered the vault must each open every door.
+    REFUSED it isn't clear by when that has happened. Start with 'At the end of ..., ...' or 'When ..., ...', and with 'When' say 'has already ...'. For at any time, leave out 'has': '... that Ana opened'
+No guard that has entered the vault may open any door or be in the kitchen now.
+    = there is no guard where either (there is a door where there is an opening of the door by the guard where there is an entry of the vault by the guard before the opening), or the guard is in the kitchen now, and there is an entry (entry 2) of the vault by the guard up to now
+No guard that has entered the vault may open any door or be in the kitchen.
+    REFUSED say when: 'already' (just before), 'then' (just after), 'always', 'throughout ...' or 'at the end of ...'
+Ana must then have opened a door.
+    REFUSED 'then' needs a 'When ...' to say at which moment
+When the thief opens a door, Ana must then have locked the door.
+    = for every door: for every opening of the door by the thief: there is a locking of the door by Ana up to the opening
+When the thief opens a door, Ana must have already locked the door.
+    = for every door: for every opening of the door by the thief: there is a locking of the door by Ana before the opening
+If the vault is a room and Ana has entered the vault, Ana must not enter the vault.
+    REFUSED it isn't a sentence this language knows. It could be followed up to 'If the vault is a room and Ana'
+Ana already entered the vault.
+    REFUSED 'already' is by then, and it isn't clear by when. For up to now, say '... has ...'
+## LOGS
+No client may retry any request that [has failed].
+    = there is no client where there is a request where there is a retry of the request by the client where there is a failure of the request before the retry
+If a deploy has failed, no admin may approve the deploy.
+    = for every deploy: there is no admin where there is an approval of the deploy by the admin where there is a failure of the deploy before the approval
+No admin may approve any deploy that has been approved by the owner of a service.
+    REFUSED the word list doesn't give a deploy a 'of ...'
+Which requests have been answered by the server?
+    = list: there is a request where there is an answer of the request by the server up to now
+Every request must have been answered by the server at the end of every maintenance.
+    = for every request: for every maintenance: there is an answer of the request by the server before the end of the maintenance
+## HOUSE
+There must always be a guard in the vault.
+    = at every moment: there is a guard where the guard is in the vault at that moment
+There must always be at least 2 guards in the vault.
+    = at every moment: for at least 2 guards: the guard is in the vault at that moment
+There was always a guard in the vault.
+    = at every moment: there is a guard where the guard is in the vault at that moment
+There must never be more than 3 characters in the vault.
+    = at every moment: it is not so that (for more than 3 characters: the character is in the vault at that moment)
+There must never be any guard in the vault.
+    = at every moment: there is no guard where the guard is in the vault at that moment
+There were never any guards in the vault.
+    = at every moment: there is no guard where the guard is in the vault at that moment
+There must be a guard in the vault throughout every siren call.
+    REFUSED it isn't clear whether that is the same one each time. If not, put the time in front: 'Throughout ..., there must ...'. If it is, say 'For every ... X, there must be ... that ... X'
+There must be a guard in the vault throughout the first siren call.
+    REFUSED it isn't clear whether that is the same one each time. If not, put the time in front: 'Throughout ..., there must ...'. If it is, say 'For every ... X, there must be ... that ... X'
+There must be a guard in the vault at the end of every siren call.
+    REFUSED it isn't clear whether that is the same one each time. If not, put the time in front: 'At the end of ..., there must ...'. If it is, say 'For every ... X, there must be ... that ... X'
+There must be a guard in the vault at the end of the first siren call.
+    = for every siren call where there is no siren call 2 where the start of the siren call 2 is before the start of the siren call: there is a guard where the guard is in the vault at the end of the siren call
+There must not be more than 3 characters in the vault at the end of the first siren call.
+    = for every siren call where there is no siren call 2 where the start of the siren call 2 is before the start of the siren call: it is not so that (for more than 3 characters: the character is in the vault at the end of the siren call)
+There must be a guard in the vault at some moment during the first siren call.
+    = for every siren call where there is no siren call 2 where the start of the siren call 2 is before the start of the siren call: at some moment when it is in the siren call: there is a guard where the guard is in the vault at that moment
+There must be an opening at the end of every siren call.
+    REFUSED 'at the ...' goes with something that lasts
+There must be a guard in the vault now.
+    = there is a guard where the guard is in the vault now
+There must not be any guard in the vault now.
+    = there is no guard where the guard is in the vault now
+There must always be a siren call.
+    REFUSED nothing in this sentence can change from one moment to the next, so leave the time out
+There must always be a guard.
+    REFUSED nothing in this sentence can change from one moment to the next, so leave the time out
+There must be a guard now.
+    REFUSED nothing in this sentence can change from one moment to the next, so leave the time out
+There were at least 2 guards in the vault at the end of the first story night.
+    = for every story night where there is no story night 2 where the start of the story night 2 is before the start of the story night: for at least 2 guards: the guard is in the vault at the end of the story night
+There must be an opening within 5 s after the first siren call.
+    REFUSED a siren call lasts, so say 'the end of' or 'the start of' it
+There must be an opening during every story night.
+    REFUSED it isn't clear whether there is one opening for all, or one for every story night. Say 'For every story night X, ...', or for one: 'that happens ...'
+While the thief is in the vault, there must always be a guard in the vault.
+    REFUSED 'While ...' goes with 'must not' or with something that lasts. For something to be done, say 'When ...' and by when
+There must always be a guard that is taller than the thief in the vault.
+    = at every moment: there is a guard where the height of the guard is more than the height of the thief, and the guard is in the vault at that moment
+There must always be a guard in the vault or the kitchen.
+    = at every moment: there is a guard where either the guard is in the vault at that moment, or the guard is in the kitchen at that moment
+There is always a guard in the vault.
+    = at every moment: there is a guard where the guard is in the vault at that moment
+There must always be a guard in the vault, or the thief must never be in the vault.
+    = either (at every moment: there is a guard where the guard is in the vault at that moment), or at no moment: the thief is in the vault at that moment
+## HOUSE
+Ana must be at least twice as tall as the thief.
+    REFUSED 'as': compare the amounts themselves: 'the ... of ... must be the ... of ...'. For how many, say 'the number of ... must be the number of ...'
+The height of Ana must be at least twice the height of the thief.
+    = the height of Ana is at least 2 times the height of the thief
+The height of Ana must be at least 50% of the height of the thief.
+    = the height of Ana is at least 0.5 times the height of the thief
+The height of Ana must be at most half the height of the thief.
+    = the height of Ana is at most 0.5 times the height of the thief
+The height of Ana must be at most half of the height of the thief.
+    = the height of Ana is at most 0.5 times the height of the thief
+The height of Ana must be at least 1.5 times the height of the thief.
+    = the height of Ana is at least 1.5 times the height of the thief
+The height of Ana must be 3 times larger than the height of the thief.
+    REFUSED '3 times' can mean exactly or at least. Say which
+The height of Ana must be larger than the height of the thief.
+    = the height of Ana is more than the height of the thief
+The height of Ana must be at least 5 cm larger than the height of the thief.
+    = the height of Ana is at least 5 cm more than the height of the thief
+The height of Ana plus the height of the thief must be at most 400 cm.
+    = the height of Ana plus the height of the thief is at most 400 cm
+The height of Ana and the height of the thief must together be at most 400 cm.
+    = the height of Ana plus the height of the thief is at most 400 cm
+The height of Ana must be more than twice the height of the thief plus 5 cm.
+    REFUSED it has 2 readings:
+        The height of Ana must be more than twice [the height of the thief plus 5 cm].
+        The height of Ana must be more than [twice the height of the thief] plus 5 cm.
+The height of Ana must be more than [twice the height of the thief] plus 5 cm.
+    = the height of Ana is more than 5 cm more than 2 times the height of the thief
+The height of Ana must be more than the height of the thief minus 5 cm.
+    = the height of Ana is more than 5 cm less than the height of the thief
+The height of Ana must be more than the height of the thief plus the height of the baker.
+    = the height of Ana is more than the height of the thief plus the height of the baker
+The height of Ana minus the height of the thief must be more than 5 cm.
+    = the height of Ana minus the height of the thief is more than 5 cm
+Ana must be taller than the height of the thief plus 5 cm.
+    = the height of Ana is more than 5 cm more than the height of the thief
+Every character must be taller than half the average height of all guards.
+    = for every character: either (there is no guard), or the height of the character is more than 0.5 times the average height of all guards
+Every guard must be shorter than twice the height of every dog.
+    REFUSED the word list doesn't give a dog a height: a character or a door has one
+The height of Ana plus the price of the coin must be more than 5 cm.
+    REFUSED the word list doesn't give a treasure a price: a door has one
+The height of Ana must be at least the height of Ana.
+    REFUSED nothing can be compared with itself
+The height of Ana must be at least twice the height of Ana.
+    REFUSED nothing can be compared with itself
+The height of Ana must be at least 0 times the height of the thief.
+    REFUSED a multiple is more than 0
+How much taller is Ana than the thief?
+    = more: the height of Ana minus the height of the thief
+How much shorter is Ana than the thief?
+    = more: the height of the thief minus the height of Ana
+How much taller is every guard than the thief?
+    REFUSED ask about one thing at a time: give a name, or say 'the first ...' or 'the last ...'
+How much larger is the height of Ana than the height of the thief?
+    = more: the height of Ana minus the height of the thief
+## LOGS
+The size of every answer must be at most twice the size of the request.
+    REFUSED no request has been mentioned that 'the request' could mean
+Every answer must be smaller than half the size of the request.
+    REFUSED no request has been mentioned that 'the request' could mean
+The delay of every answer must be at most 5 times the average delay of all answers.
+    = for every answer: either (there is no answer 2), or the delay of the answer is at most 5 times the average delay of all answers
+The cost of every deploy must be at most 50% of the total cost of all deploys.
+    = for every deploy: the cost of the deploy is at most 0.5 times the total cost of all deploys
+## DOORS
+Ana must be richer now than at the end of the first siren call.
+    = for every siren call where there is no siren call 2 where the start of the siren call 2 is before the start of the siren call: the purse of Ana now is more than the purse of Ana at the end of the siren call
+The purse of Ana must be larger now than it was at the end of the first siren call.
+    = for every siren call where there is no siren call 2 where the start of the siren call 2 is before the start of the siren call: the purse of Ana now is more than the purse of Ana at the end of the siren call
+The purse of Ana now must be larger than the purse of Ana at the end of the first siren call.
+    REFUSED 'first': say 'for the first time', or put it in the rule: '... after the first failure'
+The purse of Ana must be larger now than the purse of Ana at the end of the first siren call.
+    = for every siren call where there is no siren call 2 where the start of the siren call 2 is before the start of the siren call: the purse of Ana now is more than the purse of Ana at the end of the siren call
+At the end of every story night, Ana must be richer than at the start of the story night.
+    = for every story night: the purse of Ana at the end of the story night is more than the purse of Ana at the start of the story night
+At the end of every story night, Ana must be richer than she was at the start of the story night.
+    REFUSED 'she': repeat 'the ...'
+At the end of every story night, the purse of Ana must be at least 5 euros larger than at the start of the story night.
+    = for every story night: the purse of Ana at the end of the story night is at least 5 euros more than the purse of Ana at the start of the story night
+At the end of every story night, the purse of Ana must be at most twice the purse of Ana at the start of the story night.
+    = for every story night: the purse of Ana at the end of the story night is at most 2 times the purse of Ana at the start of the story night
+At the end of every story night, Ana must be richer than the thief was at the start of the story night.
+    = for every story night: the purse of Ana at the end of the story night is more than the purse of the thief at the start of the story night
+At the end of every story night, Ana must be richer than the thief.
+    = for every story night: the purse of Ana is more than the purse of the thief, both at the end of the story night
+At the end of every story night, the purse of Ana plus the purse of the thief must be at most 50 euros.
+    = for every story night: the purse of Ana plus the purse of the thief is at most 50 euros, both at the end of the story night
+When Ana pays the thief, the purse of the thief must then be larger than it was just before the payment.
+    = for every payment of the thief by Ana: the purse of the thief just after the payment is more than the purse of the thief just before the payment
+When Ana pays the thief, the purse of the thief just after the payment must be larger than the purse of the thief just before the payment.
+    = for every payment of the thief by Ana: the purse of the thief just after the payment is more than the purse of the thief just before the payment
+When Ana pays the thief, the thief must then be richer than just before the payment.
+    = for every payment of the thief by Ana: the purse of the thief just after the payment is more than the purse of the thief just before the payment
+When Ana pays the thief, the worth of the payment must be at most half the purse of Ana just before the payment.
+    = for every payment of the thief by Ana: the worth of the payment is at most 0.5 times the purse of Ana just before the payment
+When Ana pays the thief, the worth of the payment must be at most half the purse of Ana.
+    REFUSED say when: 'already' (just before), 'then' (just after), 'always', 'throughout ...' or 'at the end of ...'
+The worth of every payment must be at most the purse of the payer of the payment just before the payment.
+    = for every payment: the worth of the payment is at most the purse of the payer of the payment just before the payment
+The worth of every payment by Ana must be at most 50% of the purse of Ana just before the payment.
+    = for every payment by Ana: the worth of the payment is at most 0.5 times the purse of Ana just before the payment
+The purse of Ana must always be at least twice the purse of the thief.
+    = at every moment: the purse of Ana is at least 2 times the purse of the thief, both at that moment
+The purse of Ana must never be more than the purse of the thief plus 5 euros.
+    = at no moment: the purse of Ana is more than 5 euros more than the purse of the thief, both at that moment
+The purse of Ana just before every payment must be more than 5 euros.
+    = for every payment: the purse of Ana is more than 5 euros just before the payment
+The purse of Ana must be more than the purse of the thief just before every payment.
+    REFUSED the other amount needs a time too
+Ana must be taller than at the end of the first siren call.
+    REFUSED that never changes, so it takes no time
+Ana must be richer than at the end of the first siren call.
+    REFUSED say when: 'already' (just before), 'then' (just after), 'always', 'throughout ...' or 'at the end of ...'
+Ana must always be richer than at the end of the first siren call.
+    = at every moment: for every siren call where there is no siren call 2 where the start of the siren call 2 is before the start of the siren call: the purse of Ana at that moment is more than the purse of Ana at the end of the siren call
+How much richer was Ana at the end of the first siren call than at the start of the first siren call?
+    = more: for every siren call where there is no siren call 2 where the start of the siren call 2 is before the start of the siren call: for every siren call 3 where there is no siren call 4 where the start of the siren call 4 is before the start of the siren call 3: the purse of Ana at the end of the siren call minus the purse of Ana at the start of the siren call 3
+How much richer is Ana than the thief?
+    REFUSED say at which moment: 'now' or 'at the end of ...'
+How much richer is Ana than the thief now?
+    = more: the purse of Ana minus the purse of the thief, both now
+How much richer was Ana than the thief at the end of the first siren call?
+    = more: for every siren call where there is no siren call 2 where the start of the siren call 2 is before the start of the siren call: the purse of Ana minus the purse of the thief, both at the end of the siren call
+How much taller is Ana than the thief now?
+    REFUSED this never changes, so it takes no time
+What was the purse of Ana at the end of the first siren call?
+    = amount: for every siren call where there is no siren call 2 where the start of the siren call 2 is before the start of the siren call: the purse of Ana at the end of the siren call
+What is the purse of Ana plus the purse of the thief now?
+    = amount: the purse of Ana plus the purse of the thief, both now
+The purse of Ana must be at least 2 euros more than it was at the start of the first siren call at the end of the first siren call.
+    = for every siren call where there is no siren call 2 where the start of the siren call 2 is before the start of the siren call: for every siren call 3 where there is no siren call 4 where the start of the siren call 4 is before the start of the siren call 3: the purse of Ana at the end of the siren call 3 is at least 2 euros more than the purse of Ana at the start of the siren call
+The purse of Ana must be at least 2 euros larger now than it was at the end of the siren call.
+    REFUSED no siren call has been mentioned that 'the siren call' could mean
+The vault must be warmer now than it was at the end of the last siren call.
+    REFUSED 'temperature' never changes, so it takes no time and no count
+The vault must be cosier now than it was at the end of the last siren call.
+    = for every siren call where there is no siren call 2 where the start of the siren call 2 is after the start of the siren call: the warmth of the vault now is more than the warmth of the vault at the end of the siren call
+Ana must be richer now than the thief was at the end of the last siren call.
+    = for every siren call where there is no siren call 2 where the start of the siren call 2 is after the start of the siren call: the purse of Ana now is more than the purse of the thief at the end of the siren call
+Ana must be richer now than it was at the end of the last siren call.
+    REFUSED 'it' has nothing to refer to. For a person, repeat 'the ...'
+What was the average purse of all guards plus the purse of the thief at the end of the last siren call?
+    = amount: for every siren call where there is no siren call 2 where the start of the siren call 2 is after the start of the siren call: the average purse of all guards plus the purse of the thief, both at the end of the siren call
+The purse of Ana plus the purse of the thief at the end of every story night must be at most 50 euros.
+    = for every story night: the purse of Ana plus the purse of the thief is at most 50 euros, both at the end of the story night
+The purse of Ana at the end of the first siren call must be larger than the purse of the thief.
+    REFUSED the other amount needs a time too
+The height of Ana must be more than the height of the thief at the end of the last siren call.
+    REFUSED 'height' never changes, so it takes no time and no count
+Ana must be richer now than the baker and the thief were at the end of the last siren call.
+    = for every siren call where there is no siren call 2 where the start of the siren call 2 is after the start of the siren call: the purse of Ana now is more than the purse of the baker at the end of the siren call, and the purse of Ana now is more than the purse of the thief at the end of the siren call
+## DOORS
+The purse of Ana and the purse of the thief must together always be at most 50 euros.
+    = at every moment: the purse of Ana plus the purse of the thief is at most 50 euros, both at that moment
+The purse of Ana and the purse of the thief must together be at most 50 euros at the end of every story night.
+    = for every story night: the purse of Ana plus the purse of the thief is at most 50 euros, both at the end of the story night
+The purse of Ana, the purse of the baker and the purse of the thief must together never be more than 50 euros.
+    = at no moment: the purse of Ana plus the purse of the baker plus the purse of the thief is more than 50 euros, all at that moment
+The purse of Ana and the purse of the thief must together be at most 50 euros.
+    REFUSED say when: 'already' (just before), 'then' (just after), 'always', 'throughout ...' or 'at the end of ...'
+The height of Ana and the height of the thief must not together be more than 400 cm.
+    = the height of Ana plus the height of the thief is not more than 400 cm
+When Ana pays the thief, the purse of Ana and the purse of the thief must then together be more than 5 euros.
+    = for every payment of the thief by Ana: the purse of Ana plus the purse of the thief is more than 5 euros, both just after the payment
+How much richer was Ana than the thief at the end of every siren call?
+    = more: for every siren call: the purse of Ana minus the purse of the thief, both at the end of the siren call
+## HOUSE
+The tallest guard must be awake at the end of every story night.
+    = for every guard where there is no guard 2 where the height of the guard 2 is more than the height of the guard: for every story night: the guard is awake at the end of the story night
+The tallest guard must open a door.
+    = for every guard where there is no guard 2 where the height of the guard 2 is more than the height of the guard: there is a door where there is an opening of the door by the guard
+The tallest guard must not open any door.
+    = for every guard where there is no guard 2 where the height of the guard 2 is more than the height of the guard: there is no door where there is an opening of the door by the guard
+Ana must be the tallest guard.
+    = there is no guard where the height of the guard is more than the height of Ana
+Ana must not be the tallest guard.
+    = there is a guard where the height of the guard is more than the height of Ana
+Ana must be the tallest.
+    REFUSED say of whom or of what: 'the tallest ...'
+Ana must be the tallest of all guards.
+    = there is no guard where the height of the guard is more than the height of Ana
+Ana must be the shortest character in the vault at the end of every story night.
+    = for every story night: Ana is in the vault at the end of the story night, and there is no character where the character is in the vault at the end of the story night, and the height of the character is less than the height of Ana
+The tallest character in the vault must be awake now.
+    REFUSED say when: 'already' (just before), 'then' (just after), 'always', 'throughout ...' or 'at the end of ...'
+The heaviest key must be in the vault now.
+    = for every key where there is no key 2 where the weight of the key 2 is more than the weight of the key: the key is in the vault now
+The baker must give the heaviest key to Ana.
+    = for every key where there is no key 2 where the weight of the key 2 is more than the weight of the key: there is a gift of the key by the baker to Ana
+Ana must be taller than the shortest guard.
+    = for every guard where there is no guard 2 where the height of the guard 2 is less than the height of the guard: the height of Ana is more than the height of the guard
+No guard may be the tallest character.
+    = there is no guard where there is no character where the height of the character is more than the height of the guard
+Every guard must be the tallest guard.
+    = for every guard: there is no guard 2 where the height of the guard 2 is more than the height of the guard
+Who is the tallest?
+    = list: there is a character where there is no character 2 where the height of the character 2 is more than the height of the character
+Who is the tallest guard?
+    = list: there is a guard where there is no guard 2 where the height of the guard 2 is more than the height of the guard
+Which guard is the tallest?
+    = list: there is a guard where there is no guard 2 where the height of the guard 2 is more than the height of the guard
+Which guard is the shortest?
+    = list: there is a guard where there is no guard 2 where the height of the guard 2 is less than the height of the guard
+What is the height of the tallest guard?
+    = amount: for every guard where there is no guard 2 where the height of the guard 2 is more than the height of the guard: the height of the guard
+Is Ana the tallest guard?
+    = yes: there is no guard where the height of the guard is more than the height of Ana
+Ana was the tallest guard.
+    = there is no guard where the height of the guard is more than the height of Ana
+The tallest guard opened every door.
+    = there is a guard where (there is no guard 2 where the height of the guard 2 is more than the height of the guard), and for every door: there is an opening of the door by the guard
+When the tallest guard opens a door, Ana must sing.
+    REFUSED 'sing' is not in the language or the word list
+Every door that the tallest guard opens must be locked by Ana.
+    = for every door where there is a guard where (there is no guard 2 where the height of the guard 2 is more than the height of the guard), and there is an opening of the door by the guard: there is a locking of the door by Ana
+A guard that is the tallest guard must open a door.
+    REFUSED 'a guard must' can mean every one, or some one. Say 'every ...', or 'There must be ... that ...'
+If a guard is the tallest guard, the guard must not open any door.
+    = for every guard: either there is a guard (guard 2) where the height of the guard 2 is more than the height of the guard, or there is no door where there is an opening of the door by the guard
+Only the tallest guard may open a door.
+    REFUSED after 'only', give a name or say 'a ...'
+The tallest guard in the kitchen must open a door.
+    REFUSED say when: 'already' (just before), 'then' (just after), 'always', 'throughout ...' or 'at the end of ...'
+The second tallest guard must open a door.
+    REFUSED it isn't a sentence this language knows
+When a guard that is the tallest guard opens a door, the baker must lock the door after the opening.
+    REFUSED say by when to lock, for example 'within 10 s after ...'
+Who is the tallest guard in the vault now?
+    = list: there is a guard where the guard is in the vault now, and there is no guard 2 where the guard 2 is in the vault now, and the height of the guard 2 is more than the height of the guard
+Which door is the tallest?
+    = list: there is a door where there is no door 2 where the height of the door 2 is more than the height of the door
+Who is awake and is the tallest now?
+    REFUSED that never changes, so it takes no time and no count
+Only a guard that is the tallest guard may open a door.
+    = there is no door where there is an opening of the door where there is no guard where (there is no guard 2 where the height of the guard 2 is more than the height of the guard), and the opening is by the guard
+Which characters are not the tallest?
+    = list: there is a character where there is a character (character 2) where the height of the character 2 is more than the height of the character
+Every character must be the shortest guard.
+    = for every character: the character is a guard, and there is no guard where the height of the guard is less than the height of the character
+## LOGS
+The largest request must be answered within 5 s after the request.
+    = for every request where there is no request 2 where the size of the request 2 is more than the size of the request: there is an answer of the request at most 5 s after the request
+Which request was the largest?
+    = list: there is a request where there is no request 2 where the size of the request 2 is more than the size of the request
+Which request is the largest?
+    = list: there is a request where there is no request 2 where the size of the request 2 is more than the size of the request
+The size of the largest request must be less than 5 MB.
+    = for every request where there is no request 2 where the size of the request 2 is more than the size of the request: the size of the request is less than 5 MB
+Who sent the largest request?
+    REFUSED 'sent' is not in the language or the word list
+Which answer was the slowest?
+    = list: there is an answer where there is no answer 2 where the delay of the answer 2 is more than the delay of the answer
+The slowest answer must be smaller than 5 MB.
+    = for every answer where there is no answer 2 where the delay of the answer 2 is more than the delay of the answer: the size of the answer is less than 5 MB
+The server must answer the largest request.
+    = for every request where there is no request 2 where the size of the request 2 is more than the size of the request: there is an answer of the request by the server
+For every maintenance, the largest request during the maintenance must be answered.
+    = for every maintenance: for every request during the maintenance where there is no request 2 during the maintenance where the size of the request 2 is more than the size of the request: there is an answer of the request
+During every maintenance, the largest request must be answered.
+    REFUSED that can be the largest request of all, or of those in that time. Say 'For every ... X, ... the largest request during X ...', or leave the other time out
+No request may be retried after the largest request.
+    = there is no request where there is a retry of the request where there is a request (request 2) where (there is no request 3 where the size of the request 3 is more than the size of the request 2), and the retry is after the request 2
+## DOORS
+The richest guard must be awake at the end of every siren call.
+    REFUSED who is the richest can change, so put a time in front: 'At the end of ..., the richest guard ...'
+At the end of every siren call, the richest guard must be awake.
+    = for every siren call: for every guard where there is no guard 2 where the purse of the guard 2 is more than the purse of the guard, both at the end of the siren call: the guard is awake at the end of the siren call
+At the end of every siren call, Ana must be the richest guard.
+    = for every siren call: there is no guard where the purse of the guard is more than the purse of Ana, both at the end of the siren call
+Ana must be the richest guard at the end of every siren call.
+    = for every siren call: there is no guard where the purse of the guard is more than the purse of Ana, both at the end of the siren call
+Ana must always be the richest guard.
+    = at every moment: there is no guard where the purse of the guard is more than the purse of Ana, both at that moment
+Ana must be the richest guard.
+    REFUSED say when: 'already' (just before), 'then' (just after), 'always', 'throughout ...' or 'at the end of ...'
+Who is the richest guard now?
+    = list: there is a guard where there is no guard 2 where the purse of the guard 2 is more than the purse of the guard, both now
+Who is the richest now?
+    = list: there is a character where there is no character 2 where the purse of the character 2 is more than the purse of the character, both now
+Who was the richest character at the end of the first siren call?
+    = list: there is a character where there is a siren call where (there is no siren call 2 where the start of the siren call 2 is before the start of the siren call), and there is no character 2 where the purse of the character 2 is more than the purse of the character, both at the end of the siren call
+The coldest room must always be locked.
+    REFUSED the word list doesn't let a room be 'locked'
+The coldest room must not be the vault.
+    = for every room where there is no room 2 where the temperature of the room 2 is less than the temperature of the room: the room is not the vault
+Ana must never be in the coldest room.
+    = at no moment: there is a room where (there is no room 2 where the temperature of the room 2 is less than the temperature of the room), and Ana is in the room at that moment
+When Ana pays the thief, Ana must then be the poorest guard.
+    = for every payment of the thief by Ana: there is no guard where the purse of the guard is less than the purse of Ana, both just after the payment
+What was the purse of the richest guard at the end of the last siren call?
+    = amount: for every siren call where there is no siren call 2 where the start of the siren call 2 is after the start of the siren call: for every guard where there is no guard 2 where the purse of the guard 2 is more than the purse of the guard, both at the end of the siren call: the purse of the guard at the end of the siren call
+The payment with a worth of more than 5 euros must come before the largest payment.
+    REFUSED 'largest' is not in the language or the word list
+## HOUSE
+The number of guards in the vault must always be at least 2.
+    = at every moment: the number of guards for which the guard is in the vault at that moment is at least 2
+The number of guards in the vault must be at least 2.
+    REFUSED say when: 'already' (just before), 'then' (just after), 'always', 'throughout ...' or 'at the end of ...'
+At the end of every story night, the number of guards in the vault must be at least 2.
+    = for every story night: the number of guards for which the guard is in the vault at the end of the story night is at least 2
+The number of guards must be at least 2.
+    = the number of guards is at least 2
+The number of doors that Ana opened must be more than the number of doors that the thief opened.
+    = the number of doors for which there is an opening of the door by Ana is more than the number of doors 2 for which there is an opening (opening 2) of the door 2 by the thief
+The number of guards in the vault must always be at least twice the number of guards in the kitchen.
+    = at every moment: the number of guards for which the guard is in the vault at that moment is at least 2 times the number of guards 2 for which the guard 2 is in the kitchen at that moment
+The number of guards in the vault must be at least 2 cm.
+    REFUSED a number of things has no unit
+Ana must open more doors than the thief.
+    = the number of doors for which there is an opening of the door by Ana is more than the number of doors 2 for which there is an opening (opening 2) of the door 2 by the thief
+Ana must open at least 2 more doors than the thief.
+    = the number of doors for which there is an opening of the door by Ana is at least 2 more than the number of doors 2 for which there is an opening (opening 2) of the door 2 by the thief
+Ana must open 2 more doors than the thief.
+    REFUSED '2 more' can mean exactly that much, or at least that much. Say which
+Ana must not open more doors than the thief.
+    = the number of doors for which there is an opening of the door by Ana is not more than the number of doors 2 for which there is an opening (opening 2) of the door 2 by the thief
+Ana must open fewer doors than every guard.
+    = for every guard: either Ana is the guard, or the number of doors for which there is an opening of the door by Ana is less than the number of doors 2 for which there is an opening (opening 2) of the door 2 by the guard
+Ana must open more doors than every guard.
+    = for every guard: either Ana is the guard, or the number of doors for which there is an opening of the door by Ana is more than the number of doors 2 for which there is an opening (opening 2) of the door 2 by the guard
+Ana must see more characters than the thief.
+    REFUSED that can mean more than someone else does, or more than only that one. Say '... than ... does'
+Ana must see more characters than the thief does.
+    = the number of characters for which there is a sighting of the character by Ana is more than the number of characters 2 for which there is a sighting (sighting 2) of the character 2 by the thief
+Every guard must open more doors than the thief during every story night.
+    REFUSED it isn't clear whether that counts for each one or for all of them together. Put the time in front: 'During every ..., ...'
+During every story night, every guard must open more doors than the thief.
+    = for every story night: for every guard: either the guard is the thief, or the number of doors for which there is an opening of the door by the guard during the story night is more than the number of doors 2 for which there is an opening (opening 2) of the door 2 by the thief during the story night
+Ana must always know more clues than the thief.
+    = at every moment: the number of clues for which Ana knows the clue at that moment is more than the number of clues 2 for which the thief knows the clue 2 at that moment
+Ana must know more clues than the thief.
+    REFUSED say when: 'already' (just before), 'then' (just after), 'always', 'throughout ...' or 'at the end of ...'
+At the end of every story night, Ana must know more clues than the thief.
+    = for every story night: the number of clues for which Ana knows the clue at the end of the story night is more than the number of clues 2 for which the thief knows the clue 2 at the end of the story night
+Ana opened more doors than the thief.
+    = the number of doors for which there is an opening of the door by Ana is more than the number of doors 2 for which there is an opening (opening 2) of the door 2 by the thief
+Ana opened more doors than the thief did.
+    = the number of doors for which there is an opening of the door by Ana is more than the number of doors 2 for which there is an opening (opening 2) of the door 2 by the thief
+Did Ana open more doors than the thief?
+    = yes: the number of doors for which there is an opening of the door by Ana is more than the number of doors 2 for which there is an opening (opening 2) of the door 2 by the thief
+No guard may open more doors than Ana.
+    = there is no guard where the number of doors for which there is an opening of the door by the guard is more than the number of doors 2 for which there is an opening (opening 2) of the door 2 by Ana
+No guard may open more doors than any character.
+    = there is no guard where there is a character where the number of doors for which there is an opening of the door by the guard is more than the number of doors 2 for which there is an opening (opening 2) of the door 2 by the character
+When the thief opens a door, Ana must already know more clues than the thief.
+    = for every door: for every opening of the door by the thief: the number of clues for which Ana knows the clue just before the opening is more than the number of clues 2 for which the thief knows the clue 2 just before the opening
+Who opened the most doors?
+    = list: there is a person where the number of doors for which there is an opening of the door by the person is at least 1, and there is no person 2 where the number of doors 2 for which there is an opening (opening 2) of the door 2 by the person 2 is more than the number of doors 3 for which there is an opening (opening 3) of the door 3 by the person
+Which guard opened the most doors?
+    = list: there is a guard where the number of doors for which there is an opening of the door by the guard is at least 1, and there is no guard 2 where the number of doors 2 for which there is an opening (opening 2) of the door 2 by the guard 2 is more than the number of doors 3 for which there is an opening (opening 3) of the door 3 by the guard
+Which guard knew the most clues at the end of the first story night?
+    = list: there is a guard where there is a story night where (there is no story night 2 where the start of the story night 2 is before the start of the story night), and the number of clues for which the guard knows the clue at the end of the story night is at least 1, and there is no guard 2 where the number of clues 2 for which the guard 2 knows the clue 2 at the end of the story night is more than the number of clues 3 for which the guard knows the clue 3 at the end of the story night
+Who knows the most clues now?
+    = list: there is a person where the number of clues for which the person knows the clue now is at least 1, and there is no person 2 where the number of clues 2 for which the person 2 knows the clue 2 now is more than the number of clues 3 for which the person knows the clue 3 now
+Who did not open the most doors?
+    = list: there is a person where it is not so that (the number of doors for which there is an opening of the door by the person is at least 1, and there is no person 2 where the number of doors 2 for which there is an opening (opening 2) of the door 2 by the person 2 is more than the number of doors 3 for which there is an opening (opening 3) of the door 3 by the person)
+The guard that opened the most doors must be awake now.
+    = for every guard where the number of doors for which there is an opening of the door by the guard is at least 1, and there is no guard 2 where the number of doors 2 for which there is an opening (opening 2) of the door 2 by the guard 2 is more than the number of doors 3 for which there is an opening (opening 3) of the door 3 by the guard: the guard is awake now
+The guard that opened a door must be awake now.
+    REFUSED it isn't a sentence this language knows. It could be followed up to 'The guard'
+The guard that opens the most doors must not enter the vault.
+    = for every guard where the number of doors for which there is an opening of the door by the guard is at least 1, and there is no guard 2 where the number of doors 2 for which there is an opening (opening 2) of the door 2 by the guard 2 is more than the number of doors 3 for which there is an opening (opening 3) of the door 3 by the guard: there is no entry of the vault by the guard
+Ana must open the most doors.
+    REFUSED say among whom: 'the guard that ... the most ...', or compare: 'more ... than every guard'
+How many doors did each guard open?
+    = each: for every guard: the number of doors for which there is an opening of the door by the guard
+How many doors did each guard open during the first story night?
+    = each: for every guard: the number of doors for which there is an opening of the door by the guard where there is a story night where (there is no story night 2 where the start of the story night 2 is before the start of the story night), and the opening is during the story night
+How many guards opened each door?
+    = each: for every door: the number of guards for which there is an opening of the door by the guard
+How many guards are in each room now?
+    = each: for every room: the number of guards for which the guard is in the room now
+How many guards are in each room?
+    REFUSED say when: 'always', 'throughout ...' or 'at the end of ...'
+How many clues does each guard know now?
+    = each: for every guard: the number of clues for which the guard knows the clue now
+How many keys does each character have?
+    = each: for every character: the number of keys for which the character has the key
+How many doors did Ana open?
+    = number: there is a door where there is an opening of the door by Ana
+What is the number of doors that Ana opened?
+    = amount: the number of doors for which there is an opening of the door by Ana
+Ana must open more doors than keys.
+    REFUSED 'doors' without a number can mean usually, or every one. Say 'every ...' or give a number
+Ana must open as many doors as the thief.
+    REFUSED 'as': compare the amounts themselves: 'the ... of ... must be the ... of ...'. For how many, say 'the number of ... must be the number of ...'
+Who opened the fewest doors?
+    REFUSED 'fewest': those with none at all may count or not. Say 'fewer ... than every ...'
+More guards than dogs must open a door.
+    REFUSED 'guards' without a number can mean usually, or every one. Say 'every ...' or give a number
+When the thief opens a door, Ana must already have opened more doors than the thief.
+    = for every door: for every opening of the door by the thief: the number of doors 2 for which there is an opening (opening 2) of the door 2 by Ana before the opening is more than the number of doors 3 for which there is an opening (opening 3) of the door 3 by the thief before the opening
+Ana has opened more doors than the thief.
+    = the number of doors for which there is an opening of the door by Ana up to now is more than the number of doors 2 for which there is an opening (opening 2) of the door 2 by the thief up to now
+Which guard has opened the most doors?
+    = list: there is a guard where the number of doors for which there is an opening of the door by the guard up to now is at least 1, and there is no guard 2 where the number of doors 2 for which there is an opening (opening 2) of the door 2 by the guard 2 up to now is more than the number of doors 3 for which there is an opening (opening 3) of the door 3 by the guard up to now
+Who has the most keys?
+    = list: there is a person where the number of keys for which the person has the key is at least 1, and there is no person 2 where the number of keys 2 for which the person 2 has the key 2 is more than the number of keys 3 for which the person has the key 3
+The guard that has the most keys must be awake now.
+    = for every guard where the number of keys for which the guard has the key is at least 1, and there is no guard 2 where the number of keys 2 for which the guard 2 has the key 2 is more than the number of keys 3 for which the guard has the key 3: the guard is awake now
+The guard that is the tallest must be awake now.
+    = for every guard where there is no guard 2 where the height of the guard 2 is more than the height of the guard: the guard is awake now
+The guard that is in the vault must be awake now.
+    REFUSED it isn't a sentence this language knows. It could be followed up to 'The guard'
+Ana must be in more rooms than the thief now.
+    = the number of rooms for which Ana is in the room now is more than the number of rooms 2 for which the thief is in the room 2 now
+The number of openings of every door must be at most 3.
+    REFUSED it isn't clear whether that is for each door, or for all together. Say 'For every door X, ...', or 'any door' for all together
+For every door, the number of openings of the door must be at most 3.
+    = for every door: the number of openings of the door is at most 3
+Ana must open exactly 2 fewer doors than the thief.
+    = the number of doors for which there is an opening of the door by Ana is exactly 2 less than the number of doors 2 for which there is an opening (opening 2) of the door 2 by the thief
+Ana must be taller than the guard that opened the most doors.
+    = for every guard where the number of doors for which there is an opening of the door by the guard is at least 1, and there is no guard 2 where the number of doors 2 for which there is an opening (opening 2) of the door 2 by the guard 2 is more than the number of doors 3 for which there is an opening (opening 3) of the door 3 by the guard: the height of Ana is more than the height of the guard
+The guard that has opened the most doors must be awake at the end of every story night.
+    REFUSED it isn't clear by when that has happened. Start with 'At the end of ..., ...' or 'When ..., ...', and with 'When' say 'has already ...'. For at any time, leave out 'has': '... that Ana opened'
+At the end of every story night, the guard that has opened the most doors must be awake.
+    = for every story night: for every guard where the number of doors for which there is an opening of the door by the guard before the end of the story night is at least 1, and there is no guard 2 where the number of doors 2 for which there is an opening (opening 2) of the door 2 by the guard 2 before the end of the story night is more than the number of doors 3 for which there is an opening (opening 3) of the door 3 by the guard before the end of the story night: the guard is awake at the end of the story night
+When the guard that opened the most doors enters the vault, Ana must open a door.
+    REFUSED 'the guard that ... the most ...' can't go in a 'When', 'If' or 'While' clause. Put it in the rule
+Every door that the guard that opened the most doors opened must be locked now.
+    = for every door where there is a guard where the number of doors 2 for which there is an opening of the door 2 by the guard is at least 1, and (there is no guard 2 where the number of doors 3 for which there is an opening (opening 2) of the door 3 by the guard 2 is more than the number of doors 4 for which there is an opening (opening 3) of the door 4 by the guard), and there is an opening (opening 4) of the door by the guard: the door is locked now
+What is the height of the guard that opened the most doors?
+    = amount: for every guard where the number of doors for which there is an opening of the door by the guard is at least 1, and there is no guard 2 where the number of doors 2 for which there is an opening (opening 2) of the door 2 by the guard 2 is more than the number of doors 3 for which there is an opening (opening 3) of the door 3 by the guard: the height of the guard
+## LOGS
+Every client must send more requests than every admin.
+    REFUSED 'send' is not in the language or the word list
+The server must answer more requests than the client.
+    REFUSED no server has been mentioned that 'the server' could mean
+The number of requests that failed must be at most 50% of the number of requests.
+    = the number of requests for which there is a failure of the request is at most 0.5 times the number of requests 2
+Which admin approved the most deploys?
+    = list: there is an admin where the number of deploys for which there is an approval of the deploy by the admin is at least 1, and there is no admin 2 where the number of deploys 2 for which there is an approval (approval 2) of the deploy 2 by the admin 2 is more than the number of deploys 3 for which there is an approval (approval 3) of the deploy 3 by the admin
+How many answers did each request get?
+    REFUSED 'get' is not in the language or the word list
+The number of retries of every request must be at most 3.
+    REFUSED it isn't clear whether that is for each request, or for all together. Say 'For every request X, ...', or 'any request' for all together
+Every request must be retried fewer times than the first request.
+    REFUSED 'first': say 'for the first time', or put it in the rule: '... after the first failure'
+## HOUSE
+Ana must be awake for at least 2 h during every story night.
+    REFUSED that can be one stretch, or all of them together. Say '... without a break' or '... in total'
+Ana must be awake for at least 2 h in total during every story night.
+    = for every story night: the total time in the story night when Ana is awake is at least 2 h
+During every story night, Ana must be awake for at least 2 h in total.
+    = for every story night: the total time in the story night when Ana is awake is at least 2 h
+Ana must be awake during every story night for at least 2 h in total.
+    = for every story night: the total time in the story night when Ana is awake is at least 2 h
+Ana must be in the vault for at least 30 min without a break during every story night.
+    = for every story night: the longest unbroken time in the story night when Ana is in the vault is at least 30 min
+Ana must not be in the vault for more than 30 min in total during any story night.
+    = there is no story night where the total time in the story night when Ana is in the vault is more than 30 min
+No guard may be in the vault for more than 30 min without a break during any story night.
+    = there is no guard where there is a story night where the longest unbroken time in the story night when the guard is in the vault is more than 30 min
+Ana must not be awake for more than 2 h without a break.
+    REFUSED say in which time: '... without a break during every ...'
+Ana must be awake for 2 h in total during every story night.
+    REFUSED say 'at least', 'at most' or 'exactly'
+Ana must be awake or in the vault for at least 2 h in total during every story night.
+    REFUSED it has 3 readings:
+        Ana must be awake or [in the vault for at least 2 h in total during every story night].   (say when: 'already' (just before), 'then' (just after), 'always', 'throughout ...' or 'at the end of ...')
+        Ana must be [awake or in the vault for at least 2 h in total] during every story night.   ('during' with 'awake' can mean all the time or at some moment. Say 'throughout ...', 'from ... until ...' or 'at some moment during ...')
+        Ana must be [awake or in the vault] for at least 2 h in total during every story night.
+Ana must be in a room for at least 2 h in total during every story night.
+    REFUSED it isn't clear whether that is for each one, or for all together. Name one, or start with 'For every ..., ...'
+Every guard must be awake for at least 2 h in total during the first story night.
+    = for every guard: for every story night where there is no story night 2 where the start of the story night 2 is before the start of the story night: the total time in the story night when the guard is awake is at least 2 h
+Ana must open a door for at least 2 h in total during every story night.
+    REFUSED 'for 2 h' goes with something that can change, such as being in a place
+Ana must always be awake for at least 2 h in total during every story night.
+    REFUSED say how long once, and in which time
+Ana was awake for at least 2 h in total during the first story night.
+    = there is a story night where (there is no story night 2 where the start of the story night 2 is before the start of the story night), and the total time in the story night when Ana is awake is at least 2 h
+Was Ana awake for at least 2 h in total during the first story night?
+    = yes: there is a story night where (there is no story night 2 where the start of the story night 2 is before the start of the story night), and the total time in the story night when Ana is awake is at least 2 h
+How long was Ana awake during the first story night?
+    = amount: for every story night where there is no story night 2 where the start of the story night 2 is before the start of the story night: the total time in the story night when Ana is awake
+How long was Ana awake during every story night?
+    REFUSED ask 'how long' about one thing and one time
+How long was Ana awake?
+    = long: at some moment: Ana is awake at that moment
+When Ana enters the vault, Ana must be awake for at least 10 min in total during the 30 min after the entry.
+    = for every entry of the vault by Ana: the total time in the 30 min after the entry when Ana is awake is at least 10 min
+When Ana enters the vault, Ana must be awake for at least 10 min without a break after the entry.
+    REFUSED say in which time: '... without a break during every ...'
+The vault must be warmer than 5 °C for at least 1 h in total during every story night.
+    REFUSED 'for 2 h' goes with something that can change, such as being in a place
+Ana must be awake for at least 2 h in total from the start of every story night until the end of the story night.
+    REFUSED say in which time: '... in total during every ...'
+Which guards were awake for at least 2 h in total during the first story night?
+    = list: there is a guard where there is a story night where (there is no story night 2 where the start of the story night 2 is before the start of the story night), and the total time in the story night when the guard is awake is at least 2 h
+No room that is aired may be heated by any character that always knows every clue throughout exactly 1 siren call.
+    REFUSED it isn't clear what the number counts. Leave 'always' out
+No character may be in the vault for more than 1 h in total during exactly 1 story night.
+    REFUSED 'not' with a number can be read in two ways. Say 'any ...' or 'more than ...'
+## HOUSE
+How long was the door that Ana opened locked during the first story night?
+    REFUSED 'first': say 'for the first time', or put it in the rule: '... after the first failure'
+Ana must be awake for at least 2 h in total during the first 2 story nights.
+    REFUSED 'first': say 'for the first time', or put it in the rule: '... after the first failure'
+Ana must know the letter for at least 2 h in total during every story night.
+    = for every story night: the total time in the story night when Ana knows the letter is at least 2 h
+Ana must have been awake for at least 2 h in total during every story night.
+    REFUSED 'been': 'has been' goes with what someone does: 'has been opened by Ana'. For what is so, say 'was', or 'must already be'
+## HOUSE
+Ana must always know that the vault is red.
+    REFUSED the word list doesn't let a room be 'red'
+For every door, Ana must always know that the door is locked.
+    = for every door: at every moment: Ana knows that the door is locked at that moment
+When a character locks a door, the character must then know that the door is locked.
+    = for every character: for every door: for every locking of the door by the character: the character knows that the door is locked just after the locking
+When the thief enters the vault, Ana must then know that the thief is in the vault.
+    = for every entry of the vault by the thief: Ana knows that the thief is in the vault just after the entry
+Who knows that the thief is in the vault now?
+    = list: there is a person where the person knows that the thief is in the vault now
+Who knows that the thief is in the vault?
+    REFUSED say when: 'always', 'throughout ...' or 'at the end of ...'
+At the end of every story night, Ana must know that the thief is not in the vault.
+    = for every story night: Ana knows that the thief is not in the vault at the end of the story night
+Ana must never know that the thief knows that the baker is awake.
+    = at no moment: Ana knows that the thief knows that the baker is awake at that moment
+Ana must always know that Ana has a key.
+    REFUSED 'know that ... a key ...' can mean knowing which key, or only that there is one. Give a name, or start with 'For every key X, ...' or 'There must be a key X such that ...'
+Ana must always know that the baker is awake.
+    = at every moment: Ana knows that the baker is awake at that moment
+Ana must not know that the baker is awake now.
+    = Ana does not know that the baker is awake now
+Ana must always know that every door is locked.
+    = at every moment: for every door: Ana knows that the door is locked at that moment
+Ana must always know that a door is locked.
+    REFUSED 'know that ... a door ...' can mean knowing which door, or only that there is one. Give a name, or start with 'For every door X, ...' or 'There must be a door X such that ...'
+Ana must always know that the thief believes that the baker is awake.
+    = at every moment: Ana knows that the thief believes that the baker is awake at that moment
+Did Ana know that the baker was awake at the end of the first story night?
+    = yes: there is a story night where (there is no story night 2 where the start of the story night 2 is before the start of the story night), and Ana knows that the baker is awake at the end of the story night
+Did Ana know that the baker was woken at the end of the first story night?
+    REFUSED the word list doesn't say who can know what happened. Add a line such as 'character knows of waking' under STATES
+For every door, did Ana know that the door was locked at the end of the first story night?
+    REFUSED 'first': say 'for the first time', or put it in the rule: '... after the first failure'
+At the end of the first story night, Ana knew that the baker was awake.
+    = for every story night where there is no story night 2 where the start of the story night 2 is before the start of the story night: Ana knows that the baker is awake at the end of the story night
+At the end of the first story night, Ana knew that the thief was in the vault.
+    = for every story night where there is no story night 2 where the start of the story night 2 is before the start of the story night: Ana knows that the thief is in the vault at the end of the story night
+When Ana enters the vault, Ana must already know that the thief is in the vault.
+    = for every entry of the vault by Ana: Ana knows that the thief is in the vault just before the entry
+While Ana knows that the thief is in the vault, Ana must not open any door.
+    = there is no door where there is an opening of the door by Ana where Ana knows that the thief is in the vault just before the opening
+No guard that knows that the thief is in the vault may open a door.
+    REFUSED say when: 'already' (just before), 'then' (just after), 'always', 'throughout ...' or 'at the end of ...'
+Ana must always know that the thief opened the door.
+    REFUSED no door has been mentioned that 'the door' could mean
+Ana must always know that no door is locked.
+    REFUSED what someone believes or knows takes 'every ...', 'a ...' or a name. Write one sentence for each thing
+Ana must always know who is in the vault.
+    REFUSED someone knows one thing that happened, such as 'who opened the door' or 'that Ana opened the door', or one that is so, such as 'that the door is locked'
+Ana must always know whether the baker is awake.
+    REFUSED 'whether' is not in the language or the word list
+Did Ana believe that the baker was awake at the end of every story night?
+    = yes: for every story night: Ana believes that the baker is awake at the end of the story night
+Did Ana know that the vault was airing at the end of every story night?
+    REFUSED someone knows one thing that happened, such as 'who opened the door' or 'that Ana opened the door', or one that is so, such as 'that the door is locked'
+For every door X, Ana must know that X is locked at the end of every story night.
+    = for every door: for every story night: Ana knows that the door is locked at the end of the story night
+For every door X, Ana knew that X was locked at the end of every story night.
+    = for every door: for every story night: Ana knows that the door is locked at the end of the story night
+For every door X, Ana believed that X was locked at the end of every story night.
+    = for every door: for every story night: Ana believes that the door is locked at the end of the story night
+For every door X, Ana knew that X was locked by the thief at the end of every story night.
+    REFUSED the word list doesn't say who can know what happened. Add a line such as 'character knows locking' under STATES
+For every door X, Ana knew that X was not locked at the end of every story night.
+    = for every door: for every story night: Ana knows that the door is not locked at the end of the story night
+Ana must always know that the key is red.
+    REFUSED no key has been mentioned that 'the key' could mean
+## LOGS
+The client must always know that the server is down.
+    REFUSED 'know' is not in the language or the word list
+## HOUSE
+The purse of Ana must be at least 2 euros more than the purse of the thief at the end of every story night.
+    = for every story night: the purse of Ana is at least 2 euros more than the purse of the thief, both at the end of the story night
+The purse of Ana must always be more than the purse of the thief at the end of every story night.
+    REFUSED it isn't clear whether that is one time for all. Start with 'For every ... X, ...'
+## LOGS
+Every deploy must happen between 9:00 and 17:00.
+    = for every deploy: the deploy is between 9:00 and 17:00
+No deploy may happen on a Friday.
+    = there is no deploy on a Friday
+Every request must be answered on a weekday.
+    = for every request: there is an answer of the request on a weekday
+Every request must be answered between 9:00 and 17:00.
+    = for every request: there is an answer of the request between 9:00 and 17:00
+No deploy may happen between 22:00 and 6:00.
+    = there is no deploy between 22:00 and 6:00
+On a weekday, no admin may approve a deploy.
+    REFUSED after 'not', 'no' or 'never', say 'any deploy': 'a deploy' can mean none, or not one of them
+Between 9:00 and 17:00, no deploy may happen.
+    REFUSED say when, such as 'happen after ...'
+Between 9:00 and 17:00, the server must answer every request.
+    = for every request: there is an answer of the request by the server between 9:00 and 17:00
+Every deploy must happen between 9:00 and 17:00 on a weekday.
+    = for every deploy: the deploy is between 9:00 and 17:00, and the deploy is on a weekday
+At most 3 deploys may happen on a Friday.
+    REFUSED 'may' alone allows something and rules nothing out, so there is nothing to check. Say 'Only ... may ...' or 'No ... may ...'
+No more than 3 deploys may happen on a Friday.
+    REFUSED after 'no', say 'any', not 'a': 'no ... a ...' can mean none, or not one of them
+The server must answer every request that happens on a weekday.
+    = for every request on a weekday: there is an answer of the request by the server
+When a deploy happens on a Friday, an admin must approve the deploy within 1 h after the deploy.
+    REFUSED a 'When' clause needs one thing that happens. Say 'While ...' for something that lasts, or 'If ...' for what never changes
+When a request fails between 9:00 and 17:00, the server must retry the request within 10 s after the failure.
+    REFUSED a server can't retry: the word list says a client does
+When a request fails, the server must retry the request on a weekday.
+    REFUSED a server can't retry: the word list says a client does
+The server must always be down between 2:00 and 3:00.
+    REFUSED 'down' is not in the language or the word list
+The server must be down between 2:00 and 3:00.
+    REFUSED 'down' is not in the language or the word list
+The server must never be down on a weekday.
+    REFUSED 'down' is not in the language or the word list
+The server must not be down between 9:00 and 17:00.
+    REFUSED 'down' is not in the language or the word list
+How many requests failed on a Friday?
+    = number: there is a request where there is a failure of the request on a Friday
+How many deploys happened between 9:00 and 17:00?
+    = number: there is a deploy between 9:00 and 17:00
+Which admins approved a deploy on a Friday?
+    REFUSED it has 2 readings:
+        Which admins approved a [deploy on a Friday]?
+        Which admins approved [a deploy] on a Friday?
+At least 90% of deploys must happen on a weekday.
+    = for at least 90% of all deploys: the deploy is on a weekday
+The number of deploys on a Friday must be at most 3.
+    REFUSED it isn't clear whether that is for each such time, or for all of them together
+The first deploy on a Friday must be approved by an admin.
+    REFUSED it isn't clear whether that is for each such time, or for all of them together
+There must be a deploy on a Friday.
+    = there is a deploy on a Friday
+There must be a deploy between 9:00 and 17:00.
+    REFUSED it isn't clear whether that is once, or every day. Say 'Every ... must happen between ... and ...' or 'No ... may ...'
+There must be no deploy on a Friday.
+    = there is no deploy on a Friday
+There must be at most 3 deploys on a Friday.
+    REFUSED it isn't clear whether that is for each such time, or for all of them together
+Only an admin may approve a deploy on a Friday.
+    REFUSED it has 2 readings:
+        Only an admin may approve a [deploy on a Friday].
+        Only an admin may approve [a deploy] on a Friday.
+Every deploy must happen after 9:00.
+    REFUSED a time of day goes in 'between 9:00 and 17:00'. For one day, write 2026-01-31T14:00
+Every deploy must happen on Friday.
+    REFUSED a day of the week goes in 'on a Friday' or 'on a weekday', and only one of them
+No deploy may happen on Fridays.
+    REFUSED a day of the week goes in 'on a Friday' or 'on a weekday', and only one of them
+Every deploy must happen between 9 am and 5 pm.
+    REFUSED write times of day like 17:00, as in 'between 9:00 and 17:00'
+Every deploy must happen between 9:00 and 9:00.
+    REFUSED it starts and ends at the same time of day
+Every deploy must happen on 2026-01-31.
+    = for every deploy: the deploy is during 2026-01-31
+Every request must be answered within 2 working days.
+    REFUSED 'working' is not in the language or the word list
+Every deploy must happen between 25:00 and 26:00.
+    REFUSED '25:00' is not a time of day
+Every deploy on a Friday must be approved by an admin.
+    = for every deploy on a Friday: there is an admin where there is an approval of the deploy by the admin
+Did any request fail on a Friday?
+    = yes: there is a request where there is a failure of the request on a Friday
+No deploy may happen on a Friday or a Saturday.
+    REFUSED a day of the week goes in 'on a Friday' or 'on a weekday', and only one of them
+No deploy may happen on a Friday or on a Saturday.
+    REFUSED after 'no', say 'any', not 'a': 'no ... a ...' can mean none, or not one of them
+No request may fail more than twice on a Friday.
+    REFUSED it isn't clear whether that is for each such time, or for all of them together
+At most 50% of requests may fail on a Friday.
+    REFUSED it isn't clear whether that is for each such time, or for all of them together
+Less than 50% of requests must fail on a Friday.
+    REFUSED it isn't clear whether that is for each such time, or for all of them together
+Every request must be answered and logged between 9:00 and 17:00.
+    REFUSED it has 2 readings:
+        Every request must be answered and [logged between 9:00 and 17:00].
+        Every request must be [answered and logged] between 9:00 and 17:00.
+No maintenance may happen between 9:00 and 17:00.
+    REFUSED only part of a maintenance can be in that time. Say '... may start ...' or '... that starts ...'
+No maintenance may start between 9:00 and 17:00.
+    = there is no maintenance where the start of the maintenance is between 9:00 and 17:00
+Every maintenance must happen between 22:00 and 6:00.
+    = for every maintenance: the maintenance is between 22:00 and 6:00
+## HOUSE
+Every guard must open a door on a weekday.
+    REFUSED days of the week depend on where the clocks are. Add a section ZONE to the word list, with a line such as Europe/Berlin or UTC
+Every guard must open a door between 9:00 and 17:00.
+    REFUSED times of day depend on where the clocks are. Add a section ZONE to the word list, with a line such as Europe/Berlin or UTC
+Ana must not open any door twice on a Friday.
+    REFUSED after 'not', say 'any', not 'a': 'not ... a ...' can mean none, or not one of them
+Ana must not open any door between 9:00 and 17:00 and must lock every door on a weekday.
+    REFUSED times of day depend on where the clocks are. Add a section ZONE to the word list, with a line such as Europe/Berlin or UTC
+## LOGS
+No server may log at least 2 requests between 22:00 and 6:00.
+    REFUSED it isn't clear whether that is for each such time, or for all of them together
+## HOUSE
+Ana must open at least 0 more doors than the thief does.
+    REFUSED a difference is more than 0
+The thief or a guard that had entered the vault did not wake Ana.
+    REFUSED it isn't clear by when that has happened. Start with 'At the end of ..., ...' or 'When ..., ...', and with 'When' say 'has already ...'. For at any time, leave out 'has': '... that Ana opened'
+How much richer is the guard that opened the most doors than Ana now?
+    = more: for every guard where the number of doors for which there is an opening of the door by the guard is at least 1, and there is no guard 2 where the number of doors 2 for which there is an opening (opening 2) of the door 2 by the guard 2 is more than the number of doors 3 for which there is an opening (opening 3) of the door 3 by the guard: the purse of the guard minus the purse of Ana, both now
+## LOGS
+How many requests did each server answer on a Friday?
+    = each: for every server 2: the number of requests for which there is an answer of the request by the server 2 on a Friday
+What is the total cost of all deploys on a Friday?
+    = amount: the total cost of all deploys on a Friday
+What is the average size of all requests between 9:00 and 17:00?
+    = amount: the average size of all requests between 9:00 and 17:00
+Which server answered the most requests on a Friday?
+    REFUSED it isn't clear whether that is for each such time, or for all of them together
+Which server answered at least 2 requests on a Friday?
+    REFUSED it isn't clear whether that is for each such time, or for all of them together
+There must be a maintenance on a Friday.
+    REFUSED only part of a maintenance can be in that time. Say '... may start ...' or '... that starts ...'
+Every request during a maintenance on a Friday must be answered.
+    REFUSED only part of a maintenance can be in that time. Say '... may start ...' or '... that starts ...'
+The server must answer every request between 9:00 and 17:00.
+    REFUSED it has 2 readings:
+        The server must answer every [request between 9:00 and 17:00].
+        The server must answer [every request] between 9:00 and 17:00.
+## HOUSE
+Every guard must open at least 1 more door than Ana.
+    = for every guard: either the guard is Ana, or the number of doors for which there is an opening of the door by the guard is at least 1 more than the number of doors 2 for which there is an opening (opening 2) of the door 2 by Ana
+At the end of every story night, the purse of Ana must be larger than the total purse of all guards that are awake at the start of the story night.
+    REFUSED it isn't clear whether that time is when the amount was that, or when those guards were so. Say which ones in another way, such as 'all guards that opened ...'
+At the end of every story night, the purse of Ana must be larger than the purse of every guard in the vault at the start of the story night.
+    REFUSED it isn't clear whether that time is when the amount was that, or when those guards were so. Say which ones in another way, such as 'all guards that opened ...'
+At the end of every story night, the average purse of all characters that are richer than 2 euros must be larger than it was at the start of the story night.
+    = for every story night: either (there is no character where the purse of the character is more than 2 euros at the end of the story night), or the average purse of all characters for which the purse of the character 2 is more than 2 euros at the end of the story night at the end of the story night is more than the average purse of all characters for which the purse of the character 3 is more than 2 euros at the end of the story night at the start of the story night
+## LOGS
+No admin may approve any deploy after 9999-12-31.
+    REFUSED '9999-12-31' is not a date: write 2026-01-31, or 2026-01-31T14:00
+## HOUSE
+Ana must be taller than the thief, unless the thief is awake.
+    REFUSED say when: 'always', 'throughout ...' or 'at the end of ...'
+Every story night must last at least 1 h, unless Ana has opened a door.
+    REFUSED it isn't clear by when that has happened. Start with 'At the end of ..., ...' or 'When ..., ...', and with 'When' say 'has already ...'. For at any time, leave out 'has': '... that Ana opened'
+At the end of every story night, Ana must be the richest guard, unless the thief is awake.
+    = for every story night: either the thief is awake at the end of the story night, or there is no guard where the purse of the guard is more than the purse of Ana, both at the end of the story night
+At the end of every story night, Ana must have opened a door, unless the thief is awake.
+    = for every story night: either the thief is awake at the end of the story night, or there is a door where there is an opening of the door by Ana before the end of the story night
+During every story night, Ana must open more doors than the thief does, unless the thief is awake.
+    REFUSED say when: 'always', 'throughout ...' or 'at the end of ...'
+There must always be a guard in the vault, unless the thief is awake.
+    = at every moment: either the thief is awake at that moment, or there is a guard where the guard is in the vault at that moment
+Every guard must open more doors than Ana, unless the thief has locked a door.
+    REFUSED it isn't clear by when that has happened. Start with 'At the end of ..., ...' or 'When ..., ...', and with 'When' say 'has already ...'. For at any time, leave out 'has': '... that Ana opened'
+The number of guards in the vault must always be at least 2, unless the thief is awake.
+    = at every moment: either the thief is awake at that moment, or the number of guards for which the guard is in the vault at that moment is at least 2
+Ana must always know that the thief knows that a door is locked.
+    REFUSED 'know that ... a door ...' can mean knowing which door, or only that there is one. Give a name, or start with 'For every door X, ...' or 'There must be a door X such that ...'
+Ana must be twice taller than the thief.
+    REFUSED 'twice taller': compare the amounts themselves: 'the height of ... must be at least twice the height of ...'
+Ana must be 3 times taller than the thief.
+    REFUSED '3 times taller': compare the amounts themselves: 'the height of ... must be at least 3 times the height of ...'
+Ana must be at least 3 times taller than the thief.
+    REFUSED '3 times taller': compare the amounts themselves: 'the height of ... must be at least 3 times the height of ...'
+If Ana has opened a door or entered the vault, the thief must not enter it.
+    = there is no entry of the vault by the thief where either (there is a door where there is an opening of the door by Ana before the entry), or there is an entry (entry 2) of the vault by Ana before the entry
+If Ana has entered a room or opened a door, the thief must not wake Ana.
+    = there is no waking of Ana by the thief where either (there is a room where there is an entry of the room by Ana before the waking), or there is a door where there is an opening of the door by Ana before the waking
+During the first story night, the guard that opened the most doors at the end of the story night must wake Ana.
+    REFUSED that can be the most in that time, or the most of all. Say '... the most doors during the ...'
+At the end of every story night, the guard that is in the most rooms must be awake.
+    = for every story night: for every guard where the number of rooms for which the guard is in the room at the end of the story night is at least 1, and there is no guard 2 where the number of rooms 2 for which the guard 2 is in the room 2 at the end of the story night is more than the number of rooms 3 for which the guard is in the room 3 at the end of the story night: the guard is awake at the end of the story night
+Ana must be awake for at least 2 h in total during every story night, unless the thief is awake.
+    REFUSED 'unless' doesn't go with that. Start with 'While ...', or say how it should be when that is so in a sentence of its own
+Ana must be taller than the thief, unless Ana is the thief.
+    REFUSED Ana and the thief are two names, so they are never the same
+How many doors did each guard open for the first time during the first story night?
+    REFUSED that can count the times for each one, or for all of them together. Leave out 'for the ... time'
+At the end of every story night, the guard that opened the most doors must be awake.
+    REFUSED it isn't clear in which time that counts. Say 'during ...' right after it
+At the end of every story night, the guard that opened the most doors during the story night must be awake.
+    = for every story night: for every guard where the number of doors for which there is an opening of the door by the guard during the story night is at least 1, and there is no guard 2 where the number of doors 2 for which there is an opening (opening 2) of the door 2 by the guard 2 during the story night is more than the number of doors 3 for which there is an opening (opening 3) of the door 3 by the guard during the story night: the guard is awake at the end of the story night
+At the end of every story night, every guard that opened more doors than the thief during the story night must be awake.
+    = for every story night: for every guard where the number of doors for which there is an opening of the door by the guard during the story night is more than the number of doors 2 for which there is an opening (opening 2) of the door 2 by the thief during the story night: the guard is awake at the end of the story night
+At the end of every story night, every guard that opened more doors than the thief must be awake.
+    REFUSED it isn't clear in which time that counts. Say 'during ...' right after it
+When Ana enters the vault, the guard that opened the most doors during the last story night must wake Ana.
+    REFUSED say by when to wake, for example 'within 10 s after ...'
+Is the guard that opened the most doors awake now?
+    = yes: there is a guard where the number of doors for which there is an opening of the door by the guard is at least 1, and (there is no guard 2 where the number of doors 2 for which there is an opening (opening 2) of the door 2 by the guard 2 is more than the number of doors 3 for which there is an opening (opening 3) of the door 3 by the guard), and the guard is awake now
+Was the guard that opened the most doors during the first story night awake at the end of the first story night?
+    = yes: there is a guard where the number of doors for which there is an opening of the door by the guard where there is a story night where (there is no story night 2 where the start of the story night 2 is before the start of the story night), and the opening is during the story night is at least 1, and (there is no guard 2 where the number of doors 2 for which there is an opening (opening 2) of the door 2 by the guard 2 where there is a story night (story night 3) where (there is no story night 4 where the start of the story night 4 is before the start of the story night 3), and the opening 2 is during the story night 3 is more than the number of doors 3 for which there is an opening (opening 3) of the door 3 by the guard where there is a story night (story night 5) where (there is no story night 6 where the start of the story night 6 is before the start of the story night 5), and the opening 3 is during the story night 5), and there is a story night (story night 7) where (there is no story night 8 where the start of the story night 8 is before the start of the story night 7), and the guard is awake at the end of the story night 7
+Ana must be awake for at least 2 h in total during every story night, unless the thief is awake.
+    REFUSED 'unless' doesn't go with that. Start with 'While ...', or say how it should be when that is so in a sentence of its own
+During every story night, Ana must be awake for at least 2 h in total, unless the thief is awake.
+    REFUSED 'unless' doesn't go with that. Start with 'While ...', or say how it should be when that is so in a sentence of its own
+Ana must always be awake, unless the thief is awake.
+    = at every moment: either the thief is awake at that moment, or Ana is awake at that moment
+Ana must be awake during every story night, unless the thief is awake.
+    REFUSED say when: 'always', 'throughout ...' or 'at the end of ...'
+Ana must open at least 2 doors during every story night, unless the thief is awake.
+    REFUSED it isn't clear whether it's the same door for every story night. For the same one, say 'There must be at least ... that ...'. Otherwise put 'every story night' first
+Ana must open more doors than the thief does, unless the thief is awake.
+    REFUSED say when: 'always', 'throughout ...' or 'at the end of ...'
+Ana must open more doors than the thief did during the first story night.
+    REFUSED it isn't clear whether that time is for both. Put it in front: 'During ..., ...'
+Ana must open more doors than the thief does during the first story night.
+    REFUSED it isn't clear whether that time is for both. Put it in front: 'During ..., ...'
+During the first story night, Ana must open more doors than the thief does.
+    = for every story night where there is no story night 2 where the start of the story night 2 is before the start of the story night: the number of doors for which there is an opening of the door by Ana during the story night is more than the number of doors 2 for which there is an opening (opening 2) of the door 2 by the thief during the story night
+If Ana has not opened a door, the thief must not open any door.
+    = there is no door where there is an opening of the door by the thief where there is no door 2 where there is an opening (opening 2) of the door 2 by Ana before the opening
+If Ana has not opened any door, the thief must not open any door.
+    = there is no door where there is an opening of the door by the thief where there is no door 2 where there is an opening (opening 2) of the door 2 by Ana before the opening
+Ana must always know that the thief knows that a door is locked.
+    REFUSED 'know that ... a door ...' can mean knowing which door, or only that there is one. Give a name, or start with 'For every door X, ...' or 'There must be a door X such that ...'
+If Ana has opened a door or locked a door, the thief must not open it.
+    REFUSED 'door' can't be reached from here: it belongs to another part of the sentence. Name it, or start with 'For every door X, ...' or 'There is a door X such that ...'
+How many doors did each guard open for the first time?
+    REFUSED that can count the times for each one, or for all of them together. Leave out 'for the ... time'
+How many doors did each guard open twice?
+    REFUSED it isn't a sentence this language knows. It could be followed up to 'How many doors did each guard open'
+How many doors did Ana open for the first time?
+    REFUSED that can count the times for each one, or for all of them together. Leave out 'for the ... time', or ask about one by name
+During the first story night, the guard that opened the most doors must wake Ana.
+    REFUSED that can be the most in that time, or the most of all. Say '... the most doors during the ...'
+During the first story night, the guard that opened the most doors during the story night must wake Ana.
+    = for every story night where there is no story night 2 where the start of the story night 2 is before the start of the story night: for every guard where the number of doors for which there is an opening of the door by the guard during the story night is at least 1, and there is no guard 2 where the number of doors 2 for which there is an opening (opening 2) of the door 2 by the guard 2 during the story night is more than the number of doors 3 for which there is an opening (opening 3) of the door 3 by the guard during the story night: there is a waking of Ana by the guard during the story night
+At the end of every story night, the guard that opened the most doors must be awake.
+    REFUSED it isn't clear in which time that counts. Say 'during ...' right after it
+At the end of every story night, the guard that opened the most doors during the story night must be awake.
+    = for every story night: for every guard where the number of doors for which there is an opening of the door by the guard during the story night is at least 1, and there is no guard 2 where the number of doors 2 for which there is an opening (opening 2) of the door 2 by the guard 2 during the story night is more than the number of doors 3 for which there is an opening (opening 3) of the door 3 by the guard during the story night: the guard is awake at the end of the story night
+After the first story night, the guard that opened the most doors must wake Ana.
+    REFUSED that can be the most in that time, or the most of all. Say '... the most doors during the ...'
+Ana must be 3 times taller than the thief.
+    REFUSED '3 times taller': compare the amounts themselves: 'the height of ... must be at least 3 times the height of ...'
+Ana must be at least 3 times as tall as the thief.
+    REFUSED 'as': compare the amounts themselves: 'the ... of ... must be the ... of ...'. For how many, say 'the number of ... must be the number of ...'
+The height of Ana must be at least 3 times the height of the thief.
+    = the height of Ana is at least 3 times the height of the thief
+During every story night, the tallest guard must wake Ana.
+    = for every story night: for every guard where there is no guard 2 where the height of the guard 2 is more than the height of the guard: there is a waking of Ana by the guard during the story night
+## LOGS
+At most 50% of requests must fail, unless the server has logged a request.
+    REFUSED it isn't clear by when that has happened. Start with 'At the end of ..., ...' or 'When ..., ...', and with 'When' say 'has already ...'. For at any time, leave out 'has': '... that Ana opened'
+At most 10% of maintenances may start on a Friday.
+    = for at most 10% of all maintenances: the start of the maintenance is on a Friday
+At most 10% of deploys may happen on a Friday.
+    = for at most 10% of all deploys: the deploy is on a Friday
+At most 50% of requests on a Friday may fail.
+    REFUSED it isn't clear whether that is for each such time, or for all of them together
+At least 90% of requests must be answered between 9:00 and 17:00.
+    = for at least 90% of all requests: there is an answer of the request between 9:00 and 17:00
+The server must be faster than any client, unless a maintenance happens.
+    REFUSED 'unless': put it at the end of one rule, with something that is so: '..., unless the door is locked', or that has happened: '..., unless Ana has opened the door'
+## DOORS
+If Ana has opened a door or locked the oak door, the thief must not open it.
+    REFUSED 'it' could be the door too, but only in one part of the sentence. Name what you mean, or write one sentence for each
+When Ana opens a door or locks the oak door, the thief must lock it within 2 s after that.
+    REFUSED it isn't a sentence this language knows. It could be followed up to 'When Ana opens a door or locks the oak door, the thief must lock it'
+If the thief or a guard has locked the oak door, Ana must not wake them.
+    REFUSED 'them' can mean one or many. Repeat 'the ...'
+## HOUSE
+The height of Ana must be exactly 2 cm larger than 3.
+    REFUSED say what each number is measured in
+The height of Ana must be exactly 2 cm larger than 3 cm.
+    = the height of Ana is exactly 2 cm more than 3 cm
+Ana must enter the vault unless the thief locked a door.
+    REFUSED 'unless ... locked' can mean ever, or by then. For by then, say 'unless ... has locked ... now'
+Ana must enter the vault unless the thief has locked a door.
+    REFUSED it isn't clear by when that has happened. Start with 'At the end of ..., ...' or 'When ..., ...', and with 'When' say 'has already ...'. For at any time, leave out 'has': '... that Ana opened'
+Ana must enter the vault unless the thief has locked a door now.
+    = either (there is a door where there is a locking of the door by the thief up to now), or there is an entry of the vault by Ana
+Ana must not enter the vault unless the thief has locked a door.
+    = there is no entry of the vault by Ana where there is no door where there is a locking of the door by the thief before the entry
+If the thief has locked a door, Ana must enter the vault.
+    REFUSED 'If ... has ...' goes with 'must not' or with something that lasts. For something to be done, say 'When ...' and by when
+If the thief has locked a door now, Ana must enter the vault.
+    REFUSED 'If ... has ...' goes with 'must not' or with something that lasts. For something to be done, say 'When ...' and by when
+If the thief locked a door, Ana must enter the vault.
+    REFUSED 'if ... locked' can mean ever, or by then. For by then, say 'if ... has locked'
+Ana must be awake at the end of every story night, unless the thief locked a door.
+    REFUSED 'unless ... locked' can mean ever, or by then. For by then, say 'unless ... has locked'
+The height of Ana must be 3.
+    REFUSED the word list gives 'height' in cm, so say '... cm'
+The height of Ana must be larger than 3 cm.
+    = the height of Ana is more than 3 cm
+The height of Ana must be exactly 2 cm larger than 3.
+    REFUSED say what each number is measured in
+The height of Ana must be larger than 3.
+    REFUSED the word list gives 'height' in cm, so say '... cm'
+The height of Ana must be larger than 3 cm plus 4.
+    REFUSED it isn't a sentence this language knows. It could be followed up to 'The height of Ana must be larger than 3 cm'
+The number of guards must be larger than 3 cm.
+    REFUSED a number of things has no unit
+## LOGS
+Every deploy must happen after 2026-10-25T02:20+01:00.
+    = for every deploy: the deploy is after 2026-10-25T02:20:00+01:00
+Every deploy must happen after 2026-10-25T02:20:30.5+01:00.
+    REFUSED the clocks change that day, so '2026-10-25T02:20:30' comes twice or not at all. Say which with '+01:00' or the like after it
+Every deploy must happen after 2026-10-25T02:20+02:00.
+    = for every deploy: the deploy is after 2026-10-25T02:20:00+02:00
+Every deploy must happen after 2026-10-25T02:20Z.
+    = for every deploy: the deploy is after 2026-10-25T03:20:00
+There must be a maintenance that starts between 9:00 and 17:00.
+    REFUSED it isn't clear whether that is once, or every day. Say 'Every ... must happen between ... and ...' or 'No ... may ...'
+Every maintenance must start between 9:00 and 17:00.
+    = for every maintenance: the start of the maintenance is between 9:00 and 17:00
+There must be no maintenance that starts between 9:00 and 17:00.
+    = there is no maintenance where the start of the maintenance is between 9:00 and 17:00
+Every deploy must happen after 2026-10-25T02:20.
+    REFUSED the clocks change that day, so '2026-10-25T02:20' comes twice or not at all. Say which with '+01:00' or the like after it
+Every deploy must happen after 2026-10-25T02:20+01:00.
+    = for every deploy: the deploy is after 2026-10-25T02:20:00+01:00
+Every deploy must happen after 2026-03-29T02:20.
+    REFUSED the clocks change that day, so '2026-03-29T02:20' comes twice or not at all. Say which with '+01:00' or the like after it
+Every deploy must happen after 2026-10-25T03:20.
+    = for every deploy: the deploy is after 2026-10-25T03:20:00
+## DOORS
+While Ana is awake, the guard that opened the most doors must not lock the oak door.
+    REFUSED that can be the most in that time, or the most of all. Say '... the most doors during the ...'
+[Ana must open a door that is not the oak door] or the thief must lock it.
+    REFUSED 'it' could be the door too, but only in one part of the sentence. Name what you mean, or write one sentence for each
+Ana must open a door that is not the oak door, and the thief must lock it.
+    REFUSED 'it' could be the door too, but only in one part of the sentence. Name what you mean, or write one sentence for each
+Ana must open a door that is not the oak door and lock it.
+    REFUSED 'it' could be the door too, but only in one part of the sentence. Name what you mean, or write one sentence for each
+Ana must open a door, or the thief must lock it.
+    REFUSED 'door' can't be reached from here: it belongs to another part of the sentence. Name it, or start with 'For every door X, ...' or 'There is a door X such that ...'
+Ana must open a door that is not the oak door, or the thief must lock the oak door.
+    = either (there is a door where the door is not the oak door, and there is an opening of the door by Ana), or there is a locking of the oak door by the thief
+[Every guard must lock the oak door], or the thief must lock it.
+    = either (for every guard: there is a locking of the oak door by the guard), or there is a locking (locking 2) of the oak door by the thief
+When Ana opens a door that is not the oak door, the thief must lock it within 2 s after the opening.
+    REFUSED it has 2 readings:
+        When Ana opens a door that is not the oak door, the thief must lock the door within 2 s after the opening.
+        When Ana opens a door that is not the oak door, the thief must lock the oak door within 2 s after the opening.
+Ana must open the oak door, or the thief must lock it.
+    = either (there is an opening of the oak door by Ana), or there is a locking of the oak door by the thief

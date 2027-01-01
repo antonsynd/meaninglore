@@ -39,7 +39,7 @@ def answer(d, q, r):            # one line, or one for each way to pick
     if q: print(q.strip())
     for what, a in got: print('  ' * bool(q) + '%s %s' % (d.takes(what), a))
     if len(got) == 1: print('  ' * bool(q) + "(there are too many choices to go through them all)")
-def show(d, r): print('  = ' + ('' if not r.ask else {'yes': 'is it so that ', 'number': 'how many: ', 'when': 'at what times: ', 'list': 'list them: ', 'amount': 'how much: ', 'long': 'how long: ', 'share': ''}[r.ask[0]]) + d.say.of(r.formula).removeprefix('at some moment: ' if r.ask and r.ask[0] == 'long' else ''))
+def show(d, r): print('  = ' + ('' if not r.ask else {'yes': 'is it so that ', 'number': 'how many: ', 'when': 'at what times: ', 'list': 'list them: ', 'amount': 'how much: ', 'more': 'how much more: ', 'each': 'how many for each: ', 'long': 'how long: ', 'share': ''}[r.ask[0]]) + d.say.of(r.formula).removeprefix('at some moment: ' if r.ask and r.ask[0] == 'long' else ''))
 def read_all(d, a):
     if a.sentence: r = read(d.words, a.sentence, n := []); show(d, r); [print('  another reading was ruled out: ' + x) for x in n]; return 0
     for no, s, f in d.rules: print('%s\n  = %s' % (s, d.say.of(f)), *['  another reading was ruled out: ' + n for m, _, n in d.notes if m == no], sep='\n')

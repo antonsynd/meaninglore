@@ -7,11 +7,11 @@ Assumed of every world: a thing in a role exists; what an event is about isn't l
 the same state, or set and change the same amount, don't fall on the same moment; what lasts has some length. If the document has a START, the states begin as it says,
 and otherwise in whatever way the others choose. An amount that START doesn't give is chosen by whoever causes the event, and by the
 others for a thing (for one that events change, at the start); it is never below 0, unless the word list says it can be. Scene numbers and dates aren't supported here."""
-import itertools, re, time, z3
+import functools, itertools, math, re, time, z3
 from fractions import Fraction
 from .words import Problem, exact
 from .model import Event, INF
-from .meaning import TRUE, KNOWING, base
+from .meaning import TRUE, KNOWING
 from .resolve import sub
 from .say import Say
 
@@ -45,7 +45,15 @@ def of_kinds(words, f):
             for k in {j for j, _ in over} | {k for k in words.kinds if words.is_a(k, x[3]) and x[3] not in ('thing', 'event', 'lasting event')}: out[k] = max(out.get(k, 1), sum(n for j, n in over if words.is_a(j, k) or words.is_a(k, j)))         # "every 2 songs", "must not sing after a song": there have to be two different ones
             named = {y[2 - i][1] for y in walk(x) if y[0] == 'is' for i in (0, 1) if y[1 + i] == ('v', x[2]) and y[2 - i][0] == 'name'}         # "every guard that is not Ana": there has to be one
             if named: out[x[3]] = max(out[x[3]], sum(n for j, n in over if words.is_a(j, x[3]) or words.is_a(x[3], j)) + sum(words.fits(ks, (x[3],)) for ks in words.names.values()))
-        if x[0] == 'agg': out[x[4]] = max(out.get(x[4], 1), 2)
+        if x[0] == 'agg' and x[4] != 'moment': out[x[4]] = max(out.get(x[4], 1), 2)
+        if x[0] == 'cmp': # "at most 2 doors" needs 3 to go wrong
+            num = lambda t: num(t[1]) + num(t[2]) if t[0] == 'plus' else num(t[1]) + [abs(t[2])] if t[0] == 'times' else [abs(t[1])] if t[0] == 'num' else []; most = 1 + max(map(math.ceil, num(x[2]) + num(x[3])), default=1); deep = {}
+            for y in walk(x):
+                if y[0] != 'agg' or y[2] != 'count': continue
+                out[y[4]] = max(out.get(y[4], 1), most)
+                for z in walk(y[5]):
+                    if z[0] == 'q' and z[3] != 'moment': deep[z[3]] = deep.get(z[3], 0) + most         # an opening for each door, on both sides
+            for k, n in deep.items(): out[k] = max(out.get(k, 1), n)
         if x[0] == 'isa': out.setdefault(x[2], 1)
         for c in x: sub(c) and go(c, over)
     go(f, []); return out
@@ -55,10 +63,10 @@ class World:
         # ours: how many extra events of each kind 'we' can use, so that a clash isn't just a lack of room
         self.doc, self.w, self.tag, self.controls = doc, doc.words, tag, controls; w = self.w; self.effects = doc.effects
         self.vars = {'they': [], 'we': []}; self.wf = {'they': [], 'we': []}; self.bools = {}; self.obj = {}
-        need = {}; facts = set(); sizes = {x[1] for f in formulas for x in walk(f) if x[0] in ('amount', 'agg') and x[1] != 'lasts'}        # sizes: the amounts that matter
+        need = {}; facts = set(); sizes = {x[1] for f in formulas for x in walk(f) if x[0] in ('amount', 'agg') and x[1] in w.amounts}        # sizes: the amounts that matter
         for f in formulas:
             for k, n in of_kinds(w, f).items(): need[k] = max(need.get(k, 0), n)
-            facts |= {x[1] for x in walk(f) if x[0] == 'holds'}
+            facts |= {x[1] for x in walk(f) if x[0] in ('holds', 'that')}
         # events that change a state in question, and whatever fills a role
         while True:
             more = dict(need); known = len(facts) + len(sizes)
@@ -69,7 +77,7 @@ class World:
                     if w.is_a(sk, k) and sk in w.event_roles:
                         for ks in w.event_roles[sk].values():
                             for r in ks: more.setdefault(r, 1)
-                        facts |= {f[1] for _, f in self.effects.get(sk, ()) if not f[0]}; sizes |= {b for _, a, _, n in doc.changes.get(sk, ()) for b in ((a, n[0]) if isinstance(n, tuple) else (a,))}
+                        facts |= {x[1] for _, f in self.effects.get(sk, ()) if not f[0] for x in (f, *(y for y in walk(f[3] or ()) if y[:1] == ('that',)))}; sizes |= {b for _, a, _, n in doc.changes.get(sk, ()) for b in ((a, n[0]) if isinstance(n, tuple) else (a,))}
             if more == need and len(facts) + len(sizes) == known: break
             need = more
         self.sizes = {}
@@ -139,7 +147,7 @@ class World:
         past = lambda y: self.past(y['end'], m) if f[4] and f[3][0] == 'every' and 'end' in y and f[1].split()[0] in KNOWING else True         # "knows every opening": every one so far
         return [((f[1], self.key(x), self.key(y)), Implies(And(gx, gy, y is None or past(y)), h if f[4] else Not(h))) for x, gx in self.choices(f[2], e) for y, gy in self.choices(f[3], e) for h in [self.fixed(f[1], x, y) if f[0] else self.holds(f[1], x, y, m)]]
     def link(self):             # what the events do
-        self.points = [(e['p'], x) for e in self.events for x in ([e['t'], e['end']] if e['end'] is not e['t'] else [e['t']])]; self.src = {}; self.found = {}; self.levels = {}
+        self.points = [(e['p'], x) for e in self.events for x in ([e['t'], e['end']] if e['end'] is not e['t'] else [e['t']])]; self.src = {}; self.found = {}; self.levels = {}; self.sos = {}; self.all_points = self.points
         for e in self.events:
             for what, f in self.effects.get(e['kinds'][0], ()): self.src.setdefault((what, f[1]), []).append((e, f))
         self.moves = {}         # (amount, thing) -> [(event, how, when it happens to this thing, by how much or to what)]
@@ -180,13 +188,14 @@ class World:
     # ---- facts
     def key(self, x): return x['id'] if isinstance(x, dict) else None if x is None else ('that', x[1], self.key(x[2]), self.key(x[3]), x[4])
     def same(self, x, y): return self.key(x) == self.key(y)
+    def those(self, kind): return [o for o in self.things + self.events if self.w.fits(o['kinds'], (kind,))]
     def choices(self, a, e):        # what an argument of an effect can be: [(thing, when)]
         if a is None: return [(None, True)]
         if a[0] == 'name': return [(o, o['p']) for o in self.things + self.events if o['id'] == a[1]]
         if a[0] == 'self': return [(e, True)]
         if a[0] == 'role': os, v = e['roles'][a[1]]; return [(o, v == j) for j, o in enumerate(os)]
         if a[0] == 'that': return [(('that', a[1], x, y, a[-1]), And(gx, gy)) for x, gx in self.choices(a[2], e) for y, gy in self.choices(a[3], e)]
-        return [(o, o['p']) for o in self.things + self.events if self.w.fits(o['kinds'], (a[1],))]
+        return [(o, o['p']) for o in self.those(a[1])]
     def fixed(self, p, x, y):
         k = (p, self.key(x), self.key(y)); return z3.BoolVal(True) if self.given(p, x, y) else self.bool('fixed', *k)
     def given(self, p, x, y):       # does START say so?
@@ -203,6 +212,13 @@ class World:
         ends = self.hits('ends', p, x, y)
         def lasts(t, e0): return And([Not(And(g, self.past(e['end'], m), e['end'] > t)) for e, g in ends if e is not e0])
         known = self.past(y['end'], m) if y and 'end' in y and p.split()[0] in KNOWING else True         # what is still to come isn't known
+        if p in KNOWING and isinstance(y, tuple):           # nobody knows what isn't so: it has to be so from the learning on
+            def so(at):
+                k = self.key(y), at
+                if k not in self.sos: z = self.fixed(*y[1:4]) if y[1] in self.w.fixed else self.holds(*y[1:4], at); self.sos[k] = z if y[4] else Not(z)
+                return self.sos[k]
+            since = lambda t: And(so(m), *[Implies(And(q, t <= a, self.past(a, m)), so((a, 1))) for q, a in self.all_points])
+            return Or(And(self.at_first(p, x, y), lasts(self.first, None), so((self.first, 1)), since(self.first)), *[And(g, self.past(e['end'], m), lasts(e['end'], e), since(e['end'])) for e, g in self.hits('starts', p, x, y)])
         return And(known, Or(And(self.at_first(p, x, y), lasts(self.first, None)), *[And(g, self.past(e['end'], m), lasts(e['end'], e)) for e, g in self.hits('starts', p, x, y)]))
     # ---- moments: (point, 0 just before or 1 just after), or 'now'
     def past(self, t, m): return z3.BoolVal(True) if m == 'now' else t < m[0] if m[1] == 0 else t <= m[0]
@@ -225,16 +241,38 @@ class World:
         if t[0] == 'that': return [(('that', t[1], x, y, t[4]), And(c, d)) for x, c in self.term(t[2], g) for y, d in self.term(t[3], g)]
         if t[0] == 'num': return [(z3.RealVal(t[1]), True)]
         if t[0] == 'agg':
+            if t[4] == 'moment': return self.spell(t, g)
             if t[6:]: return [(n, And(c, d)) for m, c in self.times(t[6], g) for n, d in self.pool(t, g, m)]
             return self.pool(t, g)
-        if t[0] == 'plus': return [(n + z3.RealVal(t[2][1]), c) for n, c in self.term(t[1], g)]
+        if t[0] == 'plus': return [(n + m, And(c, d)) for n, c in self.term(t[1], g) for m, d in self.term(t[2], g)]
+        if t[0] == 'times': return [(n * z3.RealVal(t[2]), c) for n, c in self.term(t[1], g)]
         if t[0] == 'amount' and t[3:]: return [(n, And(c, d, h)) for x, c in self.term(t[2], g) if (t[1], x['id']) in self.amounts for m, d in self.times(t[3], g) for n, h in self.level(t[1], x['id'], m)]
         if t[0] == 'amount': return [(x['end'] - x['t'] if t[1] == 'lasts' else self.amounts[t[1], x['id']], c) for x, c in self.term(t[2], g) if t[1] == 'lasts' or (t[1], x['id']) in self.amounts]
         if t[0] == 'edge': return [({'id': (t[1], e['id']), 't': e['t' if t[1] == 'start' else 'end'], 'end': e['t' if t[1] == 'start' else 'end']}, c) for e, c in self.term(t[2], g)]
-        raise Problem("the solver doesn't know scene numbers and dates")
+        raise Problem("the solver doesn't know scene numbers, dates and times of day")
     def inside(self, g, v, o, a): return {**g, v: o}            # a: when this o counts
+    def spell(self, t, g):          # how long it was so within a period. What is so can only change at the points
+        per = next(c[2] for c in (t[5][1:] if t[5][0] == 'and' else (t[5],)) if c[0] == 'inside' and c[1] == ('v', t[3])); least = lambda a, b: z3.If(a < b, a, b); out = []
+        for es, c in [((e,), c) for e, c in self.term(per[2 if per[0] == 'next' else 1], g)] if per[0] != 'from' else [((x, y), And(c, d)) for x, c in self.term(per[1], g) for y, d in self.term(per[2], g)]:
+            end = es[0]['end'] if per[0] == 'period' else es[0]['end'] + per[1] if per[0] == 'next' else es[1]['t']; ps = self.points
+            if not self.controls: now = functools.reduce(lambda x, y: z3.If(And(y[0], y[1] > x), y[1], x), ps, es[0]['t']); end = least(end, now)          # up to now. For clash it goes on: nobody has to do anything more
+            good = [And(p, a >= es[0]['t' if per[0] == 'period' else 'end'], a < end, self.true(t[5], {**g, t[3]: (a, 1)})) for p, a in ps]
+            size = []
+            for i, (p, a) in enumerate(ps):         # until the next point, or the end. Of points that fall together, the first one counts
+                until = end
+                for q, b in ps: until = z3.If(And(q, b > a), least(b, until), until)
+                size.append(z3.If(And(good[i], *[Not(And(q, b == a)) for q, b in ps[:i]]), until - a, z3.IntVal(0)))
+            if t[2] == 'total': out.append((z3.ToReal(z3.Sum(size + [z3.IntVal(0)])), c)); continue
+            most = z3.IntVal(0)
+            for i, (p, a) in enumerate(ps):         # the stretch that starts here
+                stop = end
+                for k, (r, d) in enumerate(ps): stop = z3.If(And(r, d > a, d < stop, Not(good[k])), d, stop)
+                most = z3.If(And(good[i], stop - a > most), stop - a, most)
+            out.append((z3.ToReal(most), c))
+        return out
     def pool(self, t, g, m=None):   # an average or a total: [(number, when it is that)]
-        xs = [(pick([(d, n) for n, d in self.level(t[1], o['id'], m)]) if m else self.amounts[t[1], o['id']], And(o['p'], self.true(t[5], {**g, t[3]: o}))) for o in self.things + self.events if self.w.fits(o['kinds'], (t[4],))]
+        if t[2] == 'count': return [(z3.ToReal(z3.Sum([z3.If(And(o['p'], self.true(t[5], self.inside(g, t[3], o, o['p']))), 1, 0) for o in self.those(t[4])] + [z3.IntVal(0)])), True)]
+        xs = [(pick([(d, n) for n, d in self.level(t[1], o['id'], m)]) if m else self.amounts[t[1], o['id']], And(o['p'], self.true(t[5], {**g, t[3]: o}))) for o in self.those(t[4])]
         total = z3.Sum([z3.If(c, a, z3.RealVal(0)) for a, c in xs] + [z3.RealVal(0)]); n = z3.Sum([z3.If(c, 1, 0) for _, c in xs] + [z3.IntVal(0)])
         return [(total, True)] if t[2] == 'total' else [(total / i, n == i) for i in range(1, len(xs) + 1)]        # by cases, so that nothing is divided by an unknown
     # ---- formulas
@@ -246,7 +284,7 @@ class World:
         if k == 'not': return Not(T(f[1]))
         if k == 'q':
             _, q, v, kind, r, b = f
-            dom = [(True, (self.first, 1))] + [(p, (t, 1)) for p, t in self.points] if kind == 'moment' else [(o['p'], o) for o in self.things + self.events if self.w.fits(o['kinds'], (kind,))]
+            dom = [(True, (self.first, 1))] + [(p, (t, 1)) for p, t in self.points] if kind == 'moment' else [(o['p'], o) for o in self.those(kind)]
             xs = ((And(p, self.true(r, self.inside(g, v, o, p))), o) for p, o in dom); xs = ((a, self.true(b, self.inside(g, v, o, a))) for a, o in xs if known(a) is not False)
             if q == 'all': return And(Implies(a, c) for a, c in xs)
             if q == 'ex': return Or(And(a, c) for a, c in xs)
@@ -362,6 +400,7 @@ def follows(doc, rules, claim, size=1, limit=20):
     """Is there a history that keeps the rules but not the claim? -> ('no', history) or ('yes', None), or ('unknown', None)"""
     w = World(doc, [*rules, claim], size); s = solver(limit); fs = [w.true(f) for f in rules]; c = w.true(claim); s.add(w.wf['they'] + w.wf['we'] + fs + [Not(c)]); r = s.check()
     return ('no', w.history(s.model())) if r == z3.sat else ('yes' if r == z3.unsat else 'unknown', None)
+def signed(t, d): return signed(t[1], d) + signed(t[2], d) if t[0] == 'plus' else signed(t[1], d if t[2] > 0 else -d) if t[0] == 'times' else [(t, d)]         # the amounts in it, and whether more of each makes it larger
 def wanted(world, fs, most=24):
     """-> ({kind of event: how many of ours the rules can ask for in this world}, whether that is all of them, the kinds that they can ask for in any way, also to reach an amount)"""
     w = world.w; ours_ = {e['kinds'][0] for e in world.events if e['side'] == 'we'}; got = dict.fromkeys(ours_, 0); others = world.things + [e for e in world.events if e['side'] == 'they']
@@ -382,10 +421,10 @@ def wanted(world, fs, most=24):
                     for what, g in world.effects.get(k, ()):
                         if what == 'needs': ask(changes(g[1]), n, (*before, k))
         def go(f, n, good):             # good: does it help to make f true (1), false (-1), or can it be either (0)?
-            if f[0] == 'holds': ask(changes(f[1]), n)
+            if f[0] in ('holds', 'that'): ask(changes(f[1]), n)
+            if f[0] == 'holds' and f[3] and f[3][0] == 'that': go(f[3], n, good)
             if f[0] == 'cmp':
-                for x, d in ((f[2], 1), (f[3], -1)):
-                    x = base(x)
+                for x, d in signed(f[2], 1) + signed(f[3], -1):
                     if x[0] in ('amount', 'agg'): said.update((x[1], s) for s in (1, -1) if f[1] == '=' or x[0] == 'agg' and x[2] == 'average' and x[5] != TRUE or not good or s == d * good * (1 if f[1][0] == '>' else -1))
             if f[0] == 'not': return go(f[1], n, -good)
             if f[0] != 'q' or f[3] == 'moment':
@@ -431,17 +470,17 @@ def trap(doc, rules, controls, size=1, limit=60):
         while True:
             r, h, theirs = attempt(core, fs, room, why)
             if r == 'clash':
-                w, out = way_out(fs, 2 * room + 4, theirs)
+                w, out = way_out(fs, 2 * room + 4, theirs, len(core))
                 if out == z3.unsat:     # with room for everything the rules can ask for?
                     want, all_, _ = wanted(w, fs)
-                    if any(n > size + 2 * room + 4 for n in want.values()): _, out = way_out(fs, want, theirs)
+                    if any(n > size + 2 * room + 4 for n in want.values()): _, out = way_out(fs, want, theirs, len(core))
                     if out == z3.unsat: return ('clash', h) if all_ else ('unknown', None)
                 if out != z3.sat: return 'unknown', None
             elif r != 'more': return r, None
             room = 2 * room + 2
             if room > 8: return 'unknown', None
-    def way_out(fs, room, theirs):      # can we keep all rules after all, against this very history?
-        w = World(doc, fs, size, controls, ours=room); s = solver(limit); values = dict(theirs); s.add(w.wf['they'] + w.wf['we'] + [w.true(f) for f in fs])
+    def way_out(fs, room, theirs, n):      # can we keep all rules after all, against this very history?
+        w = World(doc, fs, size, controls, ours=room); s = solver(limit); values = dict(theirs); s.add(w.wf['we'] + [w.true(f) for f in fs][:n])         # as in good below: if what we have to do stops them, that is a way out. The first n rules are ours
         s.add(w.in_order() + [v == values[str(v)] for v in w.vars['they'] if str(v) in values]); return w, s.check()
     def attempt(core, fs, room, why):   # why: not only whether they clash, but why not
         w = World(doc, fs, size, controls, ours=room)

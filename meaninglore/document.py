@@ -6,18 +6,18 @@ import itertools, json, math, re
 from fractions import Fraction
 from .words import Words, Problem, Refused, CHANGES, an, exact, number
 from .reading import Chart, build, read, split, explain, not_too_long
-from .model import History, Event, INF
-from .meaning import Drop, KNOWING, base
+from .model import History, Event, INF, learnt
+from .meaning import Drop, KNOWING, leaves, moments, COUNT
 from .resolve import sub
 from .say import Say
 
-WORD_SECTIONS = ('KINDS', 'NAMES', 'EVENTS', 'STATES', 'FIXED', 'AMOUNTS'); LINES = ('SCENES', 'STEPS', 'DAYS')
+WORD_SECTIONS = ('KINDS', 'NAMES', 'EVENTS', 'STATES', 'FIXED', 'AMOUNTS', 'ZONE'); LINES = ('SCENES', 'STEPS', 'DAYS')
 class Document:
     def __init__(self, text, log=None):
         parts = {}; section = None; ws = []
         for no, raw in enumerate(text.split('\n'), 1):
             line = raw.split('#')[0].rstrip()
-            if re.fullmatch('[A-Z]+', line.strip()):
+            if re.fullmatch('[A-Z]+', line.strip()) and not (section == 'ZONE' and section not in parts):
                 section = line.strip()
                 if section not in WORD_SECTIONS + LINES + ('START', 'RULES', 'CHOICES', 'QUESTIONS'): raise Problem('line %d: unknown section %s' % (no, section))
             elif line.strip():
@@ -66,6 +66,8 @@ class Document:
             if not any(('if', x) in ms for x in c for ms in self.marks.values()): raise Problem("no %s says '(if %s)', so there is nothing to pick between %s" % (w.unit or 'scene', c[0], ' and '.join("'%s'" % x for x in c)))
         if log is not None and self.scenes: raise Problem('this file has its own %ss, so it takes no log' % w.unit)
         self.history = self.load(log) if log is not None else self.play()
+        for g in self.history.given:
+            if learnt(g) and not self.history.holds(g, 0): raise Problem('START says that %s, but not that it is so' % self.say.fact(g[0], self.words_of(g[1]), self.words_of(g[2])))
     def mark_of(self, text, no):        # "(optional: the well) Ana finds the letter" -> (the mark, the rest)
         m = re.match(r'(?i)\((?:optional(?:: *([^()]+?))? *|if +([^()]+?) *)\) *(.*)', text)
         if not m: raise Refused("write '(optional)' in front, or '(optional: the well)' or '(if the roof)' with a name that can't have brackets in it. Scenes with the same name are skipped, or picked, together")
@@ -213,6 +215,7 @@ class Document:
         return fixed, p, x, y, yes
     def settle(self, o, verb):
         d, p, y, yes = o; w = self.words; fixed = p in w.fixed; sigs = (w.fixed if fixed else w.states)[p]; x = self.who(d, verb, tuple(k for a, _ in sigs for k in a))
+        if y and y[0] == 'that' and not y[4] and any(d and d[0] == 'every' for d in (y[1], y[3])): raise Refused("'not' with 'every' can mean none, or not all. Give a name")
         if y: y = ('that', y[2], *self.settle(y[1:], verb)[2:]) if y[0] == 'that' else self.who(y, verb, tuple(k for _, b in sigs if b and b != 'claim' for k in b))
         kx, ky = self.kinds(x, verb), self.kinds(y, verb) if y else None
         if not w.takes((w.fixed if fixed else w.states)[p], kx, ky, w.fits):
@@ -404,6 +407,7 @@ class Document:
                 line = max((h.by_id[x].line for x in env.values() if x in h.by_id), default=None)
                 if m in ended or m in began: line = (ended.get(m) or began[m]).line
                 if line is None: t = self.deadline(leaf, env); e = ended.get(t) or began.get(t); line = e and e.line        # "before scene 6", "now": the last thing that happened in time
+                if leaf[0] == 'cmp' and len(at := {h.moment(t, env) for x in leaf[2:] for y in leaves(x) for t in moments(y)}) > 1: e = ended.get(max(at)) or began.get(max(at)); line = max(line or 0, e.line if e else 0)          # "larger now than at the end of scene 2"
                 if leaf[0] == 'holds' and leaf[4][0] in ('v', 'prior', 'post', 'at', 'now'):
                     fact = (leaf[1], h.term(leaf[2], env), leaf[3] and h.term(leaf[3], env)); at = h.moment(leaf[4], env); want = leaf[5]
                     add(self.judge(fact, at, want), line, n, fact, 'rule %d needs %s' % (n, story(fact, at, want)))
@@ -456,8 +460,11 @@ class Document:
         ts = [t for t in (self.deadline(c, env) for c in f[1:] if sub(c)) if t is not None]
         return (max if k == 'or' else min)(ts, default=None)
     def measured(self, f, env):     # the amounts that a broken rule is about
-        h = self.history; two = [*map(base, f[2:])] if f[0] == 'cmp' else []; xs = [(x[1], h.term(x[2], env), h.term(x, env)) for x in two if x[0] == 'amount']
+        h = self.history; many = [h.term(x, env) for x in f[2:] for x in leaves(x) if x[:3] == COUNT] if f[0] == 'cmp' else ()
+        if many: return ' (%s)' % ' against '.join(map(str, many)) if many[1:] else ' (there %s %d)' % ('is' if many == [1] else 'are', *many)
+        two = [y for x in f[2:] for y in leaves(x)] if f[0] == 'cmp' else []; xs = [(x[1], h.term(x[2], env), h.term(x, env)) for x in two if x[0] == 'amount']
         if f[0] == 'q' and f[1][0] == 'share': return ' (it is so for %d of %d)' % h.share(f, env)
+        if f[0] == 'cmp' and f[2][0] == 'agg' and f[2][4] == 'moment': return ' (it was so for %s)' % self.words.size('lasts', h.term(f[2], env))
         if f[0] == 'cmp' and (g := next((x for x in two if x[0] == 'agg'), None)): n = h.term(g, env); return ' (the %s is %s)' % (g[2], self.words.size(g[1], n)) if n is not None else ' (there is nothing to take the %s of)' % g[2]
         return ' (%s)' % ', and '.join(('%s lasts %s' % (self.words_of(x), self.words.size(a, n)) if a == 'lasts' else 'the %s of %s is %s' % (a, self.words_of(x), self.words.size(a, n))) for a, x, n in xs if n is not None) if xs else ''
     def which(self, env):
@@ -485,14 +492,16 @@ class Document:
     def answer(self, r):
         h = self.history; kind, v = r.ask; f = r.formula
         if kind == 'yes': return h.true(f)
-        if kind == 'amount' and f[0] == 'q': return [(x, h.term(f[5][1], {f[2]: x})) for x in h.those(f[3], f[2], f[4], {})]         # two at the same moment are both the first
-        if kind == 'amount': return h.term(f[1], {})
+        if kind in ('amount', 'more', 'each'):
+            got = h.values(f, {})
+            return got[0][1] if f[0] != 'q' or kind == 'more' and len({y for _, y in got}) == 1 else [(x[0] if len(x) == 1 else x, y) for x, y in got]
         if kind == 'share': return h.share(f, {})
         if kind == 'long': return h.runs(f[5], v)
         hits = [x for x in h.domain(f[3]) if h.true(f[4], {v: x}) and h.true(f[5], {v: x})]
         if kind == 'number': return len(hits)
         if kind == 'when': return [(self.words.unit or 't', h.by_id[x].start[0]) for x in hits]
         return hits
+    def dim(self, t): return self.words.dim(leaves(t)[0][1])
     def answers(self, r):
         """[(what has to be picked, as in paths(), the answer)], with nothing skipped. Only the choices that make a difference are named"""
         if not self.choices: return [((), self.answer_text(r))]
@@ -512,8 +521,12 @@ class Document:
     def answer_text(self, r):
         a = self.answer(r)
         if a is True or a is False: return 'yes' if a else 'no'
-        if isinstance(a, list) and r.ask[0] == 'amount': n = r.formula[5][1][1]; return ', '.join(self.words.size(n, y) + (' (%s)' % self.words_of(x) if len(a) > 1 else '') for x, y in a if y is not None) or 'none'
-        if r.ask[0] == 'amount': t = r.formula[1]; return 'none' if a is None else self.words.size(t[1], a)
+        if r.ask[0] in ('amount', 'more', 'each'):
+            f = r.formula
+            while f[0] == 'q': f = f[5]
+            size = lambda n: self.words.quantity(n, self.dim(f[1])) if r.ask[0] != 'more' or n > 0 else 'not at all: ' + ('%s the other way round' % self.words.quantity(-n, self.dim(f[1])) if n else 'they are the same'); name = lambda x: self.words_of(x) if isinstance(x, str) else ', '.join(map(self.words_of, x))
+            if isinstance(a, list): return ', '.join(size(y) + (' (%s)' % name(x) if len(a) > 1 or r.ask[0] == 'each' else '') for x, y in a if y is not None) or 'none'
+            return 'none' if a is None else size(a)
         if r.ask[0] == 'share': return '%s%% (%d of %d)' % (number(Fraction(100 * a[0], a[1])), *a) if a[1] else 'there are none'
         if r.ask[0] == 'long': return self.long(a)
         if isinstance(a, int): return str(a)

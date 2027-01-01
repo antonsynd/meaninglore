@@ -35,6 +35,8 @@ request or answer has size in MB | more larger, bigger | less smaller
 answer has delay in ms | more slower | less faster
 deploy has cost in euros | verb costs
 service has rating
+ZONE
+Europe/Berlin
 '''
 HOUSE = '''KINDS
 character: person
@@ -99,6 +101,7 @@ character knows clue | past knew | participle known
 character knows opening
 character knows of opening
 character believes that
+character knows that
 FIXED
 character has key
 key fits door | past fitted

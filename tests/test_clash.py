@@ -60,7 +60,9 @@ class Story:
         self.twice = {a for a in self.acts for x, _ in self.rules if x.startswith('Every 2 %s ' % plural(ACTS[a][1]))}
         self.text = s + 'RULES\n' + ''.join(x + '\n' for x, _ in self.rules)
     def can(self, x): return [a for a, (who, _, _) in self.acts.items() if who in ('character', 'guard' if x == 'Ana' else 'robber')]
-    def moves(self, ts, long=(1, 2)): return [ev(t, a, 'Ana', t + n) for t in ts for a in self.can('Ana') for n in (long if a in LASTS else (0,))]
+    @property
+    def slow(self): return any('must not' in x and 'within 2' in x for x, _ in self.rules)          # what takes 3 ms isn't done within 2 ms
+    def moves(self, ts, long=(1, 2)): return [ev(t, a, 'Ana', t + n) for t in ts for a in self.can('Ana') for n in ((*long, *(3,) * self.slow) if a in LASTS else (0,))]
     def rule(self):             # -> (the rule, can Ana change whether it's kept?)
         r = self.r; own, their = self.can('Ana'), self.can('the thief')
         a = own and r.choice(own); hard = a and (self.acts[a][1] or a == 'pays'); a = a and do(a); b = their and r.choice(their); n = r.choice((1, 2)); late = 'within %d ms after' % n; not_ = r.choice(('', '', ' not'))
@@ -169,7 +171,8 @@ def trial(rng, n, end):
         if not j.keeps(evs, l, p, False): continue
         n['histories of the thief'] += 1
         if said == 'stuck':
-            if all(x or re.search('(^|, )Ana must (?!know|always have)', y) for x, (y, _) in zip(j.able(evs, l, p), s.rules)): return fail('here each rule can be kept, or says what Ana must do', evs, l, p)
+            # "Before the thief unlocks the door, Ana must unlock the door" can't be kept together with "The thief must unlock the door" when nobody locks it, so there "stuck" is right
+            if all(x or re.search('^(?!Before).*?(^|, )Ana must (?!know|always have)', y) for x, (y, _) in zip(j.able(evs, l, p), s.rules)): return fail('here each rule can be kept, or says what Ana must do', evs, l, p)
         elif j.way_out(evs, l, p, 4, 6) is None and all(x or j.hers(i, plays) for i, x in enumerate(j.able(evs, l, p))): return fail('Ana has no way out', evs, l, p)
 def work(args):
     seed, seconds = args; rng = random.Random(seed); n = collections.Counter(); bad = []; end = time.time() + seconds
