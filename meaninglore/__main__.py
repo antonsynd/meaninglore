@@ -60,7 +60,7 @@ def clash(d, a):
     if r == 'none': print('No clash found with small numbers of everything (%d or more of each): %s can always keep the rules.' % (a.size, who)); return 0
     if r == 'unknown': print("The solver found no answer: it ran out of time, or the answer depends on more things happening than it can look at."); return 3
     if r == 'stuck': print("The rules that aren't up to %s can't all be kept, whatever happens, so there is nothing to look for. Try them on their own." % who); return 3
-    print('These rules clash:' if len(core) > 1 else "%s can't always keep this rule:" % who); [print('  ' + d.rules[i][1]) for i in core]; print('When this happens, %s has no way to keep them all:' % who); [print('  ' + l) for l in solve.tell(d, h)]; return 1
+    print('These rules clash:' if len(core) > 1 else "%s can't always keep this rule:" % who); [print('  ' + d.rules[i][1]) for i in core]; print('When this happens, %s has no way to keep them all:' % who); [print('  ' + l) for l in solve.tell(d, h) or ['(nothing has to happen)']]; return 1
 if __name__ == '__main__':
     if hasattr(signal, 'SIGPIPE'): signal.signal(signal.SIGPIPE, signal.SIG_DFL)        # piped into something that stops reading, such as head: end quietly
     sys.exit(main())

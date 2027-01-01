@@ -7,7 +7,7 @@ Assumed of every world: a thing in a role exists; what an event is about isn't l
 the same state, or set and change the same amount, don't fall on the same moment; what lasts has some length. If the document has a START, the states begin as it says,
 and otherwise in whatever way the others choose. An amount that START doesn't give is chosen by whoever causes the event, and by the
 others for a thing (for one that events change, at the start); it is never below 0, unless the word list says it can be. Scene numbers and dates aren't supported here."""
-import itertools, z3
+import itertools, re, time, z3
 from fractions import Fraction
 from .words import Problem, exact
 from .model import Event, INF
@@ -38,15 +38,17 @@ def walk(f):
         if sub(c): yield from walk(c)
 def of_kinds(words, f):
     """kind -> how many of it the formula talks about"""
-    out = {}
-    for x in walk(f):
-        if x[0] == 'q' and x[3] != 'moment': out[x[3]] = max(out.get(x[3], 1), 2 if x[1][0] == 'share' else x[1][1] + 1 if isinstance(x[1], tuple) else 1)
+    out = {}; many = lambda q: 2 if q[0] == 'share' else q[1] + 1 if isinstance(q, tuple) else 1
+    def go(x, over):        # over: the quantifiers around x
+        if x[0] == 'q' and x[3] != 'moment':
+            over = [*over, (x[3], many(x[1]))]
+            for k in {j for j, _ in over} | {k for k in words.kinds if words.is_a(k, x[3]) and x[3] not in ('thing', 'event', 'lasting event')}: out[k] = max(out.get(k, 1), sum(n for j, n in over if words.is_a(j, k) or words.is_a(k, j)))         # "every 2 songs", "must not sing after a song": there have to be two different ones
+            named = {y[2 - i][1] for y in walk(x) if y[0] == 'is' for i in (0, 1) if y[1 + i] == ('v', x[2]) and y[2 - i][0] == 'name'}         # "every guard that is not Ana": there has to be one
+            if named: out[x[3]] = max(out[x[3]], sum(n for j, n in over if words.is_a(j, x[3]) or words.is_a(x[3], j)) + sum(words.fits(ks, (x[3],)) for ks in words.names.values()))
         if x[0] == 'agg': out[x[4]] = max(out.get(x[4], 1), 2)
         if x[0] == 'isa': out.setdefault(x[2], 1)
-        if x[0] == 'q' and x[3] != 'moment':       # "every guard that is not Ana": there has to be one
-            named = {y[2 - i][1] for y in walk(x) if y[0] == 'is' for i in (0, 1) if y[1 + i] == ('v', x[2]) and y[2 - i][0] == 'name'}
-            if named: out[x[3]] = max(out[x[3]], 1 + sum(words.fits(ks, (x[3],)) for ks in words.names.values()))
-    return out
+        for c in x: sub(c) and go(c, over)
+    go(f, []); return out
 
 class World:
     def __init__(self, doc, formulas, size=1, controls=(), tag='w', ours=0):
@@ -72,14 +74,14 @@ class World:
             need = more
         self.sizes = {}
         for k in w.kinds:
-            if k in ('event', 'lasting event', 'thing') or not any(w.is_a(k, n) and n not in ('thing', 'event', 'lasting event') or k == n for n in need): continue
+            if k in ('event', 'lasting event', 'thing') or not any(w.is_a(k, n) and n not in ('thing', 'event', 'lasting event') for n in need): continue
             self.sizes[k] = max([size] + [c for n, c in need.items() if w.is_a(k, n)])
         self.things = [dict(id=n, kinds=ks, p=z3.BoolVal(True)) for n, ks in w.names.items()]; self.events = []
         for k, n in self.sizes.items():
             if not w.is_a(k, 'event'):
                 named = sum(k in ks for ks in w.names.values())         # the names count too
                 for i in range(n):
-                    if not named or i < n - named: id = '%s %d' % (k, i + 1); self.things.append(dict(id=id, kinds=(k,), p=self.new('they', z3.Bool, id)))
+                    if i < n - named: id = '%s %d' % (k, i + 1); self.things.append(dict(id=id, kinds=(k,), p=self.new('they', z3.Bool, id)))
         mine = lambda o: o['id'] in controls or any(w.is_a(x, c) for x in o['kinds'] for c in controls)
         more = []
         def event(name, side, by): return dict(id=name, kinds=(k,), side=side, by={does: by} if by else {})
@@ -102,6 +104,7 @@ class World:
             for r, os in e['cand'].items():
                 v = self.new(s, z3.Int, e['id'] + ' ' + r); e['roles'][r] = (os, v); self.wf[s].append(And(v >= 0, v < max(len(os), 1)))
                 z = Implies(e['p'], Or([And(v == j, o['p'], *([o['t'] <= e['t']] if 't' in o else [])) for j, o in enumerate(os)])); (self.needy.append((e, z)) if s == 'they' and any(o.get('side') == 'we' for o in os) else None); self.wf[s].append(z)
+        self.loose = [*self.wf['we']]          # what is so of ours in any case, without what they need
         self.amounts = {}
         for a in [w.amounts[a] for a in w.amounts if a in sizes]:
             for o in self.things + self.events:
@@ -229,6 +232,7 @@ class World:
         if t[0] == 'amount': return [(x['end'] - x['t'] if t[1] == 'lasts' else self.amounts[t[1], x['id']], c) for x, c in self.term(t[2], g) if t[1] == 'lasts' or (t[1], x['id']) in self.amounts]
         if t[0] == 'edge': return [({'id': (t[1], e['id']), 't': e['t' if t[1] == 'start' else 'end'], 'end': e['t' if t[1] == 'start' else 'end']}, c) for e, c in self.term(t[2], g)]
         raise Problem("the solver doesn't know scene numbers and dates")
+    def inside(self, g, v, o, a): return {**g, v: o}            # a: when this o counts
     def pool(self, t, g, m=None):   # an average or a total: [(number, when it is that)]
         xs = [(pick([(d, n) for n, d in self.level(t[1], o['id'], m)]) if m else self.amounts[t[1], o['id']], And(o['p'], self.true(t[5], {**g, t[3]: o}))) for o in self.things + self.events if self.w.fits(o['kinds'], (t[4],))]
         total = z3.Sum([z3.If(c, a, z3.RealVal(0)) for a, c in xs] + [z3.RealVal(0)]); n = z3.Sum([z3.If(c, 1, 0) for _, c in xs] + [z3.IntVal(0)])
@@ -243,7 +247,7 @@ class World:
         if k == 'q':
             _, q, v, kind, r, b = f
             dom = [(True, (self.first, 1))] + [(p, (t, 1)) for p, t in self.points] if kind == 'moment' else [(o['p'], o) for o in self.things + self.events if self.w.fits(o['kinds'], (kind,))]
-            xs = ((And(p, self.true(r, {**g, v: o})), o) for p, o in dom); xs = ((a, self.true(b, {**g, v: o})) for a, o in xs if known(a) is not False)
+            xs = ((And(p, self.true(r, self.inside(g, v, o, p))), o) for p, o in dom); xs = ((a, self.true(b, self.inside(g, v, o, a))) for a, o in xs if known(a) is not False)
             if q == 'all': return And(Implies(a, c) for a, c in xs)
             if q == 'ex': return Or(And(a, c) for a, c in xs)
             xs = list(xs)
@@ -279,10 +283,10 @@ class World:
         return self.terms(f[1:3], g, two)
 
     # ---- a model as a history
-    def history(self, m):
+    def history(self, m, sides=('they', 'we')):
         val = lambda x: m.eval(x, model_completion=True); on = lambda x: z3.is_true(val(x)); num = lambda x: val(x).as_long()
         things = {o['id']: o['kinds'] for o in self.things if on(o['p'])}
-        events = [Event(e['id'], e['kinds'][0], (num(e['t']), 0), (num(e['end']), 0), None, **{r: os[num(v)]['id'] for r, (os, v) in e['roles'].items() if os}) for e in self.events if on(e['p'])]
+        events = [Event(e['id'], e['kinds'][0], (num(e['t']), 0), (num(e['end']), 0), None, **{r: os[num(v)]['id'] for r, (os, v) in e['roles'].items() if os}) for e in self.events if on(e['p']) and e['side'] in sides]
         exists = set(things) | {e.id for e in events}
         known = lambda k: k is None or (known(k[2]) and known(k[3]) if isinstance(k, tuple) else k in exists)
         got = {s: [k[1:] for k, v in self.bools.items() if k[0] == s and on(v) and known(k[2]) and known(k[3])] for s in ('fixed', 'first')}
@@ -352,7 +356,7 @@ def tell(doc, h):
     for (a, x), n in h.amounts.items():
         if x not in h.by_id and (a, x) not in h.told: out.append('%sthe %s of %s is %s' % ('at the start, ' * doc.words.amounts[a].changes, a, x, size(a, n)))
     for e in h.events: out.append('%d ms%s  %s%s' % (e.start[0], ' to %d ms' % e.end[0] if e.end != e.start else '', doc.words_of(e.id), ''.join(' %s %s' % (r, doc.words_of(x)) for r, x in e.roles.items()) + ''.join(' %s %s' % (a, size(a, n)) for (a, x), n in h.amounts.items() if x == e.id)))
-    return out
+    more = [y for x in h.things if x not in doc.words.names for y in [doc.words_of(x)] if not any(re.search(r'\b%s\b' % re.escape(y), l) for l in out)]; return out + ['also there: ' + ', '.join(more)] * bool(more)
 def solver(limit): s = z3.Solver(); s.set('timeout', int(limit * 1000)); return s
 def follows(doc, rules, claim, size=1, limit=20):
     """Is there a history that keeps the rules but not the claim? -> ('no', history) or ('yes', None), or ('unknown', None)"""
@@ -400,21 +404,28 @@ def wanted(world, fs, most=24):
         if max(new.values(), default=0) > most: return {k: min(n, most) for k, n in new.items()}, False, {*ours_}
         if new == got: return got, not any(toward(how, n, d) for how, a, _, n in moves for b, d in aims if a == b) and not any(x[0] == 'agg' and (x[5] != TRUE or mixed(x[4])) or x[0] == 'q' and x[1][0] == 'share' and mixed(x[3]) for f in fs for x in walk(f)), asked()         # how many of our own it takes to reach a share, a total or a balance isn't worked out
         got = new
-def ours(world, z):                 # z: a rule as the solver sees it. Can anything 'we' do change whether it's kept?
-    mine = {str(v) for v in world.vars['we']}; todo = [z3.simplify(z)]; seen = set()
-    while todo:
-        x = todo.pop()
-        if x.get_id() in seen: continue
-        seen.add(x.get_id()); todo += x.children()
-        if z3.is_const(x) and str(x) in mine: return True
-    return False
+class Whose(World):
+    """Whose rule is it? Can anything 'we' do change whether it's kept?"""
+    def __init__(self, *a):
+        World.__init__(self, *a, ours=2); we = {e['p'].get_id() for e in self.events if e['side'] == 'we'}        # some rules only matter to us once we do a thing twice
+        self.points = [(p, t) for p, t in self.points if p.get_id() not in we] + [(z3.BoolVal(True), self.new('they', z3.Int, 'some time'))]         # our events don't make a rule ours just because they divide the time into moments
+        new = [(v, z3.FreshConst(v.sort())) for v in self.vars['we']]; self.two = lambda xs: z3.substitute(z3.And(xs), *new).children()         # the same with a second copy of what is ours. All in one go: each call hands over the whole list
+        wf = self.wf['they'] + self.loose; self.s = solver(5); self.s.add(wf + self.two(wf))
+    def true(self, f, g={}):
+        z = World.true(self, f, g); self.parts += [(g.get('if', z3.BoolVal(True)), z)] * (f[0] in ('q', 'holds')); return z
+    def inside(self, g, v, o, a): return {**g, v: o, 'if': And(g.get('if', True), a)}
+    def ours(self, f):          # None: it can't tell
+        self.parts = []; z = z3.simplify(self.true(f)); n = len(self.parts); xs = [z, *(x for _, x in self.parts)]; new = self.two([*xs, *(a for a, _ in self.parts)])
+        if z.eq(new[0]): return False           # nothing of ours is in it
+        if any(x[0] in ('amount', 'agg') for x in walk(f)): return True
+        # "The thief must not judge any preparation" is only about the thief, also when the preparation is ours: with what they do given, nothing of ours changes it, or a part of it where that part counts
+        r = self.s.check(Or(z != new[0], *[And(a, b, x != y) for (a, x), y, b in zip(self.parts, new[1:], new[n + 1:])])); return None if r == z3.unknown else r == z3.sat
 def trap(doc, rules, controls, size=1, limit=60):
     """Something the others can do, keeping the rules that are only about them, that leaves 'us' no way to keep all rules.
     -> ('clash', history, the rules that clash) or ('none', 'unknown' or 'stuck', None, None). Stuck: the rules about the others can't all be kept, so there is nothing to look at"""
     for c in controls:
         if c not in doc.words.names and c not in doc.words.kinds: raise Problem("'%s' is not a name or a kind in the word list" % c)
-    w = World(doc, rules, size, controls, ours=2); we = {e['p'].get_id() for e in w.events if e['side'] == 'we'}
-    w.points = [(p, t) for p, t in w.points if p.get_id() not in we]; mine = [i for i, f in enumerate(rules) if ours(w, w.true(f))]; given = [i for i in range(len(rules)) if i not in mine]         # our events don't make a rule ours just because they divide the time into moments. Some rules only matter to us once we do a thing twice
+    w = Whose(doc, rules, size, controls); whose = [w.ours(f) for f in rules]; mine = [i for i, x in enumerate(whose) if x is not False]; given = [i for i, x in enumerate(whose) if x is False]
     def go(core, why=True):     # core: which of our rules. When a clash is found, see whether it goes away with more room for our own events
         room = 0; fs = [rules[i] for i in core + given]
         while True:
@@ -433,7 +444,9 @@ def trap(doc, rules, controls, size=1, limit=60):
         w = World(doc, fs, size, controls, ours=room); s = solver(limit); values = dict(theirs); s.add(w.wf['they'] + w.wf['we'] + [w.true(f) for f in fs])
         s.add(w.in_order() + [v == values[str(v)] for v in w.vars['they'] if str(v) in values]); return w, s.check()
     def attempt(core, fs, room, why):   # why: not only whether they clash, but why not
-        w = World(doc, fs, size, controls, ours=room); zs = [w.true(f) for f in fs]; a = zs[len(core):]
+        w = World(doc, fs, size, controls, ours=room)
+        if not why and not wanted(w, fs)[1]: return 'unknown', None, None         # go wouldn't call it a clash
+        zs = [w.true(f) for f in fs]; a = zs[len(core):]
         good = And(w.wf['we'] + zs[:len(core)] + w.in_order()); never = lambda x: z3.ForAll(w.vars['we'], Not(x)) if w.vars['we'] else Not(x); stuck = never(good); can = w.wf['they'] + w.wf['we'] + a
         s = solver(limit); s.add(can + w.alone() + [stuck]); r = s.check()
         if r == z3.unsat and why:
@@ -442,8 +455,17 @@ def trap(doc, rules, controls, size=1, limit=60):
             if w.needy and (asked := wanted(w, fs)[2]): s.add(w.alone(asked) + [never(w.waited(good))]); r = s.check()
             return 'none' if r == z3.unsat else 'more' if r == z3.sat else 'unknown', None, None         # what they do can need something that the rules ask of us, and then we may have a way out, if there is room for it
         if r != z3.sat: return 'unknown', None, None
-        m = s.model(); h = w.history(m); h.events = [e for e in h.events if next(x for x in w.events if x['id'] == e.id)['side'] == 'they']; return 'clash', h, [(str(v), m.eval(v, model_completion=True)) for v in w.vars['they']]
-    core = mine; r, h = go(core)
+        m = s.model(); h = w.history(m, ('they',)); return 'clash', h, [(str(v), m.eval(v, model_completion=True)) for v in w.vars['they']]
+    core = mine; r, h = go(core); most = limit
+    if r == 'unknown':          # fewer rules can be easier to tell: each one alone, two of them, or all but one. That takes no longer than one try can
+        end = time.time() + most
+        for c in sorted({c for n in (1, 2, len(mine) - 1) if 0 < n < len(mine) for c in itertools.combinations(mine, n)}, key=lambda c: (len(c), c)):
+            limit = end - time.time()
+            if limit <= 0: break
+            r2, h2 = go([*c], False)
+            if r2 == 'clash': core, r, h = [*c], r2, h2; break
+        limit = most
+    if r == 'clash' and None in whose: r = 'unknown'          # a rule that may be theirs: what they do has to keep it
     if r != 'clash': return r, None, None
     for i in list(core):        # the history that is shown keeps the rules that aren't up to us, so those stay in
         c = [j for j in core if j != i]; r2, h2 = go(c, False) if c else (None, None)

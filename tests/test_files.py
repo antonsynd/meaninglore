@@ -469,6 +469,7 @@ CASES = [
  ('the same side twice', VAULT + 'CHOICES\nthe roof or the cellar\nthe rope or The roof\nSCENES\n1 (if the roof) Ana opens the oak gate\n', None, "'The roof' is there twice"),
  ('a side that is skipped', VAULT + 'CHOICES\nthe roof or the cellar\nSCENES\n1 (optional: the roof) Ana opens the oak gate\n', None, "Say '(if the roof)'"),
  ('questions are about the whole story', VAULT + 'SCENES\n1 (optional) Ana opens the oak gate\n', None, {'Who opened the oak gate?': 'Ana'}),
+ ('the same guard, where an opening of another kind can be by anyone', 'KINDS\ncharacter\nguard: character\nopening: event; by (guard)\npublic opening: opening; by (character)\nunlocking: event; by (guard)\npublic unlocking: unlocking; by (character)\nNAMES\nthe thief: character\nRULES\nEvery 2 openings by the same guard must be at least 2 ms apart.\nEvery opening must come after an unlocking by the same guard.\n', [{'event': 'public unlocking', 't': 0, 'by': 'the thief'}, {'event': 'public opening', 't': 1, 'by': 'the thief'}, {'event': 'public opening', 't': 1, 'by': 'the thief'}], [('broken', 1), ('broken', 2)]),
 ]
 def check(file, log, want):
     try: d = Document(file, log=None if log is None else [r if isinstance(r, str) else json.dumps(r) for r in log])

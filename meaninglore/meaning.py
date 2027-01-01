@@ -556,9 +556,9 @@ class Meaning:
         if t == 'apart':
             _, noun, prep, same, d = s; r = self.role(noun, prep)
             if not r: raise Drop("the word list doesn't give %s a '%s ...'" % (an(noun), prep), True)
-            if not self.w.fits((same,), self.w.event_roles[noun][r]): raise Drop('%s is not %s %s' % (an(noun), prep, an(same)), True)
+            if not self.w.might((same,), self.w.event_roles[noun][r]): raise Drop('%s is not %s %s' % (an(noun), prep, an(same)), True)
             a, b = self.var(noun, hidden=True), self.var(noun, hidden=True); x, y = ('v', a), ('v', b)
-            return self.q('all', a, TRUE, self.q('all', b, AND(NOT(('is', x, y)), ('fills', r, x, ('role', r, y))), ('apart', x, y, d)))
+            return self.q('all', a, TRUE, self.q('all', b, AND(NOT(('is', x, y)), ('fills', r, x, ('role', r, y)), TRUE if self.w.always(noun, r, same) else ('isa', ('role', r, x), same)), ('apart', x, y, d)))         # "of the same guard": someone else can be there too
         if t == 'front': return self.front(s[1], s[2], c)
         raise ValueError(s)
     def used(self, m, rest, c):

@@ -41,7 +41,7 @@ class Resolver:
                 hits += [(v, r) for r, ks in self.w.event_roles.get(self.vars[v].noun, {}).items() if self.w.might((noun,), ks)]
             if len(hits) != 1: raise (Unclear if hits else Drop)("'the same %s' as what?" % noun)
             if not self.w.might((noun,), self.w.event_roles[self.vars[e[1]].noun].get(f[1], ())): raise Drop("%s is not %s %s" % (an(self.vars[e[1]].noun), f[1], an(noun)), True)
-            return ('fills', f[1], e, ('role', hits[0][1], ('v', hits[0][0])))
+            x = ('role', hits[0][1], ('v', hits[0][0])); out = ('fills', f[1], e, x); return out if self.w.always(self.vars[hits[0][0]].noun, hits[0][1], noun) else ('and', out, ('isa', x, noun))         # "of the same guard": someone else can be there too
         return tuple(go(c) if sub(c) else c for c in f)
     def out_of_reach(self, pos, noun=None):     # "opened a door and locked it": the door belongs to the first half
         v = next((v for v in reversed(self.vars.values()) if not v.hidden and v.pos is not None and v.pos < pos and (v.noun == noun if noun else not self.person((v.noun,)))), None)

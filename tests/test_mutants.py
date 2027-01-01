@@ -2,7 +2,7 @@
 
 A mistake that no test notices has survived. Some always do: those that only make things slower, change nothing, or touch a case that
 is refused elsewhere. So a share of ALLOWED may survive.      python3 tests/test_mutants.py [how many | all] [seed] [file]"""
-import sys, os, ast, random, shutil, subprocess, tempfile, time
+import sys, os, ast, random, shutil, signal, subprocess, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 from words import CPUS
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
@@ -46,8 +46,13 @@ def judge(d, f, new):           # the test that notices, or None
         open(path, 'w', encoding='utf-8').write(new)
         for t in TESTS:
             for again in (False, True):         # one that hangs or is killed gets a second chance: it may not be the mistake's fault
-                try: code = subprocess.run([sys.executable, 'tests/' + t[0], *t[1:]], cwd=d, capture_output=True, timeout=60, env={**os.environ, 'PROCS': '1', 'PYTHONDONTWRITEBYTECODE': '1'}).returncode
+                p = subprocess.Popen([sys.executable, 'tests/' + t[0], *t[1:]], cwd=d, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, env={**os.environ, 'PROCS': '1', 'PYTHONDONTWRITEBYTECODE': '1'})
+                try: code = p.wait(60)
                 except subprocess.TimeoutExpired: code = -1
+                if code < 0:            # with the processes it started, or they go on forever
+                    try: os.killpg(p.pid, signal.SIGKILL)
+                    except ProcessLookupError: pass
+                    p.wait()
                 if code >= 0: break
             if code: return t[0]
     finally: open(path, 'w', encoding='utf-8').write(SOURCE[f])

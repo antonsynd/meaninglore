@@ -154,6 +154,7 @@ class Words:
     def kinds_of(self, name): return self.names.get(name, ())
     def fits(self, kinds, allowed): return any(self.is_a(k, a) for k in kinds for a in allowed)
     def might(self, kinds, allowed): return any(self.is_a(k, a) or self.is_a(a, k) for k in kinds for a in allowed)     # 'every person' can explain, if some people can
+    def always(self, noun, role, k): return all(self.is_a(x, k) for n, rs in self.event_roles.items() if self.is_a(n, noun) for x in rs.get(role, ()))          # is whoever has this role in such an event a k? Also in the events that are a kind of it
     def takes(self, sigs, kx, ky, ok):          # does a fact about kx (and ky) match a line of the word list? ok: fits or might
         return any(ok(kx, a) and (b is None if ky is None else ky == ('claim',) if b == 'claim' else b is not None and ok(ky, b)) for a, b in sigs)
     def kind_list(self, text):

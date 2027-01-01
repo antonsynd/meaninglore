@@ -2579,3 +2579,19 @@ For every opening, Ana must lock a door before the opening.
     = for every opening: there is a door where there is a locking of the door by Ana before the opening
 For every story night, no door may be locked at the end of the story night.
     = for every story night: there is no door where the door is locked at the end of the story night
+
+## HOUSE
+Every 2 openings by the same guard must be at least 2 s apart.
+    = for every opening: for every opening 2 where the opening is not the opening 2, and the opening is by the character of the opening 2, and the character of the opening is a guard: the opening and the opening 2 are at least 2 s apart
+Every 2 openings by the same character must be at least 2 s apart.
+    = for every opening: for every opening 2 where the opening is not the opening 2, and the opening is by the character of the opening 2: the opening and the opening 2 are at least 2 s apart
+Every opening by a guard must come after an unlocking by the same guard.
+    = for every opening where there is a guard where the opening is by the guard: there is an unlocking by the character of the opening where the character of the opening is a guard, and the opening is after the unlocking
+Every opening must come after an unlocking by the same guard.
+    = for every opening: there is an unlocking by the character of the opening where the character of the opening is a guard, and the opening is after the unlocking
+
+## GATES
+Every 2 unlockings by the same person must be at least 2 s apart.
+    = for every unlocking: for every unlocking 2 where the unlocking is not the unlocking 2, and the unlocking is by the character of the unlocking 2: the unlocking and the unlocking 2 are at least 2 s apart
+Every 2 unlockings by the same robot must be at least 2 s apart.
+    REFUSED an unlocking is not by a robot
